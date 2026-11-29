@@ -30,6 +30,8 @@ migrate_working_dir/
 /build/
 /coverage/
 /tool/results/
+/tool/sdk/**/.gradle/
+/tool/sdk/**/build/
 /tool/matter_android_sdk/resolver_test/build/
 /tool/matter_android_sdk/resolver_test/.gradle/
 .local-native/
