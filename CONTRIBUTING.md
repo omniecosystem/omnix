@@ -18,3 +18,17 @@ generate` from the package's own `dart-api/` directory. Its
 Run a standalone module's Dart tests from its `dart-api/example/` directory
 with `dart test ../test` so the build hooks receive the example's feature
 selection.
+
+To check the aggregate Dart package from the repository root:
+
+```sh
+cd dart-api
+dart pub get
+dart analyze lib test hook
+dart test
+```
+
+Run `flutter_rust_bridge_codegen generate` with version 2.13.0 after changing
+bridge declarations. Native tests may require runtime and model paths.
+See [integration validation](doc/MIGRATION_QUALIFICATION.md) for test scope and
+[SDK builds](tool/sdk/README.md#build-the-sdk-artifacts) for packaging.

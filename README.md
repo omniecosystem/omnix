@@ -1,205 +1,74 @@
 # Omnix
 
-Omnix is an open-source, Rust-first runtime for building on-device AI assistants
-and other applications. Run local models, give them tools, retrieve relevant
-context, store conversations, and run workflows that can recover after an
-interruption. Use the Cognitive System API to compose these capabilities or
-integrate the Rust modules independently.
+Omnix is an open-source, Rust-first system for building on-device AI
+applications. Use Core to run a local model, or compose it with agents,
+knowledge retrieval, storage, workflows, and device connectivity. Each module
+can also be used independently.
 
-OmniAsk uses Omnix for on-device AI. Its native Android app calls the Rust
-runtime from Kotlin through JNI. Flutter apps can reach the runtime through the
-Dart bindings. The host app owns the interface, media capture, operating-system
-permissions and authority to perform external actions.
+The host application owns the interface, permissions, and execution of external
+actions. OmniAsk uses Omnix as its on-device AI backend.
 
-## Choose your integration
+[Developer docs](https://omnix.omniecosystem.xyz/docs) · [Examples](examples/) ·
+[Releases](https://github.com/omniecosystem/omnix/releases) ·
+[Architecture](doc/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md)
 
-See the [SDK guide](tool/sdk/README.md) for Windows x64 and
-Android ARM64 binary integration and external examples.
+## Run your first local conversation
 
-| Integration | Use it when |
-| --- | --- |
-| [Dart API](dart-api/README.md) | You want sessions, agents and selected modules coordinated through `package:omnix`. |
-| [Kotlin host](kotlin/README.md) | You want native Android integration. Include the Kotlin Gradle subproject and package the Omnix native library and selected runtime with your app. |
-| [Module C APIs](doc/ARCHITECTURE.md#language-api-layout) | You want to link Core, Agent, Knowledge, Storage or Workflow from C, C++ or another C-compatible language. |
-| Independent Rust crates | You want to compose capabilities directly without Dart or Flutter. |
-| Module Dart packages | You want a focused capability in a Flutter application. |
+| API | Where to start | Delivery |
+| --- | --- | --- |
+| C / C++ | [Build and run the Windows example](tool/sdk/WINDOWS.md) | Windows x64 Core SDK ZIP with the C header, DLL, import library, and CMake example |
+| Kotlin | [Build and run the Android example](examples/android-kotlin/README.md) | Android ARM64 Core AAR for API 31+ |
+| Rust | [Run the Core conversation example](modules/omnix_core/rust/backend/README.md) | Cargo source dependency on Core or the aggregate `omnix-system` crate |
+| Dart | [Dart API guide](dart-api/README.md) and [Flutter example](dart-api/example/README.md) | Source dependency from `dart-api/` |
 
-The root Dart package is headless. The current Core, Storage, Knowledge and Nexus
-Dart packages require the Flutter SDK for their bindings and build integration.
-Workflow is available as an independent Rust crate and through root Omnix's Dart
-API; a separate Workflow Dart package is not yet available.
+The [0.1.0 SDK release](https://github.com/omniecosystem/omnix/releases/tag/v0.1.0)
+qualifies **CPU text conversations with LiteRT-LM** on Windows x64 and Android
+ARM64. Download a compatible local model. The samples use
+[`gemma-4-E2B-it.litertlm`](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/blob/main/gemma-4-E2B-it.litertlm)
+(2.59 GB). The [SDK installation guide](tool/sdk/README.md) covers checksums,
+toolchains, and how the sample builds fetch and verify the pinned runtime.
 
-For package paths and dependency rules, see [language API layout](doc/ARCHITECTURE.md#language-api-layout).
+For source integrations, pin a Git tag or exact revision. The current Rust and
+Dart packages are distributed from source. The older pub.dev `omnix` package
+predates this implementation.
 
 ## Modules
 
-| Module | Responsibilities | Selectable components |
-| --- | --- | --- |
-| [Core](modules/omnix_core/README.md) | Model execution, streaming, cancellation, embeddings and model installation | LiteRT-LM, llama.cpp |
-| [Storage](modules/omnix_storage/README.md) | Conversation snapshots, workflow checkpoints and vector persistence | SQLite, Qdrant Edge |
-| [Knowledge](modules/omnix_knowledge/README.md) | Profile-bound indexing, retrieval and source attribution | Optional Qdrant and Core adapters |
-| [Workflow](modules/omnix_workflow/README.md) | Sequential execution, saved results, recovery and cancellation | Host-supplied journals and executors |
-| [Agent](modules/omnix_agent/README.md) | Model/tool rounds, skills, agent events and approval contracts | Host-supplied tools and grants |
-| [Nexus](modules/omnix_nexus/README.md) | Authenticated A2A exchanges and experimental Matter integrations | A2A, Matter adapters |
+| Module | What it owns |
+| --- | --- |
+| [Core](modules/omnix_core/README.md) | Model loading, conversations, streaming, cancellation, and embeddings. Select LiteRT-LM or llama.cpp for supported configurations. |
+| [Agent](modules/omnix_agent/README.md) | Model and tool rounds, skills, events, and approval contracts. The host supplies tools and permissions. |
+| [Knowledge](modules/omnix_knowledge/README.md) | Indexing and retrieval with source attribution. |
+| [Storage](modules/omnix_storage/README.md) | SQLite records and Qdrant Edge vectors. |
+| [Workflow](modules/omnix_workflow/README.md) | Durable execution, saved results, retry, and recovery. |
+| [Nexus](modules/omnix_nexus/README.md) | Authenticated A2A exchanges and experimental Matter integration. |
 
-The optional agent capability is implemented by the independent Agent module
-and composed by root Omnix. Supply tool definitions,
-skill instructions, execution callbacks and access policies appropriate to your
-application. Core runs the model; Workflow persists jobs; Knowledge supplies
-retrieval; Nexus connects permitted remote capabilities.
+See the [module guide](doc/MODULES.md) for scope and the
+[composition guide](doc/MODULE_COMPOSITION.md) for how modules work together.
+Runtime, model, and platform combinations determine which modalities and
+accelerators are available. The module guides document their validation scope.
 
-## Source layout
+## Repository layout
 
-```text
-dart-api/                       Dart package, FRB adapter, build hooks and example
-kotlin/                         Kotlin host for the root Rust JNI API
-rust/                           Rust composition and transport-independent host APIs
-modules/
-  omnix_core/
-  omnix_storage/
-  omnix_knowledge/
-  omnix_workflow/
-  omnix_agent/
-  omnix_nexus/
-website/                        Developer website, deployed separately
-```
+| Path | Contents |
+| --- | --- |
+| [`rust/`](rust/Cargo.toml) | Aggregate Rust crate `omnix-system` |
+| [`modules/`](modules/) | Independent Rust crates in `rust/backend/`, with optional language adapters alongside them |
+| [`kotlin/`](kotlin/README.md) | Aggregate Kotlin API and the Rust JNI adapter in `kotlin/native/` |
+| [`dart-api/`](dart-api/README.md) | Aggregate Dart package and Flutter Rust Bridge adapter |
+| [`examples/`](examples/) | Native sample apps and links to package-specific examples |
+| [`website/`](website/README.md) | Developer website |
 
-Core, Storage, Knowledge and Nexus use this layout:
+Core, Agent, Knowledge, Storage, and Workflow have module C APIs under
+`c-api/`. Core, Knowledge, Storage, and Nexus also have module Dart packages
+under `dart-api/`. Agent and Workflow are exposed through the aggregate Dart
+package. The [language API layout](doc/ARCHITECTURE.md#language-api-layout) maps
+these adapters to their Rust owners.
 
-```text
-modules/omnix_core/
-  lib/                          Dart API
-  hook/                         Native build configuration
-  example/                      Standalone Flutter example
-  rust/
-    src/                        Flutter Rust Bridge adapter
-    backend/
-      src/                      Independent Rust implementation
-      Cargo.toml                Backend crate manifest
-```
+## Contribute
 
-Workflow and Agent currently contain independent Rust crates under `rust/backend`,
-with Dart integration exposed by root Omnix.
-
-The root Cargo package is `omnix-system`. An application can name its dependency
-`omnix` using Cargo's `package = "omnix-system"` dependency alias. The Rust
-composition does not depend on FRB. Dart uses the `omnix-dart` adapter and
-its `omnix_dart` native library through the existing `package:omnix` imports.
-Native Android uses the `omnix_system` JNI library. The module C APIs are separate
-crates under the corresponding module's `c-api/` directory.
-Current source packages have publication disabled; the older
-pub.dev `omnix` release is not this modular Rust-first implementation.
-
-For a local checkout, point the Dart dependency at the package directory:
-
-```yaml
-dependencies:
-  omnix:
-    path: ../omnix/dart-api
-```
-
-For a Git dependency, set `path: dart-api` within the dependency's `git` map.
-Dart imports use `package:omnix/...`.
-
-## Start a conversation
-
-For native Android, follow the [Kotlin host guide](kotlin/README.md) to configure
-the native libraries and open a streaming conversation from Kotlin.
-
-### Dart
-
-Use a compatible local model and include its runtime in the application's native
-build configuration. Neither inference runtime is included implicitly.
-
-```yaml
-hooks:
-  user_defines:
-    omnix:
-      windows:
-        runtimes: [litertlm]
-```
-
-The following example takes an absolute model path as its first argument:
-
-```dart
-import 'package:omnix/omnix.dart';
-
-Future<void> main(List<String> arguments) async {
-  if (arguments.length != 1) {
-    throw ArgumentError('Supply an absolute path to a compatible model.');
-  }
-
-  final engine = await OmnixCognitiveEngine.open(runtimes: ['litertlm']);
-  try {
-    final session = await engine.startSession(
-      modelPath: arguments.single,
-      instructions: 'Reply briefly.',
-    );
-    try {
-      await for (final delta in session.sendStream('Hello')) {
-        print(delta);
-      }
-    } finally {
-      await session.close();
-    }
-  } finally {
-    await engine.close();
-  }
-}
-```
-
-Build-time inclusion and runtime selection are separate: selecting a runtime in
-Dart cannot add a backend omitted from the native build. Model and native-library
-paths must refer to trusted artifacts. Model licensing and device compatibility
-depend on the selected model and runtime.
-
-## Platforms and packaging
-
-Android ARM64 LiteRT-LM integration powers OmniAsk, including compatible Gemma
-image/audio input and tools. Android packaging requires API 31 or later and
-extracted native libraries. Both direct APK packaging and bundle-generated APKs
-must preserve that extraction setting.
-
-Windows native integrations include LiteRT-LM and llama.cpp. CPU/GPU availability
-depends on the adapter, model and device; NPU support is experimental. Other
-targets are not currently supported as complete end-to-end integrations.
-
-Rust and platform compiler tools are build prerequisites. CMake and a C++ compiler
-are needed for llama.cpp source builds. Native assets are selected by build hooks;
-their manifests document artifact pins, checksums and licensing requirements.
-Some Android profiles currently require a separately built pinned archive.
-
-## Examples
-
-Choose an API and run a local conversation from the [examples directory](examples/).
-
-## Development status
-
-The Core SDK has a pre-1.0 release. Module APIs and storage formats can still
-evolve. Cargo and pub publication
-are disabled for the extracted packages; integrate from a source checkout.
-OmniAsk uses Omnix, but applications should verify their own models, target
-platforms and lifecycle requirements before deployment.
-
-See [Contributing](CONTRIBUTING.md) for where to make changes and how to check
-them. See the [public roadmap](doc/ROADMAP.md) for development priorities.
-
-To work on the aggregate Dart package from the repository root:
-
-```sh
-cd dart-api
-dart pub get
-dart analyze lib test hook
-dart test
-```
-
-Native integration tests may require explicit runtime and model paths. Tests
-without those inputs can be skipped; a skipped native test is not execution
-coverage.
-
-After changing bridge declarations, regenerate bindings with
-`flutter_rust_bridge_codegen generate` using version `2.13.0`. Applications
-consuming the existing bindings do not need to run the generator.
-
-Omnix is licensed under Apache-2.0. Bundled runtimes and other third-party
-components retain their own licenses and redistribution requirements.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for build and test instructions,
+[the roadmap](doc/ROADMAP.md) for development priorities, and
+[SECURITY.md](SECURITY.md) for vulnerability reporting. Omnix is licensed under
+[Apache-2.0](LICENSE). Bundled runtimes and other third-party components retain
+their own licenses and redistribution requirements.

@@ -4,9 +4,12 @@ Use JDK 17, Gradle 8.14, Android SDK Platform 35, and NDK 28.2.13676358.
 Set `ANDROID_HOME` or set `sdk.dir` in `local.properties`. Use an ARM64 phone
 running Android 12 or newer.
 
-1. Verify the sample ZIP against its SHA-256 sidecar and extract it. The
-   project includes the released Omnix Kotlin AAR in `libs/`.
-2. From the extracted directory, build the sample:
+1. From this directory in a source checkout, download the Kotlin AAR and its
+   SHA-256 sidecar from the [SDK release](https://github.com/omniecosystem/omnix/releases/tag/v0.1.0).
+   Verify the checksum and save the AAR as `libs/omnix-kotlin.aar`.
+   If you have a packaged sample ZIP from SDK CI, verify its checksum and
+   extract it instead. Its `libs/` directory already contains the AAR.
+2. From the sample directory, build the app:
 
    ```text
    gradle assembleDebug "-PomnixFetchRuntime=true"

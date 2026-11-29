@@ -58,11 +58,11 @@ println!("{}", conversation.send("Say hello.")?);`,
   {
     label: "Dart",
     file: "main.dart",
-    setup: "Dart source integration · Configure the LiteRT-LM native-assets hook before loading the model.",
+    setup: "Dart source integration · Use package:omnix and select LiteRT-LM in the native-assets hook.",
     source: `${repo}/tree/main/dart-api/example`,
-    code: `final model = await OmnixCore().loadModel(modelPath: modelPath);
+    code: `final engine = await OmnixCognitiveEngine.open(runtimes: ['litertlm']);
 try {
-  final chat = await model.startConversation();
+  final chat = await engine.startSession(modelPath: modelPath);
   try {
     await for (final text in chat.sendStream('Say hello.')) {
       print(text);
@@ -71,7 +71,7 @@ try {
     await chat.close();
   }
 } finally {
-  await model.close();
+  await engine.close();
 }`,
   },
 ];
