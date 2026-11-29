@@ -13,6 +13,9 @@ permissions and authority to perform external actions.
 
 ## Choose your integration
 
+See the [developer preview SDK guide](tool/sdk/README.md) for Windows x64 and
+Android ARM64 binary integration and external examples.
+
 | Integration | Use it when |
 | --- | --- |
 | [Dart API](dart-api/README.md) | You want sessions, agents and selected modules coordinated through `package:omnix`. |

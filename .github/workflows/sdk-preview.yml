@@ -1,0 +1,86 @@
+name: SDK preview
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sdk-preview.yml'
+      - 'tool/sdk/**'
+      - 'kotlin/**'
+      - 'rust/**'
+      - 'modules/omnix_core/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-core:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.98.1
+          targets: x86_64-pc-windows-msvc
+      - name: Assemble and test the external C++ consumer
+        shell: pwsh
+        run: |
+          ./tool/sdk/build-sdk.ps1 -Platform windows-x64 -Version 0.1.0-dev.3 -OutputDirectory build/sdk/windows
+          $bundle = Resolve-Path build/sdk/windows/omnix-core-0.1.0-dev.3-windows-x64.zip
+          New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/omnix-sdk" | Out-Null
+          tar -xf $bundle -C "$env:RUNNER_TEMP/omnix-sdk"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake -S "$env:RUNNER_TEMP/omnix-sdk/example" -B "$env:RUNNER_TEMP/consumer-build" -A x64 "-DOMNIX_SDK=$env:RUNNER_TEMP/omnix-sdk"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build "$env:RUNNER_TEMP/consumer-build" --config Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & "$env:RUNNER_TEMP/consumer-build/Release/omnix-chat.exe" --check
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: omnix-windows-core
+          path: |
+            build/sdk/windows/*.zip
+            build/sdk/windows/*.sha256
+          if-no-files-found: error
+
+  android-kotlin:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14'
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.98.1
+          targets: aarch64-linux-android
+      - name: Install pinned Android SDK and NDK
+        shell: pwsh
+        run: |
+          & "$env:ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager.bat" "platforms;android-35" "ndk;28.2.13676358"
+          exit $LASTEXITCODE
+      - name: Assemble the AAR and build the external Android consumer
+        shell: pwsh
+        run: |
+          ./tool/sdk/build-sdk.ps1 -Platform android-arm64 -Version 0.1.0-dev.3 -OutputDirectory build/sdk/android
+          $aar = Resolve-Path build/sdk/android/omnix-kotlin-0.1.0-dev.3-android-arm64.aar
+          gradle -p tool/sdk/android-example assembleDebug "-PomnixSdkAar=$aar"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $apk = Resolve-Path tool/sdk/android-example/build/outputs/apk/debug/omnix-android-example-debug.apk
+          $zip = [IO.Compression.ZipFile]::OpenRead($apk)
+          try {
+            if (!$zip.GetEntry('lib/arm64-v8a/libomnix_kotlin.so')) { throw 'SDK JNI library is missing from the consumer APK.' }
+          } finally { $zip.Dispose() }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: omnix-android-kotlin
+          path: |
+            build/sdk/android/*.aar
+            build/sdk/android/*.sha256
+          if-no-files-found: error
