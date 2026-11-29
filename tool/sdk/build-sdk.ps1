@@ -64,13 +64,14 @@ try {
         ConvertTo-Json | Set-Content -LiteralPath (Join-Path $documentation 'SDK.json') -Encoding utf8
 
     if ($Platform -eq 'windows-x64') {
-        foreach ($folder in @('include','lib','bin','example')) {
+        foreach ($folder in @('include','lib','bin','example','cmake')) {
             New-Item -ItemType Directory -Path (Join-Path $stage $folder) | Out-Null
         }
         $core = Join-Path $root 'modules/omnix_core/c-api'
         Copy-Item -LiteralPath (Join-Path $core 'include/omnix_core.h') -Destination (Join-Path $stage 'include')
         Copy-Item -LiteralPath (Join-Path $release 'omnix_core_c.dll.lib') -Destination (Join-Path $stage 'lib')
         Copy-Item -LiteralPath (Join-Path $release 'omnix_core_c.dll') -Destination (Join-Path $stage 'bin')
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'cmake/OmnixCoreConfig.cmake') -Destination (Join-Path $stage 'cmake')
         foreach ($file in 'CMakeLists.txt','main.cpp') {
             Copy-Item -LiteralPath (Join-Path $root "examples/windows-c/$file") -Destination (Join-Path $stage 'example')
         }

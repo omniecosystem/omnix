@@ -2,6 +2,24 @@
 
 Thank you for helping build Omnix.
 
+## Find the smallest relevant check
+
+Run commands from the repository root unless a directory is specified.
+Use the toolchain file alongside the crate you change. When working from
+the repository root, use `cargo +<toolchain>` to select that pin explicitly.
+
+| Change | Start here |
+| --- | --- |
+| Rust composition | `cargo test --manifest-path rust/Cargo.toml --lib`. Add the features exercised by the change. |
+| Core provider | From `modules/omnix_core/rust/backend`, run `cargo test --locked --features litertlm --lib` or select `llamacpp` when changing that provider. |
+| Workflow engine | `cargo test --locked --manifest-path modules/omnix_workflow/rust/backend/Cargo.toml` exercises recovery with no model. |
+| Agent, Knowledge, Storage, or Nexus | Open the module README. Run its backend tests from `modules/<module>/rust/backend` with the feature you changed. |
+| C or Kotlin API | Build the adapter and use a sample from [examples/](examples/) or that adapter’s own example. Run the [SDK packaging checks](tool/sdk/README.md#build-the-sdk-artifacts) for binary changes. |
+| Dart API | Run the package-local checks below. Regenerate bridge bindings when transport declarations change. |
+| Developer website | In `website/`, run `pnpm lint`, `pnpm typecheck`, and `pnpm build`. |
+
+## Before opening a change
+
 Before opening a change:
 
 1. Keep public contracts independent of Flutter UI and generated bridge types.

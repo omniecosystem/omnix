@@ -27,6 +27,9 @@ $files = [ordered]@{
 foreach ($file in 'build.gradle.kts','settings.gradle.kts','runtime.gradle.kts','README.md') {
     $files[$file] = Join-Path $sample $file
 }
+foreach ($file in 'gradlew','gradlew.bat','gradle/wrapper/gradle-wrapper.jar','gradle/wrapper/gradle-wrapper.properties') {
+    $files[$file] = Join-Path $sample $file
+}
 foreach ($file in Get-ChildItem -LiteralPath (Join-Path $sample 'src') -Recurse -File) {
     $relative = [IO.Path]::GetRelativePath($sample, $file.FullName).Replace('\', '/')
     $files[$relative] = $file.FullName
