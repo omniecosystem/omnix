@@ -60,6 +60,24 @@ The matching headers and upstream license are in
 `rust/backend/vendor/litertlm_embedding/`. This embedding artifact is separate
 from the Windows v0.17 chat runtime.
 
+## Android SDK LiteRT-LM CPU runtime
+
+The Android SDK sample fetches the ARM64 archive from the same
+[native-v0.17.1-a release](https://github.com/DenisovAV/flutter_edge_ai/releases/tag/native-v0.17.1-a)
+as the Windows SDK. It stages `libLiteRtLm.so` and
+`libGemmaModelConstraintProvider.so`.
+
+Archive SHA-256:
+
+```text
+745b89b606eb712a78f06aed41daca1370eae79b00e0a36054c8e775c0251768
+```
+
+The sample embeds the license and notices from
+[Google's corresponding 0.17.1 Android AAR](https://dl.google.com/android/maven2/com/google/ai/edge/litertlm/litertlm-android/0.17.1/litertlm-android-0.17.1.aar).
+The SDK AAR contains Omnix and its dependency notices. The runtime and model
+are separate dependencies.
+
 ## Other distributions and models
 
 The Android interactive/OpenCL candidate uses LiteRT-LM revision

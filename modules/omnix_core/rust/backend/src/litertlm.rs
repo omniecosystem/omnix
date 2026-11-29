@@ -132,6 +132,14 @@ impl Api {
         .into();
         #[cfg(not(windows))]
         let library = libloading::Library::new(path).map_err(library_error)?;
+        // The versioned C API changed existing signatures. Exported names
+        // alone cannot establish compatibility with these legacy bindings.
+        if library
+            .get::<unsafe extern "C" fn()>(b"litert_lm_get_api_version\0")
+            .is_ok()
+        {
+            return Err(failure("native-abi-incompatible:litertlm-versioned-c-api"));
+        }
         let prefill = library
             .get::<SetPrefillOnInit>(b"litert_lm_conversation_config_set_prefill_preface_on_init\0")
             .ok()

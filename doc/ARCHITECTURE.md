@@ -83,7 +83,7 @@ A logical history checkpoint is not necessarily a serialized KV cache.
 
 Persisted formats and native bindings require compatibility validation.
 API changes, generated bindings and relevant tests belong in one reviewed change.
-Source integrations should pin a revision during the developer preview.
+Source integrations should pin a release tag or an exact revision.
 
 See [integration validation](MIGRATION_QUALIFICATION.md).
 

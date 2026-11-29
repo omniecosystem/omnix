@@ -1,6 +1,6 @@
 name: omnix_knowledge
 description: Rust-owned attributed document retrieval for Flutter.
-version: 0.1.0-dev.3
+version: 0.1.0
 publish_to: none
 environment:
   sdk: ^3.12.2

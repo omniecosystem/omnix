@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0
 
 - Name the root Cargo package `omnix-system` and its native library
   `omnix_system`; Cargo consumers can retain the `omnix` dependency alias.
@@ -23,8 +23,14 @@
 - Retire the legacy reference application and obsolete aggregate Dart adapters.
 - Refresh developer documentation and publication exclusions.
 
-APIs and storage formats remain a developer preview. Runtime and target
-coverage varies; see the project README and module documentation.
+- Publish the Windows x64 Core C SDK and Android ARM64 Core Kotlin AAR.
+- Add optional build-time staging of pinned, SHA-256-verified LiteRT-LM
+  runtimes in the standalone SDK samples.
+- Reject the versioned LiteRT-LM C API before it can be called through legacy
+  bindings.
+
+This is the first regular pre-1.0 release. Module APIs and storage formats
+can still evolve. See the SDK guide for the tested runtime and model scope.
 
 ## Historical development checkpoints
 

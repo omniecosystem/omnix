@@ -1,6 +1,6 @@
 # Omnix Core C SDK for Windows x64
 
-This developer preview contains the Windows x64 DLL, MSVC import library,
+This SDK contains the Windows x64 DLL, MSVC import library,
 C header, dependency notices and an external C++ example. It uses the
 LiteRT-LM CPU configuration. Use the x64 Visual C++ Redistributable or
 a machine with Visual Studio C++ tools.

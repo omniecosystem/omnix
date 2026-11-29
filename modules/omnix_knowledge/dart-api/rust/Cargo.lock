@@ -2452,7 +2452,7 @@ dependencies = [
 
 [[package]]
 name = "omnix-knowledge"
-version = "0.1.0-dev.3"
+version = "0.1.0"
 dependencies = [
  "omnix-storage",
  "serde",
@@ -2462,7 +2462,7 @@ dependencies = [
 
 [[package]]
 name = "omnix-storage"
-version = "0.1.0-dev.3"
+version = "0.1.0"
 dependencies = [
  "qdrant-edge",
  "serde",
@@ -2471,7 +2471,7 @@ dependencies = [
 
 [[package]]
 name = "omnix_knowledge_bridge"
-version = "0.1.0-dev.3"
+version = "0.1.0"
 dependencies = [
  "flutter_rust_bridge",
  "log",

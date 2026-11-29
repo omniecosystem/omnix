@@ -38,7 +38,7 @@ if ($Platform -eq 'android-arm64') {
     $settings.RANLIB_aarch64_linux_android = Join-Path $ndkBin 'llvm-ranlib.exe'
     $settings.CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER = $cc
     $settings.CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS = '-C link-arg=-Wl,-z,max-page-size=16384'
-    $settings.OMNIX_CORE_LITERTLM_ANDROID_LIBRARY = 'liblitert-lm.so'
+    $settings.OMNIX_CORE_LITERTLM_ANDROID_LIBRARY = 'libLiteRtLm.so'
 }
 
 $saved = @{}

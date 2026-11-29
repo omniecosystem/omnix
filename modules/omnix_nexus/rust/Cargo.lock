@@ -2206,7 +2206,7 @@ dependencies = [
 
 [[package]]
 name = "omnix-nexus"
-version = "0.1.0-dev.3"
+version = "0.1.0"
 dependencies = [
  "a2a-client-lf",
  "a2a-lf",
@@ -2240,7 +2240,7 @@ dependencies = [
 
 [[package]]
 name = "omnix-storage"
-version = "0.1.0-dev.3"
+version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",

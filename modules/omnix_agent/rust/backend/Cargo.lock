@@ -639,7 +639,7 @@ dependencies = [
 
 [[package]]
 name = "omnix-agent"
-version = "0.1.0-dev.3"
+version = "0.1.0"
 dependencies = [
  "log",
  "omnix-core",
@@ -648,7 +648,7 @@ dependencies = [
 
 [[package]]
 name = "omnix-core"
-version = "0.1.0-dev.3"
+version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "cmake",

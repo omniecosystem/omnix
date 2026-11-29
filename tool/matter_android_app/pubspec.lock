@@ -224,7 +224,7 @@ packages:
       path: "../../modules/omnix_nexus/dart-api"
       relative: true
     source: path
-    version: "0.1.0-dev.3"
+    version: "0.1.0"
   path:
     dependency: transitive
     description:

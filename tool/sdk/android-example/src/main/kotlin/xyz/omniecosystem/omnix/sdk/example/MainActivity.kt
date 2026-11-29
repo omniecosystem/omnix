@@ -54,11 +54,6 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != 1 || resultCode != RESULT_OK) return
         val uri = data?.data ?: return
-        val runtime = File(applicationInfo.nativeLibraryDir, "liblitert-lm.so")
-        if (!runtime.isFile) {
-            output.text = "Package the external LiteRT-LM runtime with this example."
-            return
-        }
         selectModel.isEnabled = false
         cancelled.set(false)
         output.text = "Copying model into app cache…\n"
@@ -72,7 +67,7 @@ class MainActivity : Activity() {
                 }
                 if (cancelled.get()) return@execute
                 update { output.text = "" }
-                OmnixRuntime(RuntimeConfiguration(libraryPath = runtime.absolutePath, contextTokens = 2048)).use { engine ->
+                OmnixRuntime(RuntimeConfiguration(contextTokens = 2048)).use { engine ->
                     engine.openConversation(ConversationConfiguration(staged.absolutePath, outputTokens = 48)).use { chat ->
                         activeChat.set(chat)
                         try {

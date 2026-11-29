@@ -175,7 +175,7 @@ dependencies = [
 
 [[package]]
 name = "omnix-storage"
-version = "0.1.0-dev.3"
+version = "0.1.0"
 dependencies = [
  "base64",
  "chrono",
@@ -186,7 +186,7 @@ dependencies = [
 
 [[package]]
 name = "omnix-workflow"
-version = "0.1.0-dev.3"
+version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",

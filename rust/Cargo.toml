@@ -1,6 +1,6 @@
 [package]
 name = "omnix-system"
-version = "0.1.0-dev.3"
+version = "0.1.0"
 edition = "2021"
 description = "Opt-in composition of inference, agents, knowledge, storage, networking and workflows."
 license = "Apache-2.0"
@@ -39,16 +39,16 @@ core-model-installation = ["core", "omnix-core/model-installation"]
 experimental-matter = ["nexus", "omnix-nexus/experimental-matter"]
 
 [dependencies]
-omnix-agent = { path = "../modules/omnix_agent/rust/backend", version = "0.1.0-dev.3", default-features = false, optional = true }
+omnix-agent = { path = "../modules/omnix_agent/rust/backend", version = "0.1.0", default-features = false, optional = true }
 serde_json = { version = "1", optional = true }
-omnix-core = { path = "../modules/omnix_core/rust/backend", version = "0.1.0-dev.3", optional = true }
-omnix-nexus = { path = "../modules/omnix_nexus/rust/backend", version = "0.1.0-dev.3", optional = true }
-omnix-knowledge = { path = "../modules/omnix_knowledge/rust/backend", version = "0.1.0-dev.3", optional = true }
-omnix-workflow = { path = "../modules/omnix_workflow/rust/backend", version = "0.1.0-dev.3", optional = true }
+omnix-core = { path = "../modules/omnix_core/rust/backend", version = "0.1.0", optional = true }
+omnix-nexus = { path = "../modules/omnix_nexus/rust/backend", version = "0.1.0", optional = true }
+omnix-knowledge = { path = "../modules/omnix_knowledge/rust/backend", version = "0.1.0", optional = true }
+omnix-workflow = { path = "../modules/omnix_workflow/rust/backend", version = "0.1.0", optional = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 tokio = { version = "1", features = ["rt-multi-thread"], optional = true }
-omnix-storage = { path = "../modules/omnix_storage/rust/backend", version = "0.1.0-dev.3", optional = true }
+omnix-storage = { path = "../modules/omnix_storage/rust/backend", version = "0.1.0", optional = true }
 
 [dev-dependencies]
 futures = "0.3"

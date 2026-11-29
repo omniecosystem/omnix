@@ -988,7 +988,7 @@ dependencies = [
 
 [[package]]
 name = "omnix-core"
-version = "0.1.0-dev.3"
+version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "cmake",
@@ -1008,7 +1008,7 @@ dependencies = [
 
 [[package]]
 name = "omnix_core_bridge"
-version = "0.1.0-dev.3"
+version = "0.1.0"
 dependencies = [
  "flutter_rust_bridge",
  "log",
