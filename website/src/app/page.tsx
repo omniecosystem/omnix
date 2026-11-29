@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 const modules = [
-  { index: "01", title: "Core", description: "Select LiteRT-LM or llama.cpp for local inference. Streaming, cancellation, runtime controls and embeddings; multimodal input depends on the model and adapter.", state: "Preview" },
+  { index: "01", title: "Core", description: "Select LiteRT-LM or llama.cpp for local inference. Streaming, cancellation, runtime controls and embeddings; multimodal input depends on the model and adapter.", state: "SDK available" },
   { index: "02", title: "Agents + capabilities", description: "Rust-owned streaming model/tool loops with host-supplied tools, skills and execution policies. Optional composition in Omnix, not a separate inference runtime.", state: "Preview" },
   { index: "03", title: "Workflow", description: "Durable execution state, step results, retry rules and recovery. Hosts provide triggers and OS scheduling; Android has an example scheduling adapter.", state: "Preview" },
   { index: "04", title: "Knowledge", description: "Index local sources, select embedding profiles and retrieve relevant context with source attribution for your model.", state: "Preview" },
@@ -34,12 +34,12 @@ export default function Home() {
         <div className="hero-copy-block">
           <p className="eyebrow"><span className="pulse" /> OPEN ON-DEVICE COGNITIVE SYSTEM</p>
           <h1>Give your device<br /><span>a cognitive foundation.</span></h1>
-          <p className="hero-copy">Build local AI applications with a Rust-owned foundation for model execution, conversations, tools, knowledge and workflows. Use Omnix to compose capabilities, or use its modules independently through Rust and Dart APIs.</p>
+          <p className="hero-copy">Build local AI applications with a Rust-owned foundation for model execution, conversations, tools, knowledge and workflows. Integrate Core on Windows or Android, or compose Omnix modules from Rust and Dart.</p>
           <div className="hero-actions">
             <Link className="button" href="/docs">Start building <span aria-hidden="true">&#8594;</span></Link>
             <a className="button quiet" href="https://github.com/omniecosystem/omnix" target="_blank" rel="noopener noreferrer" title="Opens in a new tab">Explore the source</a>
           </div>
-          <div className="release-note"><span>DEVELOPER PREVIEW</span><p>Now powers OmniAsk. Explore the same foundation in your own applications. APIs may change during the preview; check compatibility for your runtime and target platform.</p></div>
+          <div className="release-note"><span>VERSION 0.1.0</span><p>Embed Core with the <a href="https://github.com/omniecosystem/omnix/releases/tag/v0.1.0">Windows C SDK or Android Kotlin AAR</a>.</p></div>
         </div>
 
         <div className="engine-visual" aria-label="Omnix architecture preview">
