@@ -42,6 +42,7 @@ migrate_working_dir/
 # Private project direction is not part of the source distribution.
 /OMNIX_VISION.md
 /OMNI_VISION.md
+/website/ROADMAP.md
 
 # Example app machine-local and generated platform state
 /example/.dart_tool/
