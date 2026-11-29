@@ -10,12 +10,12 @@ flutter pub get
 flutter run -d windows`;
 
 const runtime = `Host app / service
-    → Handwritten API (Rust or Flutter binding)
+    → Omnix API (Rust, Dart, C or Kotlin)
     → Selected Rust modules
     → Native runtime / database / protocol`;
 
 const moduleRows = [
-  ["Core", "Model execution, streamed text, cancellation, embeddings", "Native preview"],
+  ["Core", "Model execution, streamed text, cancellation, embeddings", "SDK available"],
   ["Storage", "SQLite records and Qdrant vectors", "Native preview"],
   ["Agents", "Optional root composition: model/tool loop, skills and host callbacks", "Native preview"],
   ["Workflow", "Durable steps, retry rules, results and recovery; host-owned triggers", "Native preview"],
@@ -32,13 +32,16 @@ export default function DocsPage() {
       </aside>
       <article className="docs-content">
         <header className="docs-hero" id="overview">
-          <p className="eyebrow"><span className="pulse" /> DEVELOPER PREVIEW</p>
+          <p className="eyebrow"><span className="pulse" /> OMNIX 0.1.0</p>
           <h1>Build with Omnix.</h1>
-          <p>Omnix is a modular Cognitive System for OS-hosted applications and services. Rust owns reusable behavior; Dart bindings make selected capabilities accessible without requiring Rust knowledge. The host retains presentation, consent and OS integration. Its standalone Core module provides the Cognitive Engine for model execution.</p>
+          <p>Omnix is a modular Cognitive System for OS-hosted applications and services. Rust owns reusable behavior. The host retains presentation, consent and OS integration. Its standalone Core module provides the Cognitive Engine for model execution.</p>
         </header>
 
         <section className="docs-section" id="getting-started">
-          <span className="kicker">01 / GETTING STARTED</span><h2>Run your first local example</h2>
+          <span className="kicker">01 / GETTING STARTED</span><h2>Install a Core SDK</h2>
+          <p>Download the <a href="https://github.com/omniecosystem/omnix/releases/tag/v0.1.0">Windows x64 C SDK or Android ARM64 Kotlin AAR</a>. The standalone samples can fetch and verify their pinned LiteRT-LM runtime during the build. Supply your own compatible model.</p>
+          <p>Follow the <a href="https://github.com/omniecosystem/omnix/blob/v0.1.0/tool/sdk/README.md">SDK installation guide</a> for build commands, checksums and runtime dependencies.</p>
+          <h3>Run the Flutter source example</h3>
           <p>Start from a current source checkout with Flutter, Rust and Windows build tools installed. The root example lets you explore local conversations and the available modules. You will need a compatible local model; follow the example README for model files and build prerequisites.</p>
           <pre><code>{install}</code></pre>
           <p>Core runtimes, Storage backends and Nexus protocols are explicitly selected. Rust modules can be consumed independently of their Flutter bindings.</p>
@@ -46,11 +49,11 @@ export default function DocsPage() {
         </section>
 
         <section className="docs-section" id="developer-path">
-          <span className="kicker">ONE IMPLEMENTATION, TWO ENTRY POINTS</span><h2>Native control. Approachable APIs.</h2>
+          <span className="kicker">SOURCE INTEGRATION</span><h2>Native control. Approachable APIs.</h2>
           <p>Rust developers can use the independent module crates directly or select capabilities through the Omnix facade. You own lifecycle and host integration without depending on Dart or Flutter.</p>
           <p>Dart developers can use individual module packages or the composed Omnix API. Both expose the same Rust implementation, including agent orchestration and workflow execution. In a Flutter application, you supply the interface, media capture, permissions and OS integration.</p>
           <p>Start with Core for one local model. Add Storage, Knowledge, Workflow or Nexus when the application needs them. Choose Omnix when you want those capabilities composed behind one system API. No account or marketplace is required for standalone use.</p>
-          <div className="notice"><strong>The API promise</strong><p>Choose your capabilities, receive streaming events and control resource lifecycles through explicit APIs. Unsupported operations return clear errors. APIs may change during the developer preview; check the runtime and platform notes when planning your integration.</p></div>
+          <div className="notice"><strong>The API promise</strong><p>Choose your capabilities, receive streaming events and control resource lifecycles through explicit APIs. Unsupported operations return clear errors. Pre-1.0 module APIs and storage formats can still evolve. Check the runtime and platform notes when planning your integration.</p></div>
         </section>
 
         <section className="docs-section" id="architecture">
@@ -83,11 +86,11 @@ export default function DocsPage() {
         </section>
 
         <section className="docs-section" id="status">
-          <span className="kicker">04 / RELEASE STATUS</span><h2>What the preview means</h2>
-          <p>Omnix now powers OmniAsk. You can explore local inference, streamed agents, host tools, knowledge retrieval and durable workflows through its developer-preview APIs. Feature availability depends on your model, runtime, device and host integration.</p>
+          <span className="kicker">04 / RELEASE STATUS</span><h2>What Omnix 0.1.0 supports</h2>
+          <p>Both Core SDKs were tested with streamed Gemma 4 E2B text on CPU. Android qualification also verified a follow-up in the same conversation on an ARM64 device running Android 13. Other combinations depend on your model, runtime and device.</p>
           <div className="module-table">
-            <div><strong>Android</strong><span>LiteRT-LM powers the current OmniAsk integration, including compatible Gemma image/audio input and host tools. OS permissions and background limits still apply.</span><em>Product integration</em></div>
-            <div><strong>Windows</strong><span>Try native examples for LiteRT-LM and llama.cpp text generation, persistence and retrieval. Model and accelerator compatibility varies.</span><em>Native examples</em></div>
+            <div><strong>Android</strong><span>LiteRT-LM powers the current OmniAsk integration, including compatible Gemma image/audio input and host tools. OS permissions and background limits still apply.</span><em>Kotlin SDK</em></div>
+            <div><strong>Windows</strong><span>Try native examples for LiteRT-LM and llama.cpp text generation, persistence and retrieval. Model and accelerator compatibility varies.</span><em>Core C SDK</em></div>
             <div><strong>CPU / GPU</strong><span>Select a backend where your runtime supports it. GPU availability and performance depend on your device. General NPU support is not yet available.</span><em>Device-dependent</em></div>
             <div><strong>Other targets</strong><span>iOS, macOS, Linux, web and embedded integrations are not currently supported end to end. Follow the platform roadmap for future availability.</span><em>Future integrations</em></div>
             <div><strong>Nexus</strong><span>Explore A2A exchanges and experimental Matter controller adapters. Production networking and smart-home integrations are not yet available.</span><em>Experimental</em></div>
