@@ -10,8 +10,7 @@ published `.sha256` files before using the artifacts.
 | Android ARM64, API 31+ | Kotlin API, `libomnix_kotlin.so` and JNI shrinker rules | LiteRT-LM v0.17.1 CPU, Core text conversations |
 
 Download the [Core SDKs](https://github.com/omniecosystem/omnix/releases/latest).
-For a first text turn, use
-[`gemma-4-E2B-it.litertlm`](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/blob/main/gemma-4-E2B-it.litertlm)
+For a first text turn, use the [verified Gemma 4 E2B model](MODEL.md)
 (2.59 GB), the CPU artifact used to qualify these SDKs. The sample builds can fetch and stage
 the pinned LiteRT-LM distributions. The
 [third-party notices](../../modules/omnix_core/THIRD_PARTY_NOTICES.md)
@@ -32,18 +31,17 @@ dependencies {
 }
 ```
 
-The [Android quickstart](../../examples/android-kotlin/README.md) walks through the standalone
-Gradle app. When a release provides an Android example ZIP, its `libs/` directory
-already contains the AAR. The sample's opt-in Gradle task downloads the pinned CPU runtime and Google's
-corresponding runtime notices. It verifies and caches both archives in its
-build directory.
+The [Android quickstart](../../examples/android-kotlin/README.md) walks through the
+standalone app. The example ZIP includes the AAR and the Gradle wrapper.
+The sample build downloads, verifies, and caches the pinned CPU runtime and
+Google's corresponding runtime notices.
 
 ```powershell
-gradle -p examples/android-kotlin assembleDebug "-PomnixSdkAar=C:\artifacts\omnix-kotlin-0.1.0-android-arm64.aar" -PomnixFetchRuntime=true
+.\examples\android-kotlin\gradlew.bat -p examples/android-kotlin assembleDebug "-PomnixSdkAar=C:\artifacts\omnix-kotlin-0.1.0-android-arm64.aar"
 ```
 
 For a build using local runtime libraries, pass
-`-PomnixRuntimeDirectory=<jniLibs directory>` in place of `-PomnixFetchRuntime=true`.
+`-PomnixRuntimeDirectory=<jniLibs directory>`.
 Keep native libraries extracted. The standard AAR looks for `libLiteRtLm.so`
 beside the JNI bridge. Applications with their own compatible build can provide
 its absolute path explicitly in `RuntimeConfiguration.libraryPath`. LiteRT-LM

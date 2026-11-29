@@ -78,7 +78,11 @@ jobs:
           $consumer = New-Item -ItemType Directory "$env:RUNNER_TEMP/omnix-android-example"
           tar -xf $example -C $consumer.FullName
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          gradle -p $consumer.FullName assembleDebug assembleDebugAndroidTest "-PomnixFetchRuntime=true"
+          Push-Location $consumer.FullName
+          try {
+            ./gradlew.bat assembleDebug assembleDebugAndroidTest
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } finally { Pop-Location }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $apk = Resolve-Path "$($consumer.FullName)/build/outputs/apk/debug/omnix-android-example-debug.apk"

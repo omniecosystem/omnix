@@ -23,9 +23,8 @@ actions. OmniAsk uses Omnix as its on-device AI backend.
 
 The [0.1.0 SDK release](https://github.com/omniecosystem/omnix/releases/tag/v0.1.0)
 qualifies **CPU text conversations with LiteRT-LM** on Windows x64 and Android
-ARM64. Download a compatible local model. The samples use
-[`gemma-4-E2B-it.litertlm`](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/blob/main/gemma-4-E2B-it.litertlm)
-(2.59 GB). The [SDK installation guide](tool/sdk/README.md) covers checksums,
+ARM64. Download the tested [Gemma 4 E2B model](tool/sdk/MODEL.md) (2.59 GB).
+The [SDK installation guide](tool/sdk/README.md) covers checksums,
 toolchains, and how the sample builds fetch and verify the pinned runtime.
 
 For source integrations, pin a Git tag or exact revision. The current Rust and
@@ -45,6 +44,8 @@ predates this implementation.
 
 See the [module guide](doc/MODULES.md) for scope and the
 [composition guide](doc/MODULE_COMPOSITION.md) for how modules work together.
+The [API coverage matrix](doc/API_COVERAGE.md) shows what each binding exposes
+and what is available in the released binaries.
 Runtime, model, and platform combinations determine which modalities and
 accelerators are available. The module guides document their validation scope.
 

@@ -40,12 +40,12 @@ export default function DocsPage() {
 
         <section className="docs-section" id="getting-started">
           <span className="kicker">01 / GETTING STARTED</span><h2>Install a Core SDK</h2>
-          <p>Both samples can fetch and verify the pinned LiteRT-LM CPU runtime during the build. For your first text turn, download the tested <a href="https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/blob/main/gemma-4-E2B-it.litertlm">Gemma 4 E2B CPU model</a> (2.59 GB).</p>
+          <p>Both samples can fetch and verify the pinned LiteRT-LM CPU runtime during the build. For your first text turn, download and verify the tested <a href="https://github.com/omniecosystem/omnix/blob/main/tool/sdk/MODEL.md">Gemma 4 E2B model</a> (2.59 GB).</p>
           <ul>
             <li><strong>Windows x64.</strong> Download the <a href="https://github.com/omniecosystem/omnix/releases/download/v0.1.0/omnix-core-0.1.0-windows-x64.zip">Core C SDK ZIP</a> and verify its <a href="https://github.com/omniecosystem/omnix/releases/download/v0.1.0/omnix-core-0.1.0-windows-x64.zip.sha256">SHA-256</a>. The ZIP includes a CMake sample that streams a text reply.</li>
-            <li><strong>Android ARM64.</strong> Download the <a href="https://github.com/omniecosystem/omnix/releases/download/v0.1.0/omnix-kotlin-0.1.0-android-arm64.aar">Kotlin AAR</a> and verify its <a href="https://github.com/omniecosystem/omnix/releases/download/v0.1.0/omnix-kotlin-0.1.0-android-arm64.aar.sha256">SHA-256</a>. The <a href="https://github.com/omniecosystem/omnix/tree/main/examples/android-kotlin">Android example</a> shows how to load a model and stream a reply.</li>
+            <li><strong>Android ARM64.</strong> Start with the <a href="https://github.com/omniecosystem/omnix/releases/download/v0.1.0/omnix-android-example-0.1.0.zip">example ZIP</a> and its <a href="https://github.com/omniecosystem/omnix/releases/download/v0.1.0/omnix-android-example-0.1.0.zip.sha256">SHA-256</a>. It includes the Gradle wrapper and Kotlin AAR. For an existing app, download the <a href="https://github.com/omniecosystem/omnix/releases/download/v0.1.0/omnix-kotlin-0.1.0-android-arm64.aar">AAR</a> and its <a href="https://github.com/omniecosystem/omnix/releases/download/v0.1.0/omnix-kotlin-0.1.0-android-arm64.aar.sha256">SHA-256</a> separately.</li>
           </ul>
-          <p>Find toolchain requirements and build commands in the <a href="https://github.com/omniecosystem/omnix/blob/v0.1.0/tool/sdk/README.md">SDK installation guide</a>.</p>
+          <p>Find toolchain requirements and build commands in the <a href="https://github.com/omniecosystem/omnix/blob/main/tool/sdk/README.md">SDK installation guide</a>. See the <a href="https://github.com/omniecosystem/omnix/blob/main/doc/API_COVERAGE.md">API coverage matrix</a> for what each binding exposes and what the released SDKs include.</p>
           <ApiQuickstart />
           <p><a href="https://github.com/omniecosystem/omnix/tree/main/examples">Browse all examples in the repository</a>.</p>
           <h3>Run the Flutter source example</h3>

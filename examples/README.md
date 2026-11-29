@@ -1,7 +1,7 @@
 # Omnix examples
 
 Start with a local text conversation. Use the tested
-[Gemma 4 E2B CPU model](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/blob/main/gemma-4-E2B-it.litertlm)
+[Gemma 4 E2B CPU model](../tool/sdk/MODEL.md)
 and follow the instructions for your API.
 
 | API | Example | What you need |

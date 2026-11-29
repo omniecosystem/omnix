@@ -6,10 +6,12 @@ plugins {
 val sdkAar = providers.gradleProperty("omnixSdkAar")
     .map { file(it) }
     .getOrElse(file("libs/omnix-kotlin.aar"))
-check(sdkAar.isFile) { "Set -PomnixSdkAar to the downloaded Omnix AAR." }
+check(sdkAar.isFile) { "Save the Omnix Kotlin AAR to libs/omnix-kotlin.aar or set -PomnixSdkAar." }
 
 val localRuntimeDirectory = providers.gradleProperty("omnixRuntimeDirectory").orNull
-val fetchRuntime = providers.gradleProperty("omnixFetchRuntime").map(String::toBoolean).getOrElse(false)
+val fetchRuntime = providers.gradleProperty("omnixFetchRuntime")
+    .map(String::toBoolean)
+    .getOrElse(localRuntimeDirectory == null)
 check(localRuntimeDirectory == null || !fetchRuntime) { "Choose an existing runtime or automatic download." }
 if (fetchRuntime) {
     apply(from = "runtime.gradle.kts")
