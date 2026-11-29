@@ -3,7 +3,18 @@ name: Quality
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '**/*.md'
+      - 'website/**'
   pull_request:
+    paths-ignore:
+      - '**/*.md'
+      - 'website/**'
+  workflow_dispatch:
+
+concurrency:
+  group: quality-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   dart:
