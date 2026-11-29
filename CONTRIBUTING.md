@@ -32,3 +32,9 @@ Run `flutter_rust_bridge_codegen generate` with version 2.13.0 after changing
 bridge declarations. Native tests may require runtime and model paths.
 See [integration validation](doc/MIGRATION_QUALIFICATION.md) for test scope and
 [SDK builds](tool/sdk/README.md#build-the-sdk-artifacts) for packaging.
+
+GitHub Actions runs the native and Dart Quality suite for code changes. Changes
+limited to Markdown and the developer website skip that suite. The website
+builds through Cloudflare Pages, and the SDK packaging workflow still checks
+changes to the SDK tools and examples. Use **Run workflow** in Actions to run
+either suite on demand.
