@@ -3,7 +3,9 @@ plugins {
     id("org.jetbrains.kotlin.android") version "2.3.20"
 }
 
-val sdkAar = providers.gradleProperty("omnixSdkAar").map { file(it) }.get()
+val sdkAar = providers.gradleProperty("omnixSdkAar")
+    .map { file(it) }
+    .getOrElse(file("libs/omnix-kotlin.aar"))
 check(sdkAar.isFile) { "Set -PomnixSdkAar to the downloaded Omnix AAR." }
 
 val localRuntimeDirectory = providers.gradleProperty("omnixRuntimeDirectory").orNull

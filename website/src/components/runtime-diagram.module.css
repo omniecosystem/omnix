@@ -1,0 +1,68 @@
+.figure { width: 100%; min-width: 0; max-width: 500px; margin: 0; justify-self: center; }
+.board {
+  --cycle: 6s;
+  display: grid;
+  justify-items: center;
+  padding: clamp(20px, 4vw, 36px);
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  background:
+    radial-gradient(ellipse at center, #00ffff13, transparent 70%),
+    linear-gradient(#00ffff0b 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, #00ffff0b 1px, transparent 1px) 0 0 / 24px 24px,
+    #0b1218;
+  box-shadow: inset 0 0 52px #0b1218, 0 24px 64px var(--shadow);
+}
+.request, .core, .reply {
+  width: min(100%, 245px);
+  display: grid;
+  gap: 7px;
+  padding: 15px 18px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: #111b22;
+}
+.board span, .board small {
+  color: var(--muted);
+  font: .67rem var(--font-geist-mono), monospace;
+  letter-spacing: .12em;
+}
+.board strong { font-size: 1rem; font-weight: 600; }
+.core {
+  border-color: #00ffff83;
+  padding: 21px 18px;
+  animation: process var(--cycle) ease-in-out infinite;
+}
+.core span { color: var(--cyan); }
+.inbound, .outbound { position: relative; width: 1px; height: 34px; background: #00ffff4a; }
+.inbound i, .outbound i {
+  position: absolute;
+  top: 0;
+  left: -2px;
+  width: 5px;
+  height: 8px;
+  border-radius: 8px;
+  background: var(--cyan);
+  box-shadow: 0 0 10px var(--cyan);
+  opacity: 0;
+  animation: packet-in var(--cycle) linear infinite;
+}
+.outbound i { animation-name: packet-out; }
+.outbound i:nth-child(2) { animation-delay: .22s; }
+.outbound i:nth-child(3) { animation-delay: .44s; }
+.tokens { display: flex; gap: 5px; margin-top: 3px; }
+.tokens i { width: 18px; height: 3px; border-radius: 4px; background: var(--cyan); animation: token var(--cycle) ease infinite; }
+.tokens i:nth-child(2) { width: 27px; animation-delay: .22s; }
+.tokens i:nth-child(3) { width: 23px; animation-delay: .44s; }
+.figure figcaption { margin: 12px 5px 0; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; color: var(--muted); font-size: .78rem; }
+.figure button { color: var(--cyan); border: 0; background: transparent; font: inherit; cursor: pointer; }
+.figure button:hover { text-decoration: underline; }
+.figure[data-paused="true"] * { animation-play-state: paused; }
+@keyframes packet-in { 0%, 4% { transform: translateY(0); opacity: 0; } 8% { opacity: 1; } 23% { transform: translateY(28px); opacity: 0; } 100% { opacity: 0; } }
+@keyframes process { 0%, 19%, 52%, 100% { box-shadow: none; } 33%, 43% { box-shadow: 0 0 32px #00ffff27, inset 0 0 26px #00ffff12; } }
+@keyframes packet-out { 0%, 43% { transform: translateY(0); opacity: 0; } 47% { opacity: 1; } 61% { transform: translateY(28px); opacity: 0; } 100% { opacity: 0; } }
+@keyframes token { 0%, 57% { opacity: .23; } 64%, 87% { opacity: .9; } 100% { opacity: .23; } }
+@media (prefers-reduced-motion: reduce) {
+  .figure *, .figure *::before { animation: none !important; }
+  .figure button { display: none; }
+}
