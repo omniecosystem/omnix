@@ -122,6 +122,36 @@ pub struct TransferReservation {
 /// Reserves a same-filesystem destination without starting network activity.
 /// Only artifact metadata is persisted: no URL, token or platform task handle.
 pub fn reserve_transfer(root: &Path, spec: ModelSpec) -> Result<TransferReservation, String> {
+    reserve_transfer_inner(root, spec, None)
+}
+
+/// Reserves delivery for a specific host scheduler. Legacy schedulers see their own reservations.
+pub fn reserve_transfer_for_host(
+    root: &Path,
+    spec: ModelSpec,
+    host: &str,
+) -> Result<TransferReservation, String> {
+    validate_transfer_host(host)?;
+    reserve_transfer_inner(root, spec, Some(host))
+}
+
+fn validate_transfer_host(host: &str) -> Result<(), String> {
+    if host.is_empty()
+        || host.len() > 64
+        || !host
+            .bytes()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
+    {
+        return Err("Invalid transfer host".into());
+    }
+    Ok(())
+}
+
+fn reserve_transfer_inner(
+    root: &Path,
+    spec: ModelSpec,
+    host: Option<&str>,
+) -> Result<TransferReservation, String> {
     spec.validate()?;
     let root = checked_root(root)?;
     if root.join(spec.key()).exists() {
@@ -138,7 +168,7 @@ pub fn reserve_transfer(root: &Path, spec: ModelSpec) -> Result<TransferReservat
         std::process::id(),
         NEXT.fetch_add(1, Ordering::Relaxed)
     );
-    let directory = root.join(format!(".transfer-{id}"));
+    let directory = root.join(format!(".reserve-{id}"));
     // Create before arming cleanup so a failed create cannot remove another job.
     fs::create_dir(&directory).map_err(|_| "Cannot reserve transfer directory")?;
     let stage = Staging(directory);
@@ -158,15 +188,31 @@ pub fn reserve_transfer(root: &Path, spec: ModelSpec) -> Result<TransferReservat
         .write_all(&serde_json::to_vec(&spec).map_err(|_| "Cannot encode transfer record")?)
         .and_then(|()| metadata.sync_all())
         .map_err(|_| "Cannot save transfer record")?;
+    if let Some(host) = host {
+        let mut owner = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(stage.0.join("transfer-owner.json"))
+            .map_err(|_| "Cannot create transfer host record")?;
+        owner
+            .write_all(&serde_json::to_vec(host).map_err(|_| "Cannot encode transfer host")?)
+            .and_then(|()| owner.sync_all())
+            .map_err(|_| "Cannot save transfer host")?;
+    }
+    drop(metadata);
+    let destination = root.join(format!(".transfer-{id}"));
+    fs::rename(&stage.0, &destination).map_err(|_| "Cannot publish transfer reservation")?;
     let reservation = TransferReservation {
+        path: destination
+            .join(&spec.filename)
+            .to_string_lossy()
+            .into_owned(),
         id,
         spec,
-        path: path.to_string_lossy().into_owned(),
     };
     stage.persist(); // Persistent reservation, owned by the host until publication.
     Ok(reservation)
 }
-
 fn read_transfer(root: &Path, id: &str) -> Result<TransferReservation, String> {
     if id.is_empty() || id.len() > 100 || !id.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-') {
         return Err("Invalid transfer identity".into());
@@ -200,6 +246,39 @@ fn read_transfer(root: &Path, id: &str) -> Result<TransferReservation, String> {
 
 /// Recovers pending reservations after restart; does not imply OS task recovery.
 pub fn pending_transfers(root: &Path) -> Result<Vec<TransferReservation>, String> {
+    pending_transfers_inner(root, None)
+}
+
+/// Recovers reservations belonging to the same host scheduler.
+pub fn pending_transfers_for_host(
+    root: &Path,
+    host: &str,
+) -> Result<Vec<TransferReservation>, String> {
+    validate_transfer_host(host)?;
+    pending_transfers_inner(root, Some(host))
+}
+
+fn transfer_host(directory: &Path) -> Result<Option<String>, String> {
+    let path = directory.join("transfer-owner.json");
+    let info = match fs::symlink_metadata(&path) {
+        Ok(info) => info,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(_) => return Err("Cannot inspect transfer host".into()),
+    };
+    if !info.is_file() || info.len() > 256 {
+        return Err("Invalid transfer host record".into());
+    }
+    let host: String =
+        serde_json::from_slice(&fs::read(path).map_err(|_| "Cannot read transfer host")?)
+            .map_err(|_| "Invalid transfer host record")?;
+    validate_transfer_host(&host)?;
+    Ok(Some(host))
+}
+
+fn pending_transfers_inner(
+    root: &Path,
+    host: Option<&str>,
+) -> Result<Vec<TransferReservation>, String> {
     let root = checked_root(root)?;
     let mut pending = Vec::new();
     for entry in fs::read_dir(&root).map_err(|_| "Cannot list transfers")? {
@@ -210,14 +289,18 @@ pub fn pending_transfers(root: &Path) -> Result<Vec<TransferReservation>, String
             .strip_prefix(".transfer-")
         {
             if let Ok(record) = read_transfer(&root, id) {
-                pending.push(record);
+                if transfer_host(&entry.path())
+                    .ok()
+                    .is_some_and(|owner| owner.as_deref() == host)
+                {
+                    pending.push(record);
+                }
             }
         }
     }
     pending.sort_by(|a, b| a.id.cmp(&b.id));
     Ok(pending)
 }
-
 /// Verifies and publishes the adapter's completed file without a model copy.
 /// On failure or cancellation the reservation is retained, never deleted.
 /// Call only after the adapter has stopped writing. Concurrent completion and
@@ -584,6 +667,13 @@ pub fn remove(root: &Path, spec: ModelSpec) -> Result<Option<String>, String> {
             .map_err(|_| "Cannot remove model; release all native handles first")?;
         None
     };
+    let owner = directory.join("transfer-owner.json");
+    if owner
+        .try_exists()
+        .map_err(|_| "Cannot inspect transfer host record")?
+    {
+        fs::remove_file(owner).map_err(|_| "Cannot remove transfer host record")?;
+    }
     fs::remove_file(directory.join("installed.json"))
         .map_err(|_| "Cannot remove installation record")?;
     // Never recursively delete unexpected files placed in this directory.
@@ -891,5 +981,57 @@ mod tests {
         fs::create_dir(root.0.join(".install-abandoned")).unwrap();
         assert!(list(&root.0).unwrap().is_empty());
         assert!(list(Path::new("relative-model-store")).is_err());
+    }
+    #[test]
+    fn host_reservations_are_isolated_from_legacy_recovery_and_publish_atomically() {
+        let (root, source, spec) = fixture();
+        let legacy = reserve_transfer(&root.0, spec.clone()).unwrap();
+        let native = reserve_transfer_for_host(&root.0, spec.clone(), "android-worker").unwrap();
+        assert_eq!(
+            pending_transfers(&root.0)
+                .unwrap()
+                .iter()
+                .map(|r| &r.id)
+                .collect::<Vec<_>>(),
+            vec![&legacy.id]
+        );
+        assert_eq!(
+            pending_transfers_for_host(&root.0, "android-worker").unwrap()[0].id,
+            native.id
+        );
+        assert!(pending_transfers_for_host(&root.0, "another-host")
+            .unwrap()
+            .is_empty());
+        assert!(reserve_transfer_for_host(&root.0, spec.clone(), "../invalid").is_err());
+        fs::copy(&source, &native.path).unwrap();
+        let installed = complete_transfer(&root.0, &native.id, &AtomicBool::new(false)).unwrap();
+        assert_eq!(fs::read(&installed.path).unwrap(), b"LITERTLMfixture");
+        assert!(pending_transfers_for_host(&root.0, "android-worker")
+            .unwrap()
+            .is_empty());
+        assert_eq!(list(&root.0).unwrap().len(), 1);
+        assert_eq!(remove(&root.0, spec).unwrap(), None);
+        assert_eq!(fs::read(&source).unwrap(), b"LITERTLMfixture");
+        assert_eq!(pending_transfers(&root.0).unwrap().len(), 1);
+        assert!(fs::read_dir(&root.0).unwrap().all(|entry| !entry
+            .unwrap()
+            .file_name()
+            .to_string_lossy()
+            .starts_with(".reserve-")));
+    }
+
+    #[test]
+    fn malformed_host_records_are_excluded_from_recovery() {
+        let (root, _, spec) = fixture();
+        let native = reserve_transfer_for_host(&root.0, spec, "android-worker").unwrap();
+        let owner = Path::new(&native.path)
+            .parent()
+            .unwrap()
+            .join("transfer-owner.json");
+        fs::write(owner, b"invalid-json").unwrap();
+        assert!(pending_transfers(&root.0).unwrap().is_empty());
+        assert!(pending_transfers_for_host(&root.0, "android-worker")
+            .unwrap()
+            .is_empty());
     }
 }

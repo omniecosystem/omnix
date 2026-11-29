@@ -11,5 +11,10 @@ Before opening a change:
 5. Keep extraction commits separate from refactoring commits.
 6. Explain compatibility, privacy, and resource implications in the change.
 
-Generated files under `lib/src/rust` and `rust/src/frb_generated.rs` must be
-produced by `flutter_rust_bridge_codegen`; do not edit them manually.
+Use the [language API layout](doc/ARCHITECTURE.md#language-api-layout) when adding
+a binding. Run Dart dependency resolution and `flutter_rust_bridge_codegen
+generate` from the package's own `dart-api/` directory. Its
+`flutter_rust_bridge.yaml` specifies the Rust crate and generated Dart path.
+Run a standalone module's Dart tests from its `dart-api/example/` directory
+with `dart test ../test` so the build hooks receive the example's feature
+selection.

@@ -4,8 +4,9 @@ Connect local capabilities to other systems through authenticated A2A exchanges
 and experimental Matter controller adapters. Nexus is independently usable:
 it does not require Omnix Core, Storage, an inference model or OmniAsk.
 
-The reusable Rust crate is in `rust/backend`. The Dart package wraps a separate
-native bridge and currently requires the Flutter SDK.
+The reusable Rust crate is in `rust/backend`. The [Dart package](dart-api/) owns
+its FRB bridge and requires the Flutter SDK. Android Matter integration lives
+under [`android/`](android/README.md).
 
 ## Select protocols
 
@@ -54,6 +55,7 @@ Matter integrations are experimental and have distinct execution paths:
 | Rust Matter adapter | The `matter` feature selects the experimental rs-matter path for simulator use. |
 | Android SDK host | Select `matter_backend: android_host`, register the retained Java SDK owner in the app, then attach through `OmnixMatterHost.openAndroid`. |
 | Windows software-device host | Select `matter_backend: windows_qualification` and supply the separately staged Node/Matter.js bundle. This path is for disposable software-device tests. |
+| Windows reconnect host | Select `matter_backend: windows_controller` and call `OmnixMatterHost.openWindows` with a verified portable bundle, an existing private controller fabric, and an authorized node/endpoint. This path never commissions or creates a software device. |
 | Native C++ backend | The Rust `matter-cpp` feature loads the Omnix C wrapper around the official Matter SDK; native SDK/wrapper builds are separate prerequisites. |
 
 The Android host uses the Java/native Matter SDK, not Matter.js. A protocol
@@ -64,6 +66,25 @@ Software-light commissioning, command/readback and reconnect tests provide
 integration examples, not certification for arbitrary consumer devices.
 Production smart-home distribution and cross-platform controller parity are
 not currently available.
+
+The Windows reconnect and Android host expose the same `setOnOff`, `readOnOff`
+and `close` operations. Command acknowledgement is separate from attribute
+readback. Platform-specific setup remains explicit; neither factory silently
+switches backends. See [the Windows host contract](native/matterjs/README.md)
+for bundle contents, fabric compatibility and remaining qualification gates.
+
+Windows callers can enumerate saved pairings with
+`OmnixMatterHost.listWindowsPairedNodes` before selecting a target. Listing does
+not contact devices or imply that they are reachable. The
+[general Android SDK host](android/HOST.md) accepts a host-owned verified-pairing
+catalogue and discovers On/Off endpoints through Descriptor reads. The existing
+Android test-device harness remains separate. Pairing integration, host
+persistence and device qualification are still required for consumer onboarding.
+
+The opt-in [Android LAN commissioning journal](android/PAIRING.md) gates catalogue
+activation on verified SDK attestation and commissioning completion. It uses
+Omnix Storage SQLite for durable lifecycle records; SDK fabric credentials remain
+separate. It does not provide BLE provisioning or a consumer onboarding screen.
 
 ## Host responsibilities
 
@@ -77,14 +98,16 @@ adapters.
 
 ## Development
 
-Run from this package directory:
+Run from `modules/omnix_nexus/`:
 
 ```sh
-flutter pub get
 cargo test --manifest-path rust/Cargo.toml --workspace --features a2a
+cd dart-api
+flutter pub get
+cargo test --manifest-path rust/Cargo.toml --features a2a
 ```
 
-The standalone Flutter host is in `example/`; its README describes its
+The standalone Flutter host is in `dart-api/example/`. Its README describes its
 configuration. Native loopback tests have been exercised on Windows and Android.
 Use isolated identities and software devices when testing integrations.
 

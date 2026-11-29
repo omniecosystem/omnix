@@ -221,7 +221,7 @@ packages:
   omnix_nexus:
     dependency: "direct main"
     description:
-      path: "../../modules/omnix_nexus"
+      path: "../../modules/omnix_nexus/dart-api"
       relative: true
     source: path
     version: "0.1.0-dev.3"

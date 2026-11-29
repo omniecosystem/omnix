@@ -68,10 +68,30 @@ pub trait ToolConversation: Send {
             "interrupted-history-unsupported".into(),
         ))
     }
+    /// Attempts provider-native recovery while retaining the earlier cache.
+    /// False or an error requires replacement before the conversation is reused.
+    fn try_rewind_interrupted_turn(
+        &mut self,
+        _checkpoint: &str,
+        _message: &crate::CoreMessage,
+        _partial: &str,
+    ) -> Result<bool, CoreError> {
+        Ok(false)
+    }
     /// Creates a fresh conversation sharing the same loaded model resources.
     /// No tools are executed. Providers without this capability fail explicitly.
     fn restart(&mut self) -> Result<Box<dyn ToolConversation>, CoreError> {
         Err(CoreError::BackendFailure("tool-restart-unsupported".into()))
+    }
+    /// Enables optional recovery between complete turns, never during tool execution.
+    /// Providers without compaction support reject enabling it explicitly.
+    fn configure_compaction(&mut self, enabled: bool) -> Result<(), CoreError> {
+        if enabled {
+            return Err(CoreError::BackendFailure(
+                "context-compaction-unsupported".into(),
+            ));
+        }
+        Ok(())
     }
     fn configure_context(
         &mut self,

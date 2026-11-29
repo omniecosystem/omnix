@@ -4,9 +4,9 @@
 set -euo pipefail
 
 # Uses the upstream Bazel build, not a replacement SDK implementation.
-# Usage: bash tool/build_litertlm_android.sh CHECKOUT NDK BAZEL OUTPUT
-if [[ $# -ne 4 ]]; then
-  echo 'Usage: build_litertlm_android.sh CHECKOUT NDK BAZEL OUTPUT' >&2
+# Usage: bash tool/build_litertlm_android.sh CHECKOUT NDK BAZEL OUTPUT [--prefill-on-init|--interactive-gpu|--rewind]
+if [[ $# -ne 4 && $# -ne 5 ]]; then
+  echo 'Usage: build_litertlm_android.sh CHECKOUT NDK BAZEL OUTPUT [--prefill-on-init|--interactive-gpu|--rewind]' >&2
   exit 64
 fi
 checkout=$(realpath "$1")
@@ -19,7 +19,28 @@ if [[ $(git -C "$checkout" rev-parse HEAD) != "$revision" ]]; then
   echo 'Expected the pinned LiteRT-LM v0.18.0 revision.' >&2
   exit 1
 fi
-if ! git -C "$checkout" diff --quiet || ! git -C "$checkout" diff --cached --quiet; then
+prefill=${5:-}
+if [[ -n "$prefill" && "$prefill" != --prefill-on-init && "$prefill" != --interactive-gpu && "$prefill" != --rewind ]]; then
+  echo 'Unknown build option.' >&2
+  exit 64
+fi
+if [[ "$prefill" == --prefill-on-init || "$prefill" == --interactive-gpu || "$prefill" == --rewind ]]; then
+  patch_file=$(realpath "$(dirname "$0")/patches/litertlm-prefill-on-init.patch")
+  if [[ "$prefill" == --interactive-gpu ]]; then
+    patch_file=$(realpath "$(dirname "$0")/patches/litertlm-android-interactive.patch")
+  fi
+  if [[ "$prefill" == --rewind ]]; then
+    patch_file=$(realpath "$(dirname "$0")/patches/litertlm-android-rewind.patch")
+  fi
+  # The caller applies this reviewed patch explicitly. Ignore only LFS hydration
+  # in prebuilt/: packaging verifies those binaries against pinned LFS objects.
+  if ! git -C "$checkout" diff --cached --quiet ||
+     ! diff -u <(sed 's/\r$//' "$patch_file") \
+       <(git -C "$checkout" diff -- . ':!prebuilt/**'); then
+    echo 'Prefill build requires exactly the reviewed source patch.' >&2
+    exit 1
+  fi
+elif ! git -C "$checkout" diff --quiet || ! git -C "$checkout" diff --cached --quiet; then
   echo 'Refusing to qualify modified upstream sources.' >&2
   exit 1
 fi
@@ -69,7 +90,12 @@ done
 package=$(mktemp -d "$output/artifact.XXXXXX")
 cp "$binary" "$package/liblitert-lm.so"
 cp "$checkout/LICENSE" "$package/LICENSE"
+if [[ -n "$prefill" ]]; then
+  cp "$patch_file" "$package/SOURCE_PATCH.diff"
+fi
 printf '%s\n' "$revision" > "$package/UPSTREAM_REVISION"
 (cd "$package" && sha256sum liblitert-lm.so > SHA256SUMS)
 echo "Built candidate: $package"
-bash "$(dirname "$(realpath "$0")")/package_litertlm_android.sh" "$checkout" "$ndk" "$binary" "$output"
+profile=cpu
+if [[ "$prefill" == --rewind ]]; then profile=gpu-opencl; fi
+bash "$(dirname "$(realpath "$0")")/package_litertlm_android.sh" "$checkout" "$ndk" "$binary" "$output" "$profile"

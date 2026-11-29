@@ -5,7 +5,7 @@ set -euo pipefail
 
 # Produce a local candidate, not a published or device-qualified runtime.
 if [[ $# -ne 4 && $# -ne 5 ]]; then
-  echo 'Usage: package_litertlm_android.sh CHECKOUT NDK BINARY OUTPUT [cpu|gpu]' >&2
+  echo 'Usage: package_litertlm_android.sh CHECKOUT NDK BINARY OUTPUT [cpu|gpu|gpu-opencl]' >&2
   exit 64
 fi
 checkout=$(realpath "$1")
@@ -14,8 +14,8 @@ binary=$(realpath "$3")
 mkdir -p "$4"
 output=$(realpath "$4")
 profile=${5:-cpu}
-if [[ "$profile" != cpu && "$profile" != gpu ]]; then
-  echo 'Select cpu or gpu explicitly; NPU needs vendor-specific qualification.' >&2
+if [[ "$profile" != cpu && "$profile" != gpu && "$profile" != gpu-opencl ]]; then
+  echo 'Select cpu, gpu or gpu-opencl explicitly; NPU needs vendor-specific qualification.' >&2
   exit 64
 fi
 revision=b2f686e2ed4718fb84ec398a61dd59ca0f0aff27
@@ -29,9 +29,58 @@ package=$(mktemp -d "$output/$profile-candidate.XXXXXX")
 mkdir -p "$package/lib/arm64-v8a" "$package/evidence"
 cp "$binary" "$package/lib/arm64-v8a/liblitert-lm.so"
 cp "$checkout/LICENSE" "$package/LICENSE"
+prefill_patch="$repository/tool/patches/litertlm-prefill-on-init.patch"
+if ! git -C "$checkout" diff --cached --quiet; then
+  echo 'Refusing to package staged upstream source changes.' >&2
+  exit 1
+fi
+if git -C "$checkout" diff --quiet -- . ':!prebuilt/**'; then
+  :
+elif diff -u <(sed 's/\r$//' "$repository/tool/patches/litertlm-android-rewind.patch") \
+    <(git -C "$checkout" diff -- . ':!prebuilt/**') >/dev/null; then
+  cp "$repository/tool/patches/litertlm-android-rewind.patch" "$package/SOURCE_PATCH.diff"
+  cp "$repository/tool/patches/LICENSE.flutter_edge_ai" "$package/LICENSE.flutter_edge_ai"
+  if ! "$readelf" --dyn-syms --wide "$binary" | grep \
+      'litert_lm_conversation_rewind_cancelled_turn' >/dev/null; then
+    echo 'Rewind runtime does not export the cancelled-turn recovery API.' >&2
+    exit 1
+  fi
+elif diff -u <(sed 's/\r$//' "$repository/tool/patches/litertlm-android-interactive.patch") \
+    <(git -C "$checkout" diff -- . ':!prebuilt/**') >/dev/null; then
+  cp "$repository/tool/patches/litertlm-android-interactive.patch" "$package/SOURCE_PATCH.diff"
+  if ! "$readelf" --dyn-syms --wide "$binary" | grep \
+      'litert_lm_engine_settings_set_kernel_batch_size' >/dev/null; then
+    echo 'Interactive runtime does not export the GPU scheduling setter.' >&2
+    exit 1
+  fi
+elif diff -u <(sed 's/\r$//' "$prefill_patch") \
+    <(git -C "$checkout" diff -- . ':!prebuilt/**') >/dev/null; then
+  cp "$prefill_patch" "$package/SOURCE_PATCH.diff"
+  if ! "$readelf" --dyn-syms --wide "$binary" | grep \
+      'litert_lm_conversation_config_set_prefill_preface_on_init' >/dev/null; then
+    echo 'Patched runtime does not export the prefill setter.' >&2
+    exit 1
+  fi
+else
+  echo 'Refusing to package unreviewed source changes.' >&2
+  exit 1
+fi
 printf '%s\n' "$revision" > "$package/UPSTREAM_REVISION"
 
 queue=(liblitert-lm.so)
+if [[ "$profile" == gpu-opencl ]]; then
+  for companion in libLiteRtOpenClAccelerator.so libLiteRtTopKOpenClSampler.so; do
+    source="$checkout/prebuilt/android_arm64/$companion"
+    expected=$(git -C "$checkout" show "HEAD:prebuilt/android_arm64/$companion" | sed -n 's/^oid sha256://p')
+    actual=$(sha256sum "$source" | cut -d ' ' -f 1)
+    if [[ ! "$expected" =~ ^[0-9a-f]{64}$ || "$actual" != "$expected" ]]; then
+      echo "Companion checksum mismatch: $companion" >&2
+      exit 1
+    fi
+    cp "$source" "$package/lib/arm64-v8a/$companion"
+    queue+=("$companion")
+  done
+fi
 if [[ "$profile" == gpu ]]; then
   # These are dynamically loaded, so DT_NEEDED on the engine is insufficient.
   # Include both upstream GPU implementations and their sampling companions.
@@ -128,8 +177,18 @@ for symbol in "${symbols[@]}"; do
     exit 1
   fi
 done
+if [[ "$profile" == gpu-opencl ]]; then
+  for forbidden in libLiteRtGpuAccelerator.so libLiteRtWebGpuAccelerator.so libLiteRtTopKWebGpuSampler.so libwebgpu_dawn.so; do
+    if [[ -e "$package/lib/arm64-v8a/$forbidden" ]]; then
+      echo "OpenCL profile must not include WebGPU fallback: $forbidden" >&2
+      exit 1
+    fi
+  done
+fi
 if [[ "$profile" == cpu ]]; then
   printf '%s\n' 'CPU candidate only. Device inference and complete redistribution notices remain release gates.' > "$package/QUALIFICATION.txt"
+elif [[ "$profile" == gpu-opencl ]]; then
+  printf '%s\n' 'CPU/OpenCL candidate only; no WebGPU fallback. Device inference, compositor responsiveness and complete redistribution notices remain release gates.' > "$package/QUALIFICATION.txt"
 else
   printf '%s\n' 'CPU/GPU candidate only. Device inference and complete redistribution notices remain release gates.' > "$package/QUALIFICATION.txt"
 fi

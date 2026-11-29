@@ -8,6 +8,9 @@
 #[cfg(feature = "matter-host")]
 pub mod host;
 
+#[cfg(all(feature = "matter-pairing-sqlite", not(target_arch = "wasm32")))]
+pub mod pairing_store;
+
 #[cfg(all(feature = "matter-process", target_os = "windows"))]
 pub mod process;
 

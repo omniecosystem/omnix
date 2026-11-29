@@ -52,6 +52,15 @@ consult the script's argument validation before running it.
 Do not run this harness against a consumer application ID or production fabric.
 No device operation is required to review or publish its source.
 
+For Matter House Living room, select `-LightPort 5541 -LightDiscriminator 3841`.
+Defaults remain 5542/3840 for the older fixture. The NoVID and FFF1 public test
+PAA roots are checksum-pinned only in this isolated app; certificate validation
+stays enabled. Test one light only: this harness has one fixed qualification
+node ID, not a multi-device consumer catalogue.
+After preparing Flutter packages/toolchains online, `-OfflineBuild` uses direct
+Gradle `--offline` resolution without invoking pub get. Missing cache entries
+remain explicit build errors, not a reason to change the test network.
+
 ## Ownership and evidence
 
 The process host retains the SDK controller independently of Activity lifetime.

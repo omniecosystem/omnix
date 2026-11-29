@@ -1,0 +1,17 @@
+[package]
+name = "omnix-core-c"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+name = "omnix_core_c"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+legacy-knowledge-agent = ["dep:omnix-agent"]
+
+[dependencies]
+omnix-core = { path = "../rust/backend", default-features = false, features = ["litertlm"] }
+omnix-agent = { path = "../../omnix_agent/rust/backend", optional = true }

@@ -7,7 +7,7 @@ Home as the shared interaction surface.
 ## Layout
 
 ```text
-example/lib/
+dart-api/example/lib/
   app/                         Application shell and composition
   features/
     home/                      Conversation UI and host adapters

@@ -52,7 +52,9 @@ class MainActivity : FlutterActivity() {
                         } else if (call.method == "qualifyControl") {
                             qualification.control(
                                 call.argument<String>("address") ?: error("Missing light address"),
-                                call.argument<Boolean>("commission") ?: false
+                                call.argument<Boolean>("commission") ?: false,
+                                call.argument<Int>("port") ?: 5542,
+                                call.argument<Int>("discriminator") ?: 3840
                             )
                         } else {
                             qualification.startup()

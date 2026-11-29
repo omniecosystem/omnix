@@ -2,7 +2,11 @@
 
 Persist conversation snapshots, workflow checkpoints and embedding vectors
 without an inference runtime. The independent `omnix-storage` Rust crate is in
-`rust/backend`; the Dart API and its native bridge are separate layers.
+`rust/backend`. Its [Dart package](dart-api/) owns the FRB bridge. The standalone
+Android SQLite adapter builds from `android/native/`.
+
+Native hosts can use the [Storage C API preview](c-api/README.md) for SQLite
+conversation snapshots.
 
 ## Select components
 
@@ -19,6 +23,80 @@ Rust applications select `sqlite`, `qdrant` or both Cargo features with
 `default-features = false`. The backend also accepts `rusqlite` as a SQLite
 feature name. The Dart package currently requires the Flutter SDK and builds
 native code through Native Assets.
+
+## Relational SQLite
+
+`OmnixSqliteDatabase` opens a host-defined SQLite database without creating tables
+or resetting `user_version`. It supports parameterized read-only queries and
+atomic batches of schema changes, writes and queries. The Rust `RelationalStore`
+provides the same protocol without Flutter. No inference initialization is needed.
+
+```dart
+final database = OmnixSqliteDatabase(path: privateAbsoluteDatabasePath);
+try {
+  await database.batch([
+    const OmnixSqliteStatement(
+      'CREATE TABLE IF NOT EXISTS notes(id TEXT PRIMARY KEY, body TEXT)',
+    ),
+    const OmnixSqliteStatement(
+      'INSERT INTO notes(id, body) VALUES(?1, ?2)',
+      parameters: ['example', 'A private note'],
+    ),
+  ]);
+  final result = await database.query(
+    'SELECT body FROM notes WHERE id = ?1', parameters: ['example'],
+  );
+  print(result.rows);
+} finally {
+  await database.close();
+}
+```
+
+Hosts own table definitions, schema compatibility checks and migration policy.
+Use this API only with trusted host SQL, not as an unrestricted model-facing tool.
+Transaction controls, attached databases and connection-setting pragmas are not
+accepted in batches. A failed command rolls back the entire batch. Queries have
+explicit row limits; exceeding a limit fails rather than returning partial data.
+Use `LIMIT` and pagination for large histories. Integer values retain signed
+64-bit precision; blobs retain byte values. Result rows preserve duplicate column
+names by keeping columns and ordered values separate. The bridge encodes blobs
+as base64, accepts legacy byte-array input, and moves large Dart serialization
+work to a background isolate. Media still incurs serialization memory.
+
+`backup` creates a consistent SQLite copy, including committed WAL contents,
+without overwriting an existing destination. Application migrations can require
+that backup to succeed before changing the source schema. A failed backup may
+leave an incomplete destination; it is not a valid recovery copy.
+
+This API does not automatically migrate another library's schema or support
+SQLCipher. Close the previous database owner before switching adapters, and test
+the application's supported schema versions and backup/restore path first.
+
+### Android hosts without a Flutter engine
+
+The package's Android library supplies the public Java/Kotlin API
+`xyz.omniecosystem.omnix.storage.NativeSqlite`. No Flutter engine, activity or
+plugin-registration callback is needed to call it. Flutter dependency discovery
+adds this JVM library; Native Assets separately bundles the Rust library. Enable
+the `sqlite` engine using the configuration above. Without it, the JNI SQLite
+entry point is not built. The JVM wrapper's minimum API does not override the
+requirements of the selected native binaries and other application components.
+
+```kotlin
+import xyz.omniecosystem.omnix.storage.NativeSqlite
+
+// Run on a host-owned worker thread, not Android's main thread.
+val result = NativeSqlite.request(privateDatabasePath, "query", queryJson)
+```
+
+The protocol matches `RelationalStore`: `query`, `batch`, `memory-init`,
+`memory-project`, `memory-neighborhood`, `memory-delete` and `memory-index`.
+Each call opens and closes a connection; batches provide atomic multi-statement
+operations. The library includes consumer rules preserving the JNI class name.
+It declares no permissions, listeners, services, notification schema or product
+policy. Android applications own event interpretation and scheduling. Standalone
+Android builds outside Flutter must supply both this JVM API and matching Rust
+binaries themselves; a separate Maven artifact is not currently published.
 
 ## Conversation snapshots
 
@@ -88,11 +166,18 @@ cargo test --manifest-path modules/omnix_storage/rust/backend/Cargo.toml --no-de
 cargo test --manifest-path modules/omnix_storage/rust/backend/Cargo.toml --no-default-features --features qdrant
 ```
 
-From this package directory, resolve the Dart dependencies with
+From `dart-api/`, resolve the Dart dependencies with
 `flutter pub get`. Flutter applications bundle their native library through the
-build hook. The separate example is in `example/`.
+build hook. The separate example is in `dart-api/example/`.
 
-The bridge pins its Rust toolchain in `rust/rust-toolchain.toml`; Qdrant has
+On Windows hosts, the Storage and root Omnix hooks recover once from the specific
+Cargo error where a temporary SQLite build cache has lost `out/bindgen.rs`.
+Recovery invalidates only SQLite compilation fingerprints and lets Cargo's build
+script regenerate the bindings. It preserves application databases, downloaded
+models and unrelated compiler outputs. Other compiler failures remain errors;
+the recovery does not run a broad `flutter clean` or change the Rust toolchain.
+
+The bridge pins its Rust toolchain in `dart-api/rust/rust-toolchain.toml`; Qdrant has
 additional toolchain requirements compared with SQLite. Platform compiler tools
 are required. Native examples have been exercised on Windows; verify each
 selected backend on your target platform. The current native backends do not

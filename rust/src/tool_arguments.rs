@@ -2,6 +2,25 @@
 use serde_json::Value;
 use std::collections::BTreeSet;
 
+pub(crate) fn valid_scalar_enum(property: &Value) -> bool {
+    let Some(values) = property.get("enum") else {
+        return true;
+    };
+    values.as_array().is_some_and(|values| {
+        !values.is_empty()
+            && values.len() <= 64
+            && values.iter().all(|value| match property["type"].as_str() {
+                Some("string") => value
+                    .as_str()
+                    .is_some_and(|text| text.len() <= 8192 && !text.contains('\0')),
+                Some("integer") => value.is_i64() || value.is_u64(),
+                Some("number") => value.is_number(),
+                Some("boolean") => value.is_boolean(),
+                _ => false,
+            })
+    })
+}
+
 pub(crate) fn validate(
     schema: &Value,
     input: &Value,
@@ -18,10 +37,11 @@ pub(crate) fn validate(
             .iter()
             .any(|v| v.as_str().is_none_or(|k| !properties.contains_key(k)))
         || properties.values().any(|v| {
-            !matches!(
-                v["type"].as_str(),
-                Some("string" | "boolean" | "integer" | "number")
-            )
+            !valid_scalar_enum(v)
+                || !matches!(
+                    v["type"].as_str(),
+                    Some("string" | "boolean" | "integer" | "number")
+                )
         })
     {
         return Err("Unsupported host schema; expected a closed scalar object".into());
@@ -65,6 +85,14 @@ pub(crate) fn validate(
                 "Tool field {name} does not match its declared type or size limits"
             ));
         }
+        if properties[name]["enum"]
+            .as_array()
+            .is_some_and(|values| !values.contains(value))
+        {
+            return Err(format!(
+                "Tool field {name} must be one of its declared enum values"
+            ));
+        }
     }
     Ok(())
 }
@@ -73,6 +101,20 @@ pub(crate) fn validate(
 mod tests {
     use super::*;
     use serde_json::json;
+    #[test]
+    fn scalar_enums_reject_invalid_hours_before_host_dispatch() {
+        let mut schema = json!({"type":"object","properties":{"hour":{"type":"integer","enum":(0..24).collect::<Vec<_>>() }},"required":["hour"],"additionalProperties":false});
+        for hour in [0, 15, 23] {
+            assert!(validate(&schema, &json!({"hour":hour}), &BTreeSet::new()).is_ok());
+        }
+        for value in [json!(24), json!(1500), json!("15"), json!(-1)] {
+            assert!(validate(&schema, &json!({"hour":value}), &BTreeSet::new()).is_err());
+        }
+        schema["properties"]["hour"]["enum"] = json!(["15"]);
+        assert!(validate(&schema, &json!({"hour":15}), &BTreeSet::new()).is_err());
+        schema["properties"]["hour"]["enum"] = json!([]);
+        assert!(!valid_scalar_enum(&schema["properties"]["hour"]));
+    }
     #[test]
     fn no_argument_tools_reject_invented_fields_without_echoing_values() {
         let schema =

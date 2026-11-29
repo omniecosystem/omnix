@@ -1,0 +1,90 @@
+diff --git a/c/conversation.cc b/c/conversation.cc
+index af400f0..efb7729 100644
+--- a/c/conversation.cc
++++ b/c/conversation.cc
+@@ -166,6 +166,11 @@ void litert_lm_conversation_config_set_system_message(
+   }
+ }
+ 
++void litert_lm_conversation_config_set_prefill_preface_on_init(
++    LiteRtLmConversationConfig* config, bool enabled) {
++  if (config) config->prefill_preface_on_init = enabled;
++}
++
+ void litert_lm_conversation_config_set_tools(LiteRtLmConversationConfig* config,
+                                              const char* tools_json) {
+   if (config && tools_json) {
+@@ -452,6 +457,7 @@ LiteRtLmConversation* litert_lm_conversation_create(
+     builder.SetSessionConfig(session_config);
+ 
+     builder.SetPreface(json_preface);
++    builder.SetPrefillPrefaceOnInit(c_config->prefill_preface_on_init);
+     builder.SetEnableConstrainedDecoding(c_config->enable_constrained_decoding);
+ 
+     if (c_config->constraint_provider_type.has_value() &&
+diff --git a/c/conversation.h b/c/conversation.h
+index dbaa82f..8f536d1 100644
+--- a/c/conversation.h
++++ b/c/conversation.h
+@@ -99,6 +99,12 @@ LITERT_LM_C_API_EXPORT
+ void litert_lm_conversation_config_set_system_message(
+     LiteRtLmConversationConfig* config, const char* system_message_json);
+ 
++// Prefills the conversation preface during creation without generating a turn.
++// This additive C extension defaults to false.
++LITERT_LM_C_API_EXPORT
++void litert_lm_conversation_config_set_prefill_preface_on_init(
++    LiteRtLmConversationConfig* config, bool enabled);
++
+ // Sets the tools for this conversation config.
+ // @param config The config to modify.
+ // @param tools_json The tools description in JSON array format.
+diff --git a/c/conversation_internal.h b/c/conversation_internal.h
+index 6bb3ce5..e626deb 100644
+--- a/c/conversation_internal.h
++++ b/c/conversation_internal.h
+@@ -67,6 +67,7 @@ struct LiteRtLmConversationConfig {
+   std::string extra_context_json;
+   std::string prompt_template;
+   bool enable_constrained_decoding = false;
++  bool prefill_preface_on_init = false;
+   std::optional<bool> filter_channel_content_from_kv_cache;
+   bool stream_tool_calls = false;
+   std::string stream_tool_calls_channel_name = "tool_call";
+diff --git a/c/engine.cc b/c/engine.cc
+index 2db9ae2..b67b120 100644
+--- a/c/engine.cc
++++ b/c/engine.cc
+@@ -787,6 +787,16 @@ int litert_lm_engine_settings_set_supported_audio_lora_ranks(
+   return 0;
+ }
+ 
++void litert_lm_engine_settings_set_kernel_batch_size(
++    LiteRtLmEngineSettings* settings, int kernel_batch_size) {
++  if (settings && settings->settings && kernel_batch_size > 0) {
++    auto& main = settings->settings->GetMutableMainExecutorSettings();
++    auto advanced = main.GetAdvancedSettings().value_or(litert::lm::AdvancedSettings());
++    advanced.hint_kernel_batch_size = kernel_batch_size;
++    main.SetAdvancedSettings(advanced);
++  }
++}
++
+ void litert_lm_engine_settings_set_activation_data_type(
+     LiteRtLmEngineSettings* settings,
+     LiteRtLmActivationDataType activation_data_type) {
+diff --git a/c/engine.h b/c/engine.h
+index 30124e2..8801988 100644
+--- a/c/engine.h
++++ b/c/engine.h
+@@ -651,6 +651,11 @@ void litert_lm_engine_settings_set_activation_data_type(
+     LiteRtLmEngineSettings* settings,
+     LiteRtLmActivationDataType activation_data_type);
+ 
++// Hints a positive GPU kernel batch size to permit compositor scheduling.
++LITERT_LM_C_API_EXPORT
++void litert_lm_engine_settings_set_kernel_batch_size(
++    LiteRtLmEngineSettings* settings, int kernel_batch_size);
++
+ // Sets the prefill chunk size for the engine. Only applicable for CPU backend
+ // with dynamic models.
+ //

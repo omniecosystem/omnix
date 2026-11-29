@@ -50,6 +50,34 @@ pub enum Error {
     InvalidReply,
 }
 
+/// Validates a fabric catalogue without equating pairing with reachability.
+pub fn validate_paired_nodes(mut nodes: Vec<u64>) -> Result<Vec<u64>, Error> {
+    if nodes.len() > 128
+        || nodes
+            .iter()
+            .any(|node| *node == 0 || *node > 0xFFFF_FFEF_FFFF_FFFF)
+    {
+        return Err(Error::InvalidReply);
+    }
+    nodes.sort_unstable();
+    if nodes.windows(2).any(|pair| pair[0] == pair[1]) {
+        return Err(Error::InvalidReply);
+    }
+    Ok(nodes)
+}
+
+/// Validates discovered non-root On/Off endpoints without silently truncating.
+pub fn validate_on_off_endpoints(mut endpoints: Vec<u16>) -> Result<Vec<u16>, Error> {
+    if endpoints.len() > 32 || endpoints.contains(&0) {
+        return Err(Error::InvalidReply);
+    }
+    endpoints.sort_unstable();
+    if endpoints.windows(2).any(|pair| pair[0] == pair[1]) {
+        return Err(Error::InvalidReply);
+    }
+    Ok(endpoints)
+}
+
 /// Platform glue owns thread dispatch, bounded admission, deadlines, secrets
 /// and native lifetimes. On timeout it must keep any pending callback owner
 /// alive; dropping a Rust frontend must never invalidate such a callback.

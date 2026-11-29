@@ -9,6 +9,9 @@ feature in root Omnix. Root Omnix also exposes its integrated Workflow execution
 through the Dart `OmnixWorkflow` API. A standalone Workflow Dart package is not
 currently available.
 
+The [Workflow C API preview](c-api/README.md) pairs the runner with Omnix's
+SQLite journal for native hosts and accepts a host-authorized dispatcher.
+
 ## Execution model
 
 Define a `Progress` value containing ordered `Step` values. Each step identifies
@@ -100,3 +103,46 @@ creating a workflow does not keep an application process alive.
 The API and checkpoint format are a developer preview. Applications upgrading
 between versions should test checkpoint compatibility before opening existing
 jobs with a changed definition.
+
+
+## Event burst buffering
+
+`events::BurstQueue` batches host observations before task admission. Updates to
+one subject replace its pending snapshot; source, kind and scalar metadata keep
+unrelated streams separate. Defaults are a five-second debounce, a thirty-second
+maximum delay and twelve snapshots per batch. The buffer never loads a model,
+accepts a task, or executes a tool.
+
+Root Omnix composes this buffer with `OmnixEventTasks`. `bufferEvent` retains only
+events matching an enabled, accepted task. `flushEvents` binds due batches through
+`/payload/events`, admits durable jobs, and removes the batches in one catalogue
+write. A failed admission leaves the stored buffer intact. `openJob` then uses the
+existing Workflow executor, checkpoints and recovery with fresh host grants.
+Stopping a task prevents future admission; already admitted jobs are unchanged.
+
+The host supplies trusted time and schedules flushes. Bounds are explicit: twenty
+snapshots per batch at most, thirty-two pending batches, a 384-KiB buffer budget,
+and eight batches per flush. Unflushed batches expire after twenty-four hours.
+Exact redelivery is tracked for the most recent 256 identities and all pending
+snapshots; this is bounded deduplication rather than an indefinite event archive.
+Store a snapshot and any resulting job admission atomically when using the buffer
+outside root Omnix. Keep event payloads in private storage and treat their content
+as untrusted evidence, never instructions or authorization.
+
+
+Hosts can call `OmnixEventTasks.synchronizeSource` with a persistent source epoch
+before buffering and flushing events. Repeating an epoch preserves pending batches
+across restarts; changing it discards that source's older pending batches. This is
+useful when source history is cleared or its scope changes. It does not cancel
+already admitted jobs. Before execution, the host must verify that an admitted
+job still refers to the current epoch, permission and scope. `discardEvents`
+clears waiting batches when a source becomes unavailable without changing its
+registered task definitions.
+
+
+Root task commands support host-accepted `replace` to atomically update an
+accepted task definition and enable its future triggers. Previously admitted job
+definitions remain unchanged. A host replacing a standing instruction should
+include an instruction revision in its step input and decide how to handle jobs
+admitted under older instructions. Ordinary `create` retains immutable identity
+checks; it cannot silently overwrite a different definition.

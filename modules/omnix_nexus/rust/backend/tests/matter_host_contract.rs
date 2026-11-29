@@ -13,6 +13,23 @@ struct Host {
     reply: Result<Reply, Error>,
     close: Result<Shutdown, Error>,
 }
+
+#[test]
+fn inventories_are_bounded_and_not_silently_truncated() {
+    assert_eq!(validate_paired_nodes(vec![123, 2]), Ok(vec![2, 123]));
+    assert_eq!(validate_paired_nodes(vec![]), Ok(vec![]));
+    for nodes in [vec![0], vec![u64::MAX], vec![1, 1], vec![1; 129]] {
+        assert_eq!(validate_paired_nodes(nodes), Err(Error::InvalidReply));
+    }
+    assert_eq!(validate_on_off_endpoints(vec![7, 2]), Ok(vec![2, 7]));
+    assert_eq!(validate_on_off_endpoints(vec![]), Ok(vec![]));
+    for endpoints in [vec![0], vec![2, 2], vec![1; 33]] {
+        assert_eq!(
+            validate_on_off_endpoints(endpoints),
+            Err(Error::InvalidReply)
+        );
+    }
+}
 impl ControllerHost for Host {
     fn backend(&self) -> Backend {
         Backend::AndroidSdk

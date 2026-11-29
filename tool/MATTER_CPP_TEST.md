@@ -41,8 +41,9 @@ app installations. Each controller invocation is bounded by a 60-second timeout
 and a five-second forced-stop grace period; core dumps are disabled.
 
 The runner removes only its uniquely named containers, network and fabric
-volume. Logs remain under ignored `tool/results/matter-cpp-*`. They contain
-development identity/session material: keep them private and do not commit them.
+volume. Logs go to `omnix-qualification/matter-cpp-*` in the system temporary
+directory by default. Use `-ResultsDirectory` to choose another private location
+outside the checkout. The logs contain development identity and session material.
 No model, application database or existing node identity is modified.
 
 ## What this does not prove

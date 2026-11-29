@@ -62,6 +62,16 @@ from the Windows v0.17 chat runtime.
 
 ## Other distributions and models
 
+The Android interactive/OpenCL candidate uses LiteRT-LM revision
+`b2f686e2ed4718fb84ec398a61dd59ca0f0aff27` with the reviewed additive patch
+`tool/patches/litertlm-android-interactive.patch` at the repository root. It adds
+initialization prefill and a GPU kernel batch hint to the C API. The archive
+retains the upstream license, source patch, revision and per-file checksums.
+Its SHA-256 is
+`e2642c025d698ac3672c9f4697ef41909450c121dd57ae5bb989ddd961c059fe`.
+The OpenCL companions match the upstream pin's Git LFS hashes. No model weights,
+WebGPU/Dawn fallback or vendor NPU distribution are included in this profile.
+
 Android builds use separate pinned archives. Retain the license material and
 build provenance associated with the archive selected by your application.
 These Windows artifact hashes do not identify an Android distribution.

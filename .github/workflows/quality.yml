@@ -2,15 +2,20 @@ name: Quality
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 jobs:
   dart:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dart-api
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.44.6'
           channel: stable
           cache: true
       - run: dart pub get
@@ -36,8 +41,10 @@ jobs:
         shell: pwsh
         run: ./tool/test_module_composition.ps1
       - run: cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings
-      - run: cargo clippy --manifest-path rust/Cargo.toml --all-targets --features core-litertlm,nexus,storage,flutter-bridge -- -D warnings
-      - run: cargo test --manifest-path rust/Cargo.toml --workspace --features core-litertlm,nexus,storage,flutter-bridge
+      - run: cargo clippy --manifest-path rust/Cargo.toml --all-targets --features core-litertlm,nexus,storage,native-host -- -D warnings
+      - run: cargo test --manifest-path rust/Cargo.toml --workspace --features core-litertlm,nexus,storage,native-host
+      - run: cargo fmt --manifest-path dart-api/Cargo.toml --all -- --check
+      - run: cargo clippy --manifest-path dart-api/Cargo.toml --lib -- -D warnings
 
   workflow-native:
     runs-on: windows-latest
@@ -47,6 +54,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.44.6'
           channel: stable
           cache: true
       - uses: dtolnay/rust-toolchain@master
@@ -54,15 +62,21 @@ jobs:
           toolchain: 1.98.1
           components: rustfmt, clippy
       - run: dart pub get
+        working-directory: dart-api
       - run: cargo test --manifest-path modules/omnix_workflow/rust/backend/Cargo.toml
+      - run: cargo fmt --manifest-path modules/omnix_agent/rust/backend/Cargo.toml -- --check
+      - run: cargo clippy --manifest-path modules/omnix_agent/rust/backend/Cargo.toml --all-targets --features litertlm -- -D warnings
+      - run: cargo test --manifest-path modules/omnix_agent/rust/backend/Cargo.toml --features litertlm
       - run: cargo test --manifest-path modules/omnix_storage/rust/backend/Cargo.toml --no-default-features --features sqlite
-      - run: cargo clippy --manifest-path rust/Cargo.toml --lib --no-default-features --features core-litertlm,workflow-local,flutter-bridge -- -D warnings
-      - run: cargo test --manifest-path rust/Cargo.toml --lib --no-default-features --features core-litertlm,workflow-local,flutter-bridge
-      - run: cargo build --manifest-path rust/Cargo.toml --no-default-features --features core-litertlm,workflow-local,flutter-bridge
+      - run: cargo clippy --manifest-path rust/Cargo.toml --lib --no-default-features --features core-litertlm,workflow-local,native-host -- -D warnings
+      - run: cargo test --manifest-path rust/Cargo.toml --lib --no-default-features --features core-litertlm,workflow-local,native-host
+      - run: cargo test --manifest-path dart-api/Cargo.toml --lib --no-default-features --features core-litertlm,workflow-local
+      - run: cargo build --manifest-path dart-api/Cargo.toml --no-default-features --features core-litertlm,workflow-local
       - name: Qualify the real Dart callback bridge without downloading a model
         shell: pwsh
+        working-directory: dart-api
         run: |
-          $env:OMNIX_WORKFLOW_NATIVE_TEST_DLL = (Resolve-Path rust/target/debug/omnix.dll).Path
+          $env:OMNIX_WORKFLOW_NATIVE_TEST_DLL = (Resolve-Path target/debug/omnix_dart.dll).Path
           dart test test/workflow_test.dart test/workflow_native_test.dart test/agent_extensions_test.dart
 
   knowledge-qdrant:
@@ -84,15 +98,17 @@ jobs:
   modules:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         module: [omnix_core, omnix_storage, omnix_nexus]
     defaults:
       run:
-        working-directory: modules/${{ matrix.module }}
+        working-directory: modules/${{ matrix.module }}/dart-api
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.44.6'
           channel: stable
           cache: true
       - uses: dtolnay/rust-toolchain@master
@@ -108,11 +124,18 @@ jobs:
       - run: cargo fmt --manifest-path rust/Cargo.toml --all -- --check
       - run: cargo clippy --manifest-path rust/Cargo.toml --workspace --all-targets --features ${{ matrix.module == 'omnix_core' && 'litertlm' || matrix.module == 'omnix_nexus' && 'a2a' || 'sqlite' }} -- -D warnings
       - run: cargo test --manifest-path rust/Cargo.toml --workspace --features ${{ matrix.module == 'omnix_core' && 'litertlm' || matrix.module == 'omnix_nexus' && 'a2a' || 'sqlite' }}
+      - name: Test independent Rust backend
+        run: |
+          cargo fmt --manifest-path ../rust/Cargo.toml --all -- --check
+          cargo clippy --manifest-path ../rust/Cargo.toml --workspace --all-targets --features ${{ matrix.module == 'omnix_core' && 'litertlm' || matrix.module == 'omnix_nexus' && 'a2a' || 'rusqlite' }} -- -D warnings
+          cargo test --manifest-path ../rust/Cargo.toml --workspace --features ${{ matrix.module == 'omnix_core' && 'litertlm' || matrix.module == 'omnix_nexus' && 'a2a' || 'rusqlite' }}
       - name: Check the optional GGUF provider without downloading models
         if: matrix.module == 'omnix_core'
         run: |
           cargo clippy --manifest-path rust/Cargo.toml --workspace --all-targets --features llamacpp -- -D warnings
           cargo test --manifest-path rust/Cargo.toml --workspace --features llamacpp
+          cargo clippy --manifest-path ../rust/Cargo.toml --workspace --all-targets --features llamacpp -- -D warnings
+          cargo test --manifest-path ../rust/Cargo.toml --workspace --features llamacpp
       - name: Reject an engine-less Core build
         if: matrix.module == 'omnix_core'
         run: |
@@ -123,13 +146,13 @@ jobs:
       - name: Check independent native embedding contracts without a model
         if: matrix.module == 'omnix_core'
         run: |
-          cargo clippy --manifest-path rust/Cargo.toml -p omnix-core --all-targets --features litertlm-embeddings -- -D warnings
-          cargo test --manifest-path rust/Cargo.toml -p omnix-core --features litertlm-embeddings
+          cargo clippy --manifest-path ../rust/Cargo.toml -p omnix-core --all-targets --features litertlm-embeddings -- -D warnings
+          cargo test --manifest-path ../rust/Cargo.toml -p omnix-core --features litertlm-embeddings
       - name: Prepare native libraries for the standalone Dart test runner
         run: cargo build --release --manifest-path rust/Cargo.toml --features ${{ matrix.module == 'omnix_core' && 'litertlm' || matrix.module == 'omnix_nexus' && 'a2a' || 'sqlite' }}
       - run: flutter pub get
-        working-directory: modules/${{ matrix.module }}/example
+        working-directory: modules/${{ matrix.module }}/dart-api/example
       - run: dart test ../test
-        working-directory: modules/${{ matrix.module }}/example
+        working-directory: modules/${{ matrix.module }}/dart-api/example
       - run: flutter test
-        working-directory: modules/${{ matrix.module }}/example
+        working-directory: modules/${{ matrix.module }}/dart-api/example

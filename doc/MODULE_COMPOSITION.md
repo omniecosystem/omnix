@@ -26,7 +26,7 @@ Cargo features are additive across a dependency graph.
 
 ```toml
 [dependencies]
-omnix = { path = "/path/to/omnix/rust", default-features = false, features = ["core-litertlm"] }
+omnix = { package = "omnix-system", path = "path/to/omnix/rust", default-features = false, features = ["core-litertlm"] }
 ```
 
 Independent Rust modules do not depend on Dart or Flutter.
@@ -41,6 +41,8 @@ native-library exclusion.
 The root Dart API is headless. Current Core, Storage, Knowledge and Nexus package
 build integration requires the Flutter SDK. Workflow is an independent Rust
 crate and is exposed through root Dart, without a standalone Dart package.
+Agent follows the same arrangement: its independent Rust crate owns agent
+execution, while root Omnix currently exposes its Dart integration.
 
 Source-built artifacts require Rust and native target compiler tools.
 Precompiled public distribution is a separate delivery concern.

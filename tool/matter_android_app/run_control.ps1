@@ -1,11 +1,14 @@
 param(
     [Parameter(Mandatory=$true)][string]$DeviceId,
     [Parameter(Mandatory=$true)][string]$LightAddress,
+    [ValidateRange(1,65535)][int]$LightPort = 5542,
+    [ValidateRange(0,4095)][int]$LightDiscriminator = 3840,
     [switch]$Commission,
     [switch]$DiscoveryOnly,
     [switch]$LifecycleOnly,
     [switch]$RustHost,
-    [switch]$FrbHost
+    [switch]$FrbHost,
+    [switch]$OfflineBuild
 )
 $ErrorActionPreference = 'Stop'
 $matterAdb = Join-Path $env:LOCALAPPDATA 'Android/Sdk/platform-tools/adb.exe'
@@ -23,8 +26,23 @@ try {
         throw 'Choose commissioning, discovery-only, or lifecycle-only, not a combination.'
     }
     $matterTarget = if ($FrbHost) { 'integration_test/frb_host_test.dart' } elseif ($RustHost) { 'integration_test/rust_host_test.dart' } elseif ($LifecycleOnly) { 'integration_test/lifecycle_test.dart' } elseif ($DiscoveryOnly) { 'integration_test/discovery_test.dart' } else { 'integration_test/control_test.dart' }
-    & flutter build apk --debug --target-platform android-arm64 --target $matterTarget `
-        "--dart-define=MATTER_LIGHT_ADDRESS=$LightAddress" "--dart-define=MATTER_COMMISSION=$matterCommission"
+    $matterDefines = @("MATTER_LIGHT_ADDRESS=$LightAddress", "MATTER_COMMISSION=$matterCommission",
+        "MATTER_LIGHT_PORT=$LightPort", "MATTER_LIGHT_DISCRIMINATOR=$LightDiscriminator")
+    if ($OfflineBuild) {
+        # Requires an online-prepared Flutter package/toolchain cache. No pub get
+        # or Gradle network resolution while the controller is on the test LAN.
+        $matterEncoded = ($matterDefines | ForEach-Object {
+            [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($_))
+        }) -join ','
+        Push-Location android
+        try {
+            & ./gradlew.bat app:assembleDebug --offline '-Ptarget-platform=android-arm64' `
+                "-Ptarget=$(Join-Path $PSScriptRoot $matterTarget)" "-Pdart-defines=$matterEncoded"
+        } finally { Pop-Location }
+    } else {
+        $matterDefineArguments = $matterDefines | ForEach-Object { "--dart-define=$_" }
+        & flutter build apk --debug --target-platform android-arm64 --target $matterTarget @matterDefineArguments
+    }
     if ($LASTEXITCODE -ne 0) { throw 'Qualification build failed.' }
     # Stop only the isolated app, then explicitly preserve its data. Never
     # fall back to uninstall if signing or installation is incompatible.
@@ -58,7 +76,7 @@ try {
     & $matterAdb -s $DeviceId forward --no-rebind "tcp:$matterForward" "tcp:$($matterVm.Port)" | Out-Null
     if ($LASTEXITCODE -ne 0) { $matterForward = $null; throw 'Could not forward the test VM service.' }
     $matterHostVm = "http://127.0.0.1:$matterForward$($matterVm.AbsolutePath)"
-    & flutter drive --driver=test_driver/integration_test.dart "--use-existing-app=$matterHostVm" -d $DeviceId
+    & flutter drive --no-pub --driver=test_driver/integration_test.dart "--use-existing-app=$matterHostVm" -d $DeviceId
     if ($LASTEXITCODE -ne 0) { throw "Matter assertions failed: $matterTarget" }
 } catch {
     Write-Error -Message "Qualification runner failed: $($_.Exception.Message) at $($_.ScriptStackTrace)" -ErrorAction Continue

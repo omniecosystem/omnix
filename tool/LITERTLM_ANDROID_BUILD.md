@@ -43,11 +43,34 @@ The Android build targets API 31. A lower minimum SDK needs a separately
 qualified build. NPU delivery requires qualified vendor assets; it is not
 implied by GPU packaging.
 
+## Cancelled-turn cache recovery
+
+The `--rewind` build profile uses `tool/patches/litertlm-android-rewind.patch`
+against the pinned upstream revision. This combines the interactive profile
+with cancelled-turn recovery adapted from flutter_edge_ai's MIT-licensed
+`conversation_rewind_cancelled_turn.patch`. Its original patch and license are
+retained beside the combined patch. Packaging includes that license and verifies
+the added `litert_lm_conversation_rewind_cancelled_turn` export.
+
+Apply the combined patch to a clean pinned checkout, then run the build command
+with `--rewind`. The resulting CPU/OpenCL archive has its own digest. Add that
+digest to the bundle verifier and select the archive explicitly in the consuming
+app's native-assets configuration after host checks.
+
+Agent recovery first attempts this operation on the owning Rust worker after
+stream cancellation has settled. Success retains the earlier native cache and
+prefills the interrupted user/partial-assistant exchange. Unsupported runtimes,
+invalidated context and native failure use conversation replacement. Turns with
+dispatched host tools retain their existing recovery behavior. Device latency,
+partial-answer continuity and rapid Stop/close races require qualification.
+
 ## Flutter delivery
 
 Stage the archive at the path declared by the consuming application's hook
 configuration. CPU and GPU profiles have different pinned checksums;
 a CPU archive cannot satisfy a GPU selection.
+The local OmniAsk and Omnix example configurations use archives under
+`.local-native/litertlm-android/` in the Omnix checkout.
 
 From the application directory:
 

@@ -13,6 +13,14 @@ mod sqlite;
 pub use sqlite::*;
 
 #[cfg(feature = "rusqlite")]
+mod relational;
+#[cfg(feature = "rusqlite")]
+pub use relational::RelationalStore;
+
+#[cfg(feature = "rusqlite")]
+mod memory;
+
+#[cfg(feature = "rusqlite")]
 mod workflow;
 #[cfg(feature = "rusqlite")]
 pub use workflow::WorkflowStore;

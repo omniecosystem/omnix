@@ -135,6 +135,10 @@ pub struct LiteRtLm {
         config: *mut LiteRtLmConversationConfig,
         messages_json: *const ::std::os::raw::c_char,
     ),
+    pub litert_lm_conversation_config_set_extra_context: unsafe extern "C" fn(
+        config: *mut LiteRtLmConversationConfig,
+        extra_context_json: *const ::std::os::raw::c_char,
+    ),
     pub litert_lm_conversation_config_set_enable_constrained_decoding: unsafe extern "C" fn(
         config: *mut LiteRtLmConversationConfig,
         enable_constrained_decoding: bool,
@@ -177,6 +181,8 @@ pub struct LiteRtLm {
         -> ::std::os::raw::c_int,
     pub litert_lm_conversation_cancel_process:
         unsafe extern "C" fn(conversation: *mut LiteRtLmConversation),
+    pub litert_lm_conversation_get_token_count:
+        unsafe extern "C" fn(conversation: *mut LiteRtLmConversation) -> ::std::os::raw::c_int,
 }
 impl LiteRtLm {
     pub unsafe fn new<P>(path: P) -> Result<Self, ::libloading::Error>
@@ -266,6 +272,9 @@ impl LiteRtLm {
         let litert_lm_conversation_config_set_messages = __library
             .get(b"litert_lm_conversation_config_set_messages\0")
             .map(|sym| *sym)?;
+        let litert_lm_conversation_config_set_extra_context = __library
+            .get(b"litert_lm_conversation_config_set_extra_context\0")
+            .map(|sym| *sym)?;
         let litert_lm_conversation_config_set_enable_constrained_decoding = __library
             .get(b"litert_lm_conversation_config_set_enable_constrained_decoding\0")
             .map(|sym| *sym)?;
@@ -305,6 +314,9 @@ impl LiteRtLm {
         let litert_lm_conversation_cancel_process = __library
             .get(b"litert_lm_conversation_cancel_process\0")
             .map(|sym| *sym)?;
+        let litert_lm_conversation_get_token_count = __library
+            .get(b"litert_lm_conversation_get_token_count\0")
+            .map(|sym| *sym)?;
         Ok(LiteRtLm {
             __library,
             litert_lm_sampler_params_create,
@@ -332,6 +344,7 @@ impl LiteRtLm {
             litert_lm_conversation_config_set_system_message,
             litert_lm_conversation_config_set_tools,
             litert_lm_conversation_config_set_messages,
+            litert_lm_conversation_config_set_extra_context,
             litert_lm_conversation_config_set_enable_constrained_decoding,
             litert_lm_thinking_config_create,
             litert_lm_thinking_config_delete,
@@ -345,6 +358,7 @@ impl LiteRtLm {
             litert_lm_json_response_get_string,
             litert_lm_conversation_send_message_stream,
             litert_lm_conversation_cancel_process,
+            litert_lm_conversation_get_token_count,
         })
     }
     pub unsafe fn litert_lm_sampler_params_create(
@@ -500,6 +514,13 @@ impl LiteRtLm {
     ) {
         (self.litert_lm_conversation_config_set_messages)(config, messages_json)
     }
+    pub unsafe fn litert_lm_conversation_config_set_extra_context(
+        &self,
+        config: *mut LiteRtLmConversationConfig,
+        extra_context_json: *const ::std::os::raw::c_char,
+    ) {
+        (self.litert_lm_conversation_config_set_extra_context)(config, extra_context_json)
+    }
     pub unsafe fn litert_lm_conversation_config_set_enable_constrained_decoding(
         &self,
         config: *mut LiteRtLmConversationConfig,
@@ -592,5 +613,11 @@ impl LiteRtLm {
         conversation: *mut LiteRtLmConversation,
     ) {
         (self.litert_lm_conversation_cancel_process)(conversation)
+    }
+    pub unsafe fn litert_lm_conversation_get_token_count(
+        &self,
+        conversation: *mut LiteRtLmConversation,
+    ) -> ::std::os::raw::c_int {
+        (self.litert_lm_conversation_get_token_count)(conversation)
     }
 }

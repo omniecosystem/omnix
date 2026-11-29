@@ -43,13 +43,13 @@ are retained, including failures after an external action already ran.
 
 ## Opt-in checkpoint test
 
-The Windows-only native test at `test/native_agent_checkpoint_test.dart` requires:
+The Windows-only native test at `dart-api/test/native_agent_checkpoint_test.dart` requires:
 
 - `OMNIX_SESSION_TEST_BRIDGE`: a matching rebuilt root bridge.
 - `OMNIX_SESSION_TEST_RUNTIME`: the compatible native runtime.
 - `OMNIX_SESSION_TEST_MODEL`: an existing compatible model.
 
-Run from the repository root:
+Run from `dart-api/`:
 
 ```powershell
 dart test test/native_agent_checkpoint_test.dart

@@ -2,7 +2,7 @@
 
 The old Dart command-line/reference-runtime host has been retired. This Rust
 demonstration uses static public answers; no Dart subprocess is started.
-For the current Flutter controls, see [the native example](../example/README.md).
+For the current Flutter controls, see [the example](../dart-api/example/README.md).
 
 The A2A adapter lives in the `omnix-nexus` workspace crate at
 `modules/omnix_nexus/rust/backend/src/a2a`. The root native crate re-exports it through
@@ -64,6 +64,16 @@ its mode.
 
 ## Experimental paired-key mode
 
+For an isolated trial over a shared LAN, a host can terminate HTTPS on a local
+interface and forward to the same loopback listener. Use the HTTPS origin as
+the advertised URL. A paired caller can set `OMNIXUS_DEMO_CA_PEM` to the PEM
+file of a private CA whose certificate was verified out of band. The HTTPS
+certificate must cover the advertised IP address or DNS name. The Rust client
+trusts only that CA for the request and checks the endpoint name. This path
+does not require global trust installation or a cloud relay. Use disposable
+identities and synthetic data, such as `What is the deadline in the Northstar
+handover?`. The reply is a fixed sample, with no document retrieval involved.
+
 Each laptop chooses its own private node directory outside the repository.
 Run `identity init` once per node; it refuses to replace an existing key.
 Exchange only the printed **public** keys. On each receiving laptop, grant
@@ -91,5 +101,5 @@ Knowledge or actions. Revoke a grant with `identity deny` and restart the
 receiving server.
 
 For actual native Knowledge and host callbacks, use the root Flutter example or
-the [standalone Nexus example](../modules/omnix_nexus/example/README.md).
+the [standalone Nexus example](../modules/omnix_nexus/dart-api/example/README.md).
 The obsolete `OMNIXUS_DEMO_OMNIX_EXAMPLE` subprocess route is no longer supported.

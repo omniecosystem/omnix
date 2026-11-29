@@ -1,0 +1,18 @@
+[package]
+name = "omnix-workflow-c"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+omnix-workflow = { path = "../rust/backend" }
+omnix-storage = { path = "../../omnix_storage/rust/backend", features = ["sqlite"] }
+serde = "1"
+serde_json = "1"
+
+[workspace]

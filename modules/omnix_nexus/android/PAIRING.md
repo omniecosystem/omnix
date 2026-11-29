@@ -1,0 +1,106 @@
+# Verified LAN commissioning and durable catalogue
+
+This opt-in Android path commissions a device that is **already reachable by
+literal IP address**. It is not BLE discovery, Wi-Fi/Thread credential setup,
+QR scanning, a Matter certification claim or a consumer-ready setup screen.
+
+## Build selection
+
+```yaml
+hooks:
+  user_defines:
+    omnix_nexus:
+      protocols: [matter]
+      android:
+        matter_backend: android_host
+        pairing_storage: sqlite
+```
+
+`pairing_storage: sqlite` adds the `matter-pairing-sqlite` Cargo feature, which
+composes Nexus's journal with `omnix_storage::RelationalStore` and bundled
+rusqlite. It is not included by default, and does not include Qdrant, Core or a
+model. The current hook rejects this setting on other backends/platforms.
+Rust consumers can select the storage adapter independently.
+
+Include the Android sources and `consumer-rules.pro` as described in
+[HOST.md](HOST.md). Load the same Nexus bridge for FRB and JNI. No separate JNI
+library or external database service is required.
+
+## Host setup
+
+Initialize AndroidChipPlatform once. Supply persisted operational controller
+parameters with a nonzero fabric ID, operational root certificate, admin subject
+and assigned production vendor ID, plus an authenticated PAA trust-store delegate.
+Both certificate-validation bypass and skipped commissioning completion are
+rejected. Custom NOC-chain verification is not installed by this adapter.
+
+The PAA source, certificate/revocation policy, persistent operational keys and
+vendor identity are host prerequisites. This adapter does not fetch unauthenticated
+roots or substitute test certificates. The single-device test harness remains a
+separate qualification path, not a release configuration.
+
+On a background host worker:
+
+```java
+ChipMatterSdkAccess sdk = ChipMatterSdkAccess.createForCommissioning(params, trust);
+MatterPairingStore store = new MatterPairingStore(privateDatabasePath, sdk.fabricScope());
+MatterSdkHost owner = new MatterSdkHost(sdk, store);
+// Register owner with the already-loaded Nexus bridge's MatterHostRegistration.
+// Obtain explicit user authorization and device setup inputs before pairing.
+sdk.commissionLan(store, nodeId, literalAddress, port, discriminator, setupCode);
+```
+
+The controller is private to the SDK binding; an existing-controller binding is
+control-only. The fabric scope is SHA-256 over a versioned domain, the supplied
+operational root, fabric ID and admin subject. Preserve these inputs across
+restarts. Do not use a display name or fabric index as the catalogue identity.
+Use a private app-owned absolute database path. The journal adds namespaced tables
+without changing host tables or `user_version`; the SQLite file is not encrypted.
+
+The catalogue stores only node IDs and lifecycle state, not setup codes, IP
+addresses, certificates or fabric keys. SDK credential storage remains separately
+owned by the SDK/platform; the catalogue cannot reconstruct missing SDK keys.
+Protect and recover both stores consistently. Adapter code does not log setup
+inputs; the host must also audit/configure SDK diagnostics before distribution.
+
+## Completion and recovery
+
+1. Persist a `pending` attempt before invoking the SDK.
+2. Require the SDK's successful device-attestation result. Never continue with
+   `ignoreAttestationFailure=true`; failed attestation is cancelled.
+3. Require successful commissioning completion for the expected node. PASE's
+   `onPairingComplete(0)` is not sufficient.
+4. Commit `verified` on the calling worker, outside the SDK callbacks, before
+   returning success. Only these rows appear in `pairedNodeIds` and Dart inventory.
+
+Failures remain ineligible for actions. Native failures block the binding until
+process restart, retaining callback owners. SDK reads/commands and commissioning
+share a nonblocking lease, so actions do not queue invisibly behind a long pairing.
+The commissioning wait is bounded at 180 seconds; cancellation is asynchronous.
+Do not invoke pairing on the UI or SDK callback thread.
+
+The database has one exclusive catalogue owner. Reopen quarantines interrupted
+`pending` attempts as `uncertain`; it never auto-promotes them because the SDK
+may have completed an effect before the process died. A journal with an unresolved
+in-process attempt refuses closure. Node IDs are not reused, even after failure or
+revocation, so late callbacks cannot activate a replacement attempt.
+
+`store.state(node)` exposes recovery state. Reconciliation of uncertain SDK/device
+state is still a separate host workflow; blind retry or deletion is not recovery.
+`store.revoke(node)` immediately removes local action eligibility but does not
+claim remote fabric removal. Remote unpairing requires a separate verified SDK
+operation. No automatic retry or remote deletion is performed here.
+
+## Qualification gates
+
+Rust tests exercise real SQLite transactions/reopen, quarantine, scope isolation,
+capacity and host-schema preservation. JVM tests exercise callback ordering and
+the success-commit gate without JNI or a real device. SDK sources compile against
+the pinned AAR, and the combined Rust/JNI/SQLite bridge is built for Android ARM64.
+These are separate checks, not an end-to-end physical-device test.
+
+Before consumer enablement, qualify the real trust-root supply, persistent SDK
+identity, JNI execution on Android, lifecycle/cancellation races, failures between
+SDK completion and SQLite commit, credentials recovery, physical-device readback,
+shrunk release packaging and store requirements. Add BLE/network provisioning and
+setup UI separately. Windows commissioning is not implemented by this Android path.

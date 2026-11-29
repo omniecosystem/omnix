@@ -2,7 +2,6 @@ package xyz.omniecosystem.qualification.omnix_matter_android_app
 
 import android.content.Context
 import chip.devicecontroller.*
-import java.security.MessageDigest
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 
@@ -14,18 +13,15 @@ class MatterQualification(context: Context) {
             .setUdpListenPort(0).setSkipAttestationCertificateValidation(false).build()
     )
     private val nodeId = 0x12344321L
-    private val paa = context.assets.open("Chip-Test-PAA-NoVID-Cert.der").use { it.readBytes() }
+    private val roots = TestAttestationRoots(context)
     private var trustLookups = 0
     private var hostBlocked = false
 
     init {
-        val hash = MessageDigest.getInstance("SHA-256").digest(paa)
-            .joinToString("") { "%02x".format(it) }
-        check(hash == "178632f8f235c0fa6a820de1d4c9b69568e2d16b7c2912b22f056136df75babc")
         controller.setAttestationTrustStoreDelegate(object : AttestationTrustStoreDelegate {
             override fun getProductAttestationAuthorityCert(skid: ByteArray): ByteArray? {
                 synchronized(this@MatterQualification) { trustLookups++ }
-                return if (DeviceAttestation.extractSkidFromPaaCert(paa).contentEquals(skid)) paa else null
+                return roots.find(skid)
             }
         })
     }
@@ -91,8 +87,9 @@ class MatterQualification(context: Context) {
             "trustLookups" to synchronized(this) { trustLookups })
     }
 
-    fun control(address: String, commission: Boolean): Map<String, Any> {
+    fun control(address: String, commission: Boolean, port: Int = 5542, discriminator: Int = 3840): Map<String, Any> {
         require(address.matches(Regex("[0-9a-fA-F:.%]+"))) { "Use a literal LAN IP address" }
+        require(port in 1..65535 && discriminator in 0..4095) { "Invalid fixture port or discriminator" }
         if (commission) {
             val paired = CompletableFuture<Unit>()
             controller.setCompletionListener(object : ChipDeviceController.CompletionListener {
@@ -117,7 +114,7 @@ class MatterQualification(context: Context) {
                 override fun onICDRegistrationInfoRequired() {}
                 override fun onICDRegistrationComplete(code: Long, info: ICDDeviceInfo) {}
             })
-            controller.pairDeviceWithAddress(nodeId, address, 5542, 3840, 20202021L, null as ByteArray?)
+            controller.pairDeviceWithAddress(nodeId, address, port, discriminator, 20202021L, null as ByteArray?)
             try { paired.get(120, TimeUnit.SECONDS) } catch (error: Exception) {
                 controller.stopDevicePairing(nodeId)
                 throw error

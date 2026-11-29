@@ -1,100 +1,10 @@
-//! Bridge adapter only. The registry, selection and loop remain in root Rust.
-use flutter_rust_bridge::DartFnFuture;
-
-pub fn agent_open_registered(
-    engine_id: u64,
-    model_path: String,
-    instructions: Option<String>,
-    max_output_tokens: u32,
-    registration_json: String,
-    execute: impl Fn(String) -> DartFnFuture<String> + Send + Sync + 'static,
-) -> Result<u64, String> {
-    #[cfg(all(feature = "agent", not(target_arch = "wasm32")))]
-    {
-        let (registry, grants, discovery, media, max_rounds) =
-            registered_tools(Some(engine_id), registration_json, execute)?;
-        super::agent::native::open(
-            engine_id,
-            model_path,
-            instructions,
-            max_output_tokens,
-            false,
-            Some((registry, grants, discovery, max_rounds)),
-            media,
-            None,
-            false,
-        )
-    }
-    #[cfg(not(all(feature = "agent", not(target_arch = "wasm32"))))]
-    {
-        let _ = (
-            engine_id,
-            model_path,
-            instructions,
-            max_output_tokens,
-            registration_json,
-            execute,
-        );
-        Err("Native agent is not selected".into())
-    }
-}
-
-#[allow(clippy::too_many_arguments)] // Keep the existing generated bridge signature stable.
-pub fn agent_open_sampled_registered(
-    engine_id: u64,
-    model_path: String,
-    instructions: Option<String>,
-    max_output_tokens: u32,
-    sampling_json: Option<String>,
-    thinking: bool,
-    registration_json: String,
-    execute: impl Fn(String) -> DartFnFuture<String> + Send + Sync + 'static,
-) -> Result<u64, String> {
-    #[cfg(all(feature = "agent", not(target_arch = "wasm32")))]
-    {
-        let sampling: Option<crate::core::SamplingOptions> = sampling_json
-            .as_deref()
-            .map(|json| serde_json::from_str(json).map_err(|_| "Invalid sampling configuration"))
-            .transpose()?;
-        if let Some(sampling) = &sampling {
-            sampling.validate().map_err(|e| e.to_string())?;
-        }
-        let (registry, grants, discovery, media, max_rounds) =
-            registered_tools(Some(engine_id), registration_json, execute)?;
-        super::agent::native::open(
-            engine_id,
-            model_path,
-            instructions,
-            max_output_tokens,
-            false,
-            Some((registry, grants, discovery, max_rounds)),
-            media,
-            sampling,
-            thinking,
-        )
-    }
-    #[cfg(not(all(feature = "agent", not(target_arch = "wasm32"))))]
-    {
-        let _ = (
-            engine_id,
-            model_path,
-            instructions,
-            max_output_tokens,
-            sampling_json,
-            thinking,
-            registration_json,
-            execute,
-        );
-        Err("Native agent is not selected".into())
-    }
-}
-
+//! Host-owned tool registration and execution validation.
 #[cfg(all(feature = "agent", not(target_arch = "wasm32")))]
 #[allow(clippy::type_complexity)]
-pub(super) fn registered_tools(
+pub(crate) fn registered_tools<F, Fut>(
     engine_id: Option<u64>,
     registration_json: String,
-    execute: impl Fn(String) -> DartFnFuture<String> + Send + Sync + 'static,
+    execute: F,
 ) -> Result<
     (
         crate::agent::registry::ToolRegistry,
@@ -104,7 +14,11 @@ pub(super) fn registered_tools(
         usize,
     ),
     String,
-> {
+>
+where
+    F: Fn(String) -> Fut + Send + Sync + 'static,
+    Fut: std::future::Future<Output = String> + Send + 'static,
+{
     use crate::agent::{intents::EmailIntentTool, registry::*, AgentError, ToolExecutor};
     use crate::core::tools::*;
     use serde_json::{json, Value};
@@ -119,8 +33,13 @@ pub(super) fn registered_tools(
         callback: Arc<F>,
         next: Arc<AtomicU64>,
         schema: Value,
+        timeout: Duration,
     }
-    impl<F: Fn(String) -> DartFnFuture<String> + Send + Sync> ToolExecutor for Host<F> {
+    impl<F, Fut> ToolExecutor for Host<F>
+    where
+        F: Fn(String) -> Fut + Send + Sync,
+        Fut: std::future::Future<Output = String> + Send,
+    {
         fn argument_feedback(&self, call: &ToolCall) -> Option<Value> {
             argument_feedback(&self.schema, &call.arguments)
         }
@@ -144,7 +63,7 @@ pub(super) fn registered_tools(
                     json!({"requestId":id,"callId":call.id,"toolName":call.name,"arguments":call.arguments})
                         .to_string(),
                 );
-            wait_for_host(future, &id, cancel, Duration::from_secs(30))
+            wait_for_host(future, &id, cancel, self.timeout)
         }
     }
     if registration_json.len() > 262144 {
@@ -177,6 +96,48 @@ pub(super) fn registered_tools(
     let mut grants = strings("grants")?;
     let selected = strings("selectedSkills")?;
     let mut registry = ToolRegistry::default();
+    let require_skill_loading = match config.get("requireSkillLoading") {
+        None => true,
+        Some(value) => value
+            .as_bool()
+            .ok_or("requireSkillLoading must be a boolean")?,
+    };
+    registry.set_require_skill_loading(require_skill_loading);
+    let require_final_answer = match config.get("requireFinalAnswer") {
+        None => false,
+        Some(value) => value
+            .as_bool()
+            .ok_or("requireFinalAnswer must be a boolean")?,
+    };
+    registry.set_require_final_answer(require_final_answer);
+    let continue_after_silent_tool_result = match config.get("continueAfterSilentToolResult") {
+        None => false,
+        Some(value) => value
+            .as_bool()
+            .ok_or("continueAfterSilentToolResult must be a boolean")?,
+    };
+    registry.set_continue_after_silent_tool_result(continue_after_silent_tool_result);
+    let prevent_repeated_failures = match config.get("preventRepeatedFailures") {
+        None => false,
+        Some(value) => value
+            .as_bool()
+            .ok_or("preventRepeatedFailures must be a boolean")?,
+    };
+    registry.set_prevent_repeated_failures(prevent_repeated_failures);
+    let prepare_for_restore = match config.get("prepareForRestore") {
+        None => false,
+        Some(value) => value
+            .as_bool()
+            .ok_or("prepareForRestore must be a boolean")?,
+    };
+    registry.set_prepare_for_restore(prepare_for_restore);
+    let verify_completion = match config.get("verifySkillCompletion") {
+        None => false,
+        Some(value) => value
+            .as_bool()
+            .ok_or("verifySkillCompletion must be a boolean")?,
+    };
+    registry.set_verify_skill_completion(verify_completion);
     let mut catalog = SkillCatalog::default();
     let tools = config["tools"].as_array().ok_or("Missing tools")?;
     if tools.len() > 32 {
@@ -190,7 +151,11 @@ pub(super) fn registered_tools(
             callback: Arc<F>,
             next: Arc<AtomicU64>,
         }
-        impl<F: Fn(String) -> DartFnFuture<String> + Send + Sync> ToolApprover for Approver<F> {
+        impl<F, Fut> ToolApprover for Approver<F>
+        where
+            F: Fn(String) -> Fut + Send + Sync,
+            Fut: std::future::Future<Output = String> + Send,
+        {
             fn approve(
                 &mut self,
                 call: &ToolCall,
@@ -253,6 +218,7 @@ pub(super) fn registered_tools(
         registry.set_approval(guard);
     }
     for tool in tools {
+        let timeout = host_tool_timeout(tool)?;
         let schema = tool["parameters"].clone();
         validate_schema(&schema).map_err(|e| e.to_string())?;
         let name = tool["name"].as_str().ok_or("Missing tool name")?;
@@ -273,6 +239,7 @@ pub(super) fn registered_tools(
                     callback: callback.clone(),
                     next: next.clone(),
                     schema,
+                    timeout,
                 },
             )
             .map_err(|e| e.to_string())?;
@@ -360,7 +327,12 @@ fn wait_for_host(
             return Err(AgentError::Cancelled);
         }
         if Instant::now() >= deadline {
-            return Err(AgentError::Execution);
+            // A timed-out callback may still be running in the host. Return
+            // uncertainty as evidence, not an opaque fatal agent error.
+            return Ok(serde_json::json!({
+                "status":"interrupted",
+                "reason":"Host tool timed out. Execution outcome is unconfirmed; the handler may still be running. Do not repeat this action automatically. Check its outcome before retrying."
+            }));
         }
         if let std::task::Poll::Ready(raw) = future.as_mut().poll(&mut context) {
             if raw.len() > 65536 {
@@ -375,6 +347,18 @@ fn wait_for_host(
         }
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
+}
+
+#[cfg(all(feature = "agent", not(target_arch = "wasm32")))]
+fn host_tool_timeout(tool: &serde_json::Value) -> Result<std::time::Duration, String> {
+    let seconds = match tool.get("timeoutSeconds") {
+        None => 30,
+        Some(value) => value
+            .as_u64()
+            .filter(|v| (1..=300).contains(v))
+            .ok_or("Host tool timeoutSeconds must be an integer from 1 to 300")?,
+    };
+    Ok(std::time::Duration::from_secs(seconds))
 }
 
 #[cfg(all(feature = "agent", not(target_arch = "wasm32")))]
@@ -396,7 +380,9 @@ fn validate_schema(schema: &serde_json::Value) -> Result<(), crate::agent::Agent
             .any(|v| v.as_str().is_none_or(|name| !properties.contains_key(name)))
         || properties.values().any(|p| {
             p.as_object().is_none_or(|o| {
-                o.keys().any(|key| key != "type" && key != "description")
+                o.keys()
+                    .any(|key| key != "type" && key != "description" && key != "enum")
+                    || !crate::tool_arguments::valid_scalar_enum(p)
                     || o.get("description").is_some_and(|description| {
                         description
                             .as_str()
@@ -457,6 +443,13 @@ fn argument_feedback(
                 };
                 if !valid {
                     issues.push(format!("Field {name} must be {expected}"));
+                } else if property["enum"]
+                    .as_array()
+                    .is_some_and(|values| !values.contains(value))
+                {
+                    issues.push(format!(
+                        "Field {name} must be one of its declared enum values"
+                    ));
                 } else if value
                     .as_str()
                     .is_some_and(|s| s.len() > 8192 || s.contains('\0'))
@@ -485,6 +478,133 @@ fn argument_feedback(
 mod tests {
     use super::*;
     #[test]
+    fn host_futures_preserve_correlation_and_reject_malformed_responses() {
+        use std::{sync::atomic::AtomicBool, time::Duration};
+        let cancel = AtomicBool::new(false);
+        let result = wait_for_host(
+            std::future::ready(
+                r#"{"requestId":"7","result":{"status":"succeeded","text":"Écran 🦀"}}"#.to_owned(),
+            ),
+            "7",
+            &cancel,
+            Duration::from_secs(1),
+        )
+        .unwrap();
+        assert_eq!(result["text"], "Écran 🦀");
+        for response in [
+            r#"{"requestId":"8","result":{}}"#,
+            r#"{"requestId":"7"}"#,
+            "invalid",
+        ] {
+            assert!(wait_for_host(
+                std::future::ready(response.to_owned()),
+                "7",
+                &cancel,
+                Duration::from_secs(1)
+            )
+            .is_err());
+        }
+        assert!(wait_for_host(
+            std::future::ready("x".repeat(65537)),
+            "7",
+            &cancel,
+            Duration::from_secs(1)
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn pending_host_futures_cancel_and_timeout_without_confirming_execution() {
+        use std::{
+            sync::atomic::{AtomicBool, Ordering},
+            time::Duration,
+        };
+        let cancel = AtomicBool::new(false);
+        let result = wait_for_host(
+            std::future::pending(),
+            "7",
+            &cancel,
+            Duration::from_millis(1),
+        )
+        .unwrap();
+        assert_eq!(result["status"], "interrupted");
+        assert!(result["reason"].as_str().unwrap().contains("unconfirmed"));
+        cancel.store(true, Ordering::Release);
+        assert!(matches!(
+            wait_for_host(std::future::pending(), "7", &cancel, Duration::from_secs(1)),
+            Err(crate::agent::AgentError::Cancelled)
+        ));
+    }
+    #[test]
+    fn restoration_preparation_configuration_is_optional_and_boolean() {
+        for flag in [
+            None,
+            Some(serde_json::json!(false)),
+            Some(serde_json::json!(true)),
+            Some(serde_json::json!("true")),
+            Some(serde_json::json!(null)),
+        ] {
+            let mut registration =
+                serde_json::json!({"tools":[],"skills":[],"selectedSkills":[],"grants":[]});
+            if let Some(value) = &flag {
+                registration["prepareForRestore"] = value.clone();
+            }
+            let result = registered_tools(None, registration.to_string(), |_| {
+                Box::pin(async { "{}".into() })
+            });
+            assert_eq!(
+                result.is_ok(),
+                flag.as_ref().is_none_or(serde_json::Value::is_boolean)
+            );
+        }
+    }
+    #[test]
+    fn final_answer_configuration_is_optional_and_boolean() {
+        for flag in [
+            None,
+            Some(serde_json::json!(false)),
+            Some(serde_json::json!(true)),
+            Some(serde_json::json!("true")),
+            Some(serde_json::json!(null)),
+        ] {
+            let mut registration =
+                serde_json::json!({"tools":[],"skills":[],"selectedSkills":[],"grants":[]});
+            if let Some(value) = &flag {
+                registration["requireFinalAnswer"] = value.clone();
+            }
+            let result = registered_tools(None, registration.to_string(), |_| {
+                Box::pin(async { "{}".into() })
+            });
+            assert_eq!(
+                result.is_ok(),
+                flag.as_ref().is_none_or(serde_json::Value::is_boolean)
+            );
+        }
+    }
+    #[test]
+    fn completion_review_configuration_is_explicit_and_boolean() {
+        for flag in [
+            None,
+            Some(serde_json::json!(false)),
+            Some(serde_json::json!(true)),
+            Some(serde_json::json!("true")),
+            Some(serde_json::json!(null)),
+        ] {
+            let mut registration =
+                serde_json::json!({"tools":[],"skills":[],"selectedSkills":[],"grants":[]});
+            if let Some(value) = &flag {
+                registration["verifySkillCompletion"] = value.clone();
+            }
+            let result = registered_tools(None, registration.to_string(), |_| {
+                Box::pin(std::future::ready(String::new()))
+            });
+            assert_eq!(
+                result.is_ok(),
+                flag.as_ref().is_none_or(|value| value.is_boolean())
+            );
+        }
+    }
+    #[test]
     fn registered_round_budget_is_bounded_and_old_configs_keep_four() {
         let base = serde_json::json!({"tools":[],"skills":[],"selectedSkills":[],"grants":[]});
         let parse = |value: serde_json::Value| {
@@ -493,6 +613,14 @@ mod tests {
             })
         };
         assert_eq!(parse(base.clone()).unwrap().4, 4);
+        for required in [true, false] {
+            let mut value = base.clone();
+            value["requireSkillLoading"] = serde_json::json!(required);
+            assert!(parse(value).is_ok());
+        }
+        let mut invalid_policy = base.clone();
+        invalid_policy["requireSkillLoading"] = serde_json::json!("false");
+        assert!(parse(invalid_policy).is_err());
         for rounds in [1, 4, 10, 32] {
             let mut value = base.clone();
             value["maxRounds"] = serde_json::json!(rounds);
@@ -510,6 +638,42 @@ mod tests {
             value["maxRounds"] = invalid;
             assert!(parse(value).is_err());
         }
+    }
+    #[test]
+    #[ignore = "Requires OMNIX_TEST_HOST_REGISTRATION from a host consumer contract test"]
+    fn external_host_catalog_registers() {
+        let raw = std::env::var("OMNIX_TEST_HOST_REGISTRATION")
+            .expect("Supply the host-generated registration JSON");
+        let supplied: serde_json::Value = serde_json::from_str(&raw).unwrap();
+        let expected = supplied["tools"]
+            .as_array()
+            .expect("Host tools array")
+            .len();
+        assert!(
+            expected > 0,
+            "A contract test must supply actual tool schemas"
+        );
+        let (registry, grants, _, _, _) =
+            registered_tools(None, raw, |_| Box::pin(std::future::ready(String::new())))
+                .expect("Host-generated definitions must pass native registration");
+        assert_eq!(registry.definitions().len(), expected);
+        assert_eq!(grants.len(), expected);
+    }
+
+    #[test]
+    fn scalar_enums_are_registered_and_invalid_values_receive_repair_feedback() {
+        let schema = serde_json::json!({"type":"object","properties":{
+            "hour":{"type":"integer","enum":(0..24).collect::<Vec<_>>()}
+        },"required":["hour"],"additionalProperties":false});
+        assert!(validate_schema(&schema).is_ok());
+        assert!(argument_feedback(&schema, &serde_json::json!({"hour":15})).is_none());
+        let feedback = argument_feedback(&schema, &serde_json::json!({"hour":1500})).unwrap();
+        assert_eq!(feedback["status"], "invalid_arguments");
+        assert!(feedback["reason"].as_str().unwrap().contains("enum"));
+        assert!(!feedback["reason"].as_str().unwrap().contains("1500"));
+        let mut invalid = schema;
+        invalid["properties"]["hour"]["enum"] = serde_json::json!(["15"]);
+        assert!(validate_schema(&invalid).is_err());
     }
     #[test]
     fn parameter_descriptions_are_metadata_not_extra_arguments() {
@@ -570,11 +734,34 @@ mod tests {
             wait_for_host(pending(), "1", &AtomicBool::new(true), second),
             Err(crate::agent::AgentError::Cancelled)
         ));
-        assert!(matches!(
-            wait_for_host(pending(), "1", &running, Duration::ZERO),
-            Err(crate::agent::AgentError::Execution)
-        ));
+        let timed_out = wait_for_host(pending(), "1", &running, Duration::ZERO).unwrap();
+        assert_eq!(timed_out["status"], "interrupted");
+        assert!(timed_out["reason"]
+            .as_str()
+            .unwrap()
+            .contains("Do not repeat"));
         assert!(wait_for_host(ready("x".repeat(65537)), "1", &running, second).is_err());
+    }
+    #[test]
+    fn host_timeout_configuration_is_optional_and_bounded() {
+        use serde_json::json;
+        assert_eq!(host_tool_timeout(&json!({})).unwrap().as_secs(), 30);
+        assert_eq!(
+            host_tool_timeout(&json!({"timeoutSeconds":120}))
+                .unwrap()
+                .as_secs(),
+            120
+        );
+        for value in [
+            json!(0),
+            json!(301),
+            json!(-1),
+            json!(1.5),
+            json!("120"),
+            json!(null),
+        ] {
+            assert!(host_tool_timeout(&json!({"timeoutSeconds":value})).is_err());
+        }
     }
     #[test]
     fn host_arguments_use_a_closed_supported_schema() {

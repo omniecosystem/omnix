@@ -5,7 +5,16 @@
 //! mode implements production pairing or transport. Answers are public demo
 //! data. The native Flutter example demonstrates actual Knowledge integration.
 
-use std::{collections::HashMap, path::PathBuf, sync::Arc};
+use std::{
+    collections::HashMap,
+    io::BufRead,
+    path::PathBuf,
+    sync::{
+        atomic::{AtomicUsize, Ordering},
+        Arc, Mutex,
+    },
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
 
 use a2a::{
     AgentCapabilities, AgentCard, AgentInterface, AgentSkill, HttpAuthSecurityScheme, Message,
@@ -19,16 +28,122 @@ use a2a_client::{
 use a2a_server::{
     DefaultRequestHandler, InMemoryTaskStore, RequestAuthorizer, ServiceParams, StaticAgentCard,
 };
+use futures::future::BoxFuture;
 use omnix::nexus::a2a::{
     demo_auth::DemoBearerAuthorizer,
+    node::{
+        paired_text_router_async_with_access, request_pairing, send_text_with_trusted_ca,
+        stream_text_with_trusted_ca, TextAgentInfo,
+    },
     paired_auth::{PairedNodeAuthorizer, PeerRegistry, SigningIdentity},
-    CallerVerifier, KnowledgeAgent, KnowledgeSource, VerifiedCaller,
+    pairing::PairingInvite,
+    AsyncTextSource, CallerVerifier, KnowledgeAgent, KnowledgeSource, VerifiedCaller,
 };
+use omnix_system as omnix;
 use url::Url;
 
 const BASE_URL: &str = "http://127.0.0.1:46137";
 
 struct PublicKnowledge;
+
+type HostReply = Result<String, String>;
+type TextUpdates = Arc<dyn Fn(String) + Send + Sync>;
+struct HostRequest {
+    id: uuid::Uuid,
+    reply: tokio::sync::oneshot::Sender<HostReply>,
+    updates: TextUpdates,
+}
+type PendingHostReply = Mutex<Option<HostRequest>>;
+
+#[derive(Default)]
+struct LiveSample {
+    count: AtomicUsize,
+    host: Option<Arc<PendingHostReply>>,
+}
+
+impl AsyncTextSource for LiveSample {
+    fn supports_streaming(&self) -> bool {
+        self.host.is_some()
+    }
+
+    fn respond(
+        &self,
+        caller: String,
+        question: String,
+    ) -> BoxFuture<'static, Result<String, String>> {
+        self.respond_with_updates(caller, question, Arc::new(|_| {}))
+    }
+
+    fn respond_with_updates(
+        &self,
+        caller: String,
+        question: String,
+        updates: TextUpdates,
+    ) -> BoxFuture<'static, Result<String, String>> {
+        let count = self.count.fetch_add(1, Ordering::Relaxed) + 1;
+        let host = self.host.clone();
+        Box::pin(async move {
+            if let Some(host) = host {
+                if !question
+                    .trim()
+                    .eq_ignore_ascii_case("Nexus connection check")
+                {
+                    let id = uuid::Uuid::new_v4();
+                    let (send, receive) = tokio::sync::oneshot::channel();
+                    {
+                        let mut pending = host.lock().map_err(|_| "Host unavailable")?;
+                        if pending
+                            .as_ref()
+                            .is_some_and(|entry| !entry.reply.is_closed())
+                        {
+                            return Err(
+                                "The PC is already generating a reply. Try again when it finishes."
+                                    .into(),
+                            );
+                        }
+                        *pending = Some(HostRequest {
+                            id,
+                            reply: send,
+                            updates,
+                        });
+                    }
+                    println!(
+                        "NEXUS_TEXT {}",
+                        serde_json::json!({ "id": id.to_string(), "peer": caller, "text": question })
+                    );
+                    let result = tokio::time::timeout(Duration::from_secs(95), receive).await;
+                    if let Ok(mut pending) = host.lock() {
+                        if pending.as_ref().is_some_and(|entry| entry.id == id) {
+                            pending.take();
+                        }
+                    }
+                    return result
+                        .map_err(|_| "The PC took too long to finish this request.")?
+                        .map_err(|_| "The PC model is unavailable.")?;
+                }
+            }
+            let question = question.trim().trim_end_matches('?').to_ascii_lowercase();
+            let reply = if question.contains("northstar") && question.contains("deadline") {
+                "The deadline is 18 December 2026 (Northstar handover, line 4; sample data).".into()
+            } else if question.contains("time") || question.contains("connection") {
+                let seconds = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .map_err(|_| "PC clock unavailable")?
+                    .as_secs()
+                    % 86400;
+                format!("Your PC answered over Nexus Local at {:02}:{:02}:{:02} UTC. This is request {} in this session.", seconds / 3600, seconds / 60 % 60, seconds % 60, count)
+            } else if question.contains("requests") {
+                format!(
+                    "Your PC has answered {count} request{} in this session, including this one.",
+                    if count == 1 { "" } else { "s" }
+                )
+            } else {
+                "This preview can read the PC clock, count requests in this session, or look up the sample Northstar deadline.".into()
+            };
+            Ok(reply)
+        })
+    }
+}
 
 #[derive(Clone)]
 enum ExampleAuth {
@@ -72,6 +187,9 @@ impl KnowledgeSource for PublicKnowledge {
             }
             "what is a2a?" => {
                 "Agent2Agent (A2A) defines how agents exchange messages, tasks, and results.".into()
+            }
+            "what is the deadline in the northstar handover?" => {
+                "The deadline is 18 December 2026 (Northstar handover, line 4; sample data).".into()
             }
             _ => return Err("resource not available to this caller".into()),
         };
@@ -164,7 +282,138 @@ async fn serve() -> Result<(), Box<dyn std::error::Error>> {
     let public_url = validated_base_url(
         &std::env::var("OMNIXUS_DEMO_PUBLIC_URL").unwrap_or_else(|_| BASE_URL.into()),
     )?;
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:46137").await?;
+    let port = std::env::var("OMNIXUS_DEMO_LOOPBACK_PORT")
+        .map(|value| value.parse::<u16>())
+        .unwrap_or(Ok(46137))?;
+    let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, port)).await?;
+    let listener_address = listener.local_addr()?;
+    if let Ok(invite) = std::env::var("OMNIXUS_DEMO_PAIR_INVITE") {
+        let directory =
+            PathBuf::from(std::env::var_os("OMNIXUS_NODE_DIR").ok_or("missing node directory")?);
+        let pairing_endpoint = public_url.as_str().trim_end_matches('/').to_owned();
+        let pairing = Arc::new(PairingInvite::new(
+            pairing_endpoint.clone(),
+            &invite,
+            |key| println!("NEXUS_PENDING {key}"),
+        )?);
+        let grant_file = std::env::var_os("OMNIXUS_DEMO_TEXT_GRANT").map(PathBuf::from);
+        let saved_key = match grant_file.as_ref().map(std::fs::read_to_string).transpose() {
+            Ok(key) => key,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+            Err(error) => return Err(error.into()),
+        };
+        if saved_key
+            .as_ref()
+            .is_some_and(|key| key.len() != 64 || !key.bytes().all(|byte| byte.is_ascii_hexdigit()))
+        {
+            return Err("invalid saved peer key".into());
+        }
+        let enrolling = saved_key.is_none();
+        let access = Arc::clone(&pairing);
+        let host = std::env::var_os("OMNIXUS_DEMO_TEXT_HOST")
+            .map(|_| Arc::new(PendingHostReply::default()));
+        let mut info = TextAgentInfo {
+            name: "OmniAsk PC sample".into(),
+            description:
+                "Answers live connection checks and public sample questions after approval.".into(),
+            skill_id: "connection-check".into(),
+            skill_name: "Connection check".into(),
+            skill_description: "Reads the receiver clock and counts requests in this session."
+                .into(),
+        };
+        if host.is_some() {
+            info.name = "OmniAsk on Windows".into();
+            info.description =
+                "Answers independent text requests with the local model after approval.".into();
+            info.skill_id = "local-model-text".into();
+            info.skill_name = "Local model text".into();
+            info.skill_description =
+                "Generates one text reply without access to documents or tools.".into();
+        }
+        let mut router = paired_text_router_async_with_access(
+            &directory,
+            &pairing_endpoint,
+            info,
+            LiveSample {
+                host: host.clone(),
+                ..Default::default()
+            },
+            move |key| saved_key.as_deref() == Some(key) || access.permits(key),
+        )?;
+        if enrolling {
+            router = router.merge(Arc::clone(&pairing).router());
+        }
+        let ca_path = directory.join("receiver-ca.der");
+        if let Ok(ca) = std::fs::read(ca_path) {
+            router = router.route(
+                "/nexus/ca",
+                axum::routing::get(move || async move {
+                    (
+                        [(axum::http::header::CONTENT_TYPE, "application/pkix-cert")],
+                        ca,
+                    )
+                }),
+            );
+        }
+        std::thread::spawn(move || {
+            for line in std::io::stdin().lock().lines().map_while(Result::ok) {
+                if let Some(key) = line.strip_prefix("APPROVE ") {
+                    if pairing.approve_with(key, || {
+                        let Some(path) = &grant_file else { return true };
+                        let temporary = path.with_extension("pending");
+                        std::fs::write(&temporary, key)
+                            .and_then(|_| std::fs::rename(temporary, path))
+                            .is_ok()
+                    }) {
+                        println!("NEXUS_APPROVED {key}");
+                    }
+                } else if let (Some(host), Some((kind, json))) = (&host, line.split_once(' ')) {
+                    if kind != "TEXT_REPLY" && kind != "TEXT_DELTA" {
+                        continue;
+                    }
+                    let Ok(packet) = serde_json::from_str::<serde_json::Value>(json) else {
+                        continue;
+                    };
+                    let Some(id) = packet["id"]
+                        .as_str()
+                        .and_then(|id| uuid::Uuid::parse_str(id).ok())
+                    else {
+                        continue;
+                    };
+                    let Ok(mut pending) = host.lock() else {
+                        continue;
+                    };
+                    if pending.as_ref().is_some_and(|entry| entry.id == id) {
+                        if kind == "TEXT_DELTA" {
+                            if let (Some(entry), Some(text)) =
+                                (pending.as_ref(), packet["text"].as_str())
+                            {
+                                (entry.updates)(text.to_owned());
+                            }
+                            continue;
+                        }
+                        let sender = pending.take().unwrap().reply;
+                        let reply = match (packet["text"].as_str(), packet["error"].as_str()) {
+                            (Some(text), None) => Ok(text.to_owned()),
+                            (None, Some(error)) => Err(error.to_owned()),
+                            _ => Err("Invalid reply from the PC model.".into()),
+                        };
+                        let _ = sender.send(reply);
+                    }
+                }
+            }
+            std::process::exit(0);
+        });
+        println!("A2A agent listening at http://{listener_address}");
+        axum::serve(listener, router).await?;
+        return Ok(());
+    }
+    if std::env::var_os("OMNIXUS_DEMO_EXIT_ON_STDIN_EOF").is_some() {
+        std::thread::spawn(|| {
+            let _ = std::io::Read::read(&mut std::io::stdin(), &mut [0]);
+            std::process::exit(0);
+        });
+    }
     let node_dir = std::env::var_os("OMNIXUS_NODE_DIR");
     let paired = node_dir.is_some();
     let (auth, demo_token) = if let Some(node_dir) = node_dir {
@@ -204,7 +453,7 @@ async fn serve() -> Result<(), Box<dyn std::error::Error>> {
         .merge(a2a_server::agent_card::agent_card_router(Arc::new(
             StaticAgentCard::new(agent_card(&public_url, paired)),
         )));
-    println!("A2A agent listening at {BASE_URL}");
+    println!("A2A agent listening at http://{listener_address}");
     println!("Advertised Agent Card: {public_url}.well-known/agent-card.json");
     if let Some(token) = demo_token {
         println!("Local demo token (copy to second terminal): {token}");
@@ -219,6 +468,25 @@ async fn serve() -> Result<(), Box<dyn std::error::Error>> {
 async fn ask(question: String) -> Result<(), Box<dyn std::error::Error>> {
     let base_url =
         validated_base_url(&std::env::var("OMNIXUS_DEMO_URL").unwrap_or_else(|_| BASE_URL.into()))?;
+    if let Some(ca_file) = std::env::var_os("OMNIXUS_DEMO_CA_PEM") {
+        let node_dir = PathBuf::from(
+            std::env::var_os("OMNIXUS_NODE_DIR").ok_or("paired client identity required")?,
+        );
+        let ca = std::fs::read(ca_file)?;
+        let reply = if std::env::var_os("OMNIXUS_DEMO_STREAM").is_some() {
+            stream_text_with_trusted_ca(&node_dir, base_url.as_str(), &question, &ca, |delta| {
+                println!("DELTA {}", serde_json::json!(delta));
+                true
+            })
+            .await?
+        } else {
+            send_text_with_trusted_ca(&node_dir, base_url.as_str(), &question, &ca).await?
+        };
+        for text in reply.texts {
+            println!("{text}");
+        }
+        return Ok(());
+    }
     // No automatic redirects: neither card discovery nor the authenticated
     // request may silently move to a different endpoint.
     let http = reqwest::Client::builder()
@@ -319,6 +587,27 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
         Some("serve") if args.next().is_none() => serve().await,
+        Some("pair") if args.next().is_none() => {
+            let directory = PathBuf::from(
+                std::env::var_os("OMNIXUS_NODE_DIR").ok_or("missing node directory")?,
+            );
+            let origin = std::env::var("OMNIXUS_DEMO_URL")?;
+            let invite = std::env::var("OMNIXUS_DEMO_PAIR_INVITE")?;
+            let ca = std::fs::read(
+                std::env::var_os("OMNIXUS_DEMO_CA_PEM").ok_or("missing receiver certificate")?,
+            )?;
+            let status = request_pairing(&directory, &origin, &invite, &ca).await?;
+            println!(
+                "{} {}",
+                status.code,
+                if status.approved {
+                    "approved"
+                } else {
+                    "pending"
+                }
+            );
+            Ok(())
+        }
         Some("ask") => {
             let question = args.collect::<Vec<_>>().join(" ");
             if question.trim().is_empty() {
@@ -326,7 +615,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             ask(question).await
         }
-        _ => Err("usage: two_agents identity <command> | serve | ask <question>".into()),
+        _ => Err("usage: two_agents identity <command> | serve | pair | ask <question>".into()),
     }
 }
 

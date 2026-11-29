@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Name the root Cargo package `omnix-system` and its native library
+  `omnix_system`; Cargo consumers can retain the `omnix` dependency alias.
+- Extract the Rust Agent loop, registry and approval contracts into
+  `omnix-agent`, retaining root composition and the integrated Dart API.
 - Replace plugin-backed execution with independently usable Rust Core,
   Storage, Knowledge, Nexus and Workflow modules.
 - Add root Rust composition with a headless Dart session/agent API.

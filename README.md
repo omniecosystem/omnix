@@ -1,19 +1,23 @@
 # Omnix
 
-Omnix is a modular, Rust-first Cognitive System for applications, services and
-devices. Compose local inference, agent capabilities, knowledge retrieval,
-persistent storage, workflows and connectivity through one API, or use the
-modules independently.
+Omnix is an open-source, Rust-first runtime for building on-device AI assistants
+and other applications. Run local models, give them tools, retrieve relevant
+context, store conversations, and run workflows that can recover after an
+interruption. Use the Cognitive System API to compose these capabilities or
+integrate the Rust modules independently.
 
-Rust implements execution and orchestration. Dart APIs expose that implementation
-through Flutter Rust Bridge. Your host supplies the interface, media capture,
-operating-system permissions and platform services.
+OmniAsk uses Omnix for on-device AI. Its native Android app calls the Rust
+runtime from Kotlin through JNI. Flutter apps can reach the runtime through the
+Dart bindings. The host app owns the interface, media capture, operating-system
+permissions and authority to perform external actions.
 
 ## Choose your integration
 
 | Integration | Use it when |
 | --- | --- |
-| Root Omnix | You want sessions, agents and selected modules coordinated through one system API. |
+| [Dart API](dart-api/README.md) | You want sessions, agents and selected modules coordinated through `package:omnix`. |
+| [Kotlin host](kotlin/README.md) | You want native Android integration. Include the Kotlin Gradle subproject and package the Omnix native library and selected runtime with your app. |
+| [Module C APIs](doc/ARCHITECTURE.md#language-api-layout) | You want to link Core, Agent, Knowledge, Storage or Workflow from C, C++ or another C-compatible language. |
 | Independent Rust crates | You want to compose capabilities directly without Dart or Flutter. |
 | Module Dart packages | You want a focused capability in a Flutter application. |
 
@@ -21,6 +25,8 @@ The root Dart package is headless. The current Core, Storage, Knowledge and Nexu
 Dart packages require the Flutter SDK for their bindings and build integration.
 Workflow is available as an independent Rust crate and through root Omnix's Dart
 API; a separate Workflow Dart package is not yet available.
+
+For package paths and dependency rules, see [language API layout](doc/ARCHITECTURE.md#language-api-layout).
 
 ## Modules
 
@@ -30,9 +36,11 @@ API; a separate Workflow Dart package is not yet available.
 | [Storage](modules/omnix_storage/README.md) | Conversation snapshots, workflow checkpoints and vector persistence | SQLite, Qdrant Edge |
 | [Knowledge](modules/omnix_knowledge/README.md) | Profile-bound indexing, retrieval and source attribution | Optional Qdrant and Core adapters |
 | [Workflow](modules/omnix_workflow/README.md) | Sequential execution, saved results, recovery and cancellation | Host-supplied journals and executors |
+| [Agent](modules/omnix_agent/README.md) | Model/tool rounds, skills, agent events and approval contracts | Host-supplied tools and grants |
 | [Nexus](modules/omnix_nexus/README.md) | Authenticated A2A exchanges and experimental Matter integrations | A2A, Matter adapters |
 
-The optional agent capability belongs to root Omnix. Supply tool definitions,
+The optional agent capability is implemented by the independent Agent module
+and composed by root Omnix. Supply tool definitions,
 skill instructions, execution callbacks and access policies appropriate to your
 application. Core runs the model; Workflow persists jobs; Knowledge supplies
 retrieval; Nexus connects permitted remote capabilities.
@@ -40,16 +48,16 @@ retrieval; Nexus connects permitted remote capabilities.
 ## Source layout
 
 ```text
-lib/                            Root Dart API and generated bridge bindings
-rust/                           Root Rust composition and bridge
+dart-api/                       Dart package, FRB adapter, build hooks and example
+kotlin/                         Kotlin host for the root Rust JNI API
+rust/                           Rust composition and transport-independent host APIs
 modules/
   omnix_core/
   omnix_storage/
   omnix_knowledge/
   omnix_workflow/
+  omnix_agent/
   omnix_nexus/
-example/                        Flutter application composing the modules
-hook/                           Root native build integration
 website/                        Developer website, deployed separately
 ```
 
@@ -67,10 +75,35 @@ modules/omnix_core/
       Cargo.toml                Backend crate manifest
 ```
 
-Workflow currently contains its independent Rust crate under `rust/backend`,
-with integration exposed by root Omnix.
+Workflow and Agent currently contain independent Rust crates under `rust/backend`,
+with Dart integration exposed by root Omnix.
 
-## Start a Dart conversation
+The root Cargo package is `omnix-system`. An application can name its dependency
+`omnix` using Cargo's `package = "omnix-system"` dependency alias. The Rust
+composition does not depend on FRB. Dart uses the `omnix-dart` adapter and
+its `omnix_dart` native library through the existing `package:omnix` imports.
+Native Android uses the `omnix_system` JNI library. The module C APIs are separate
+crates under the corresponding module's `c-api/` directory.
+Current source packages have publication disabled; the older
+pub.dev `omnix` release is not this modular Rust-first implementation.
+
+For a local checkout, point the Dart dependency at the package directory:
+
+```yaml
+dependencies:
+  omnix:
+    path: ../omnix/dart-api
+```
+
+For a Git dependency, set `path: dart-api` within the dependency's `git` map.
+Dart imports use `package:omnix/...`.
+
+## Start a conversation
+
+For native Android, follow the [Kotlin host guide](kotlin/README.md) to configure
+the native libraries and open a streaming conversation from Kotlin.
+
+### Dart
 
 Use a compatible local model and include its runtime in the application's native
 build configuration. Neither inference runtime is included implicitly.
@@ -140,9 +173,13 @@ are disabled for the extracted packages; integrate from a source checkout.
 OmniAsk uses Omnix, but applications should verify their own models, target
 platforms and lifecycle requirements before deployment.
 
-To work on the root Dart package:
+See [Contributing](CONTRIBUTING.md) for where to make changes and how to check
+them. See the [public roadmap](doc/ROADMAP.md) for development priorities.
+
+To work on the aggregate Dart package from the repository root:
 
 ```sh
+cd dart-api
 dart pub get
 dart analyze lib test hook
 dart test

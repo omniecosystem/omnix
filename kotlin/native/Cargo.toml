@@ -1,0 +1,27 @@
+[package]
+name = "omnix-kotlin"
+version = "0.1.0-dev.3"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+name = "omnix_kotlin"
+crate-type = ["cdylib"]
+
+[features]
+default = []
+core-litertlm = ["engine/core-litertlm"]
+agent = ["engine/agent"]
+workflow-local = ["agent", "storage-rusqlite", "engine/workflow-local"]
+knowledge-local = ["core-litertlm", "engine/knowledge-local", "storage-qdrant"]
+storage-rusqlite = ["engine/storage-rusqlite"]
+storage-qdrant = ["engine/storage-qdrant", "dep:sha2"]
+nexus-android-jni = ["engine/nexus-a2a", "dep:tokio"]
+
+[dependencies]
+engine = { package = "omnix-system", path = "../../rust", features = ["native-host", "core-model-installation"] }
+jni = { version = "=0.21.1", default-features = false }
+serde_json = "1"
+sha2 = { version = "0.10", optional = true }
+tokio = { version = "1", features = ["rt-multi-thread"], optional = true }

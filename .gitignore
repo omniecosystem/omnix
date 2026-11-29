@@ -23,7 +23,7 @@ migrate_working_dir/
 
 # Flutter/Dart/Pub related
 # Libraries should not include pubspec.lock, per https://dart.dev/guides/libraries/private-files#pubspeclock.
-/pubspec.lock
+/dart-api/pubspec.lock
 **/doc/api/
 .dart_tool/
 .flutter-plugins-dependencies
@@ -35,6 +35,10 @@ migrate_working_dir/
 .local-native/
 .local-tools/
 /rust/target/
+/dart-api/target/
+/kotlin/.gradle/
+/kotlin/build/
+/kotlin/native/target/
 
 # Generated output from independent module backends.
 /modules/**/target/
@@ -45,13 +49,13 @@ migrate_working_dir/
 /website/ROADMAP.md
 
 # Example app machine-local and generated platform state
-/example/.dart_tool/
-/example/build/
-/example/android/build/
-/example/android/local.properties
-/example/ios/Flutter/ephemeral/
-/example/ios/Flutter/flutter_export_environment.sh
-/example/ios/Flutter/Generated.xcconfig
-/example/macos/Flutter/ephemeral/
-/example/macos/Flutter/flutter_export_environment.sh
-/example/macos/Flutter/Flutter-Generated.xcconfig
+/dart-api/example/.dart_tool/
+/dart-api/example/build/
+/dart-api/example/android/build/
+/dart-api/example/android/local.properties
+/dart-api/example/ios/Flutter/ephemeral/
+/dart-api/example/ios/Flutter/flutter_export_environment.sh
+/dart-api/example/ios/Flutter/Generated.xcconfig
+/dart-api/example/macos/Flutter/ephemeral/
+/dart-api/example/macos/Flutter/flutter_export_environment.sh
+/dart-api/example/macos/Flutter/Flutter-Generated.xcconfig

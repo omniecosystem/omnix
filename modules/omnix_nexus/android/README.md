@@ -2,7 +2,12 @@
 
 This is an opt-in build helper, not an Android plugin or a cross-platform
 controller implementation. Applying `matter_sdk.gradle` alone does not download
-anything or enable Matter. The root example explicitly invokes its resolver.
+anything or enable Matter. The [aggregate Dart example](../../../dart-api/example/)
+explicitly invokes its resolver.
+
+For the reusable SDK command host, verified-pairing catalogue provider,
+Descriptor discovery, JNI keep rules and Dart queries, see [HOST.md](HOST.md).
+Including those sources does not initialize a controller or commission devices.
 
 `matter-sdk.json` pins the official-source qualification AAR, source revision,
 checksum and Java runtime dependencies. Resolution order is:
@@ -21,7 +26,7 @@ Downloads are size/time bounded and protected by a cache lock; a temporary file
 is checksum-verified before atomic promotion. Existing invalid artifacts fail
 instead of being overwritten. Remote fetching still requires qualification.
 
-The root example's Kotlin Gradle script demonstrates applying the helper and
+The Dart example's Kotlin Gradle script demonstrates applying the helper and
 calling `omnixResolveMatterSdk` with `manifest` and `localAar`, then using
 `omnixMatterRuntimeDependencies` for Java dependencies. Module consumers still
 provide their own Android host integration; this helper does not install it.

@@ -5,6 +5,7 @@ use serde_json::Value;
 use std::sync::atomic::{AtomicBool, Ordering};
 mod bindings;
 pub use bindings::OutputBinding;
+pub mod events;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RetrySafety {

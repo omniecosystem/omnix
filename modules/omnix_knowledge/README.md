@@ -5,8 +5,10 @@ embedding profile. Knowledge coordinates records, embedding providers and stores
 model execution belongs to Core and durable vector storage belongs to Storage.
 
 The independent `omnix-knowledge` Rust crate is in `rust/backend`.
-The Dart package wraps a separate native bridge and currently requires the
-Flutter SDK.
+The [Dart package](dart-api/) owns its FRB bridge and requires the Flutter SDK.
+
+C and C-compatible Windows hosts can use the standalone
+[Knowledge C API](c-api/README.md) for local text indexing and retrieval.
 
 ## Rust integration
 
@@ -72,7 +74,7 @@ Future<List<OmnixKnowledgeMatch>> searchPublicPassages({
 
 Root Omnix can compose Core embedding execution with Knowledge for indexing,
 retrieval and agent access through its system API. The standalone module example
-is in `example/`.
+is in `dart-api/example/`.
 
 ## Access and durability
 

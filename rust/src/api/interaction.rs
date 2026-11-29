@@ -33,6 +33,7 @@ fn execution_config(raw: &str) -> Result<(usize, usize, u64), String> {
     Ok((slots as usize, queue as usize, wait))
 }
 
+#[cfg(any(test, all(feature = "core", not(target_arch = "wasm32"))))]
 fn runtime_config(raw: &str) -> Result<serde_json::Value, String> {
     if raw.len() > 16384 {
         return Err("Runtime configuration too large".into());
@@ -40,14 +41,49 @@ fn runtime_config(raw: &str) -> Result<serde_json::Value, String> {
     let value: serde_json::Value =
         serde_json::from_str(raw).map_err(|_| "Invalid runtime configuration")?;
     let object = value.as_object().ok_or("Invalid runtime configuration")?;
-    if object
-        .keys()
-        .any(|key| !["backend", "cacheDirectory", "dispatchDirectory"].contains(&key.as_str()))
-    {
+    if object.keys().any(|key| {
+        ![
+            "backend",
+            "cacheDirectory",
+            "dispatchDirectory",
+            "prefillOnInit",
+            "speculativeDecoding",
+            "initializationDiagnostics",
+            "performanceDiagnostics",
+            "kernelBatchSize",
+            "retainIdleModel",
+        ]
+        .contains(&key.as_str())
+    }) {
         return Err("Unknown runtime configuration field".into());
     }
     if !matches!(value["backend"].as_str(), Some("cpu" | "gpu" | "npu")) {
         return Err("Invalid LiteRT-LM backend".into());
+    }
+    if let Some(size) = object.get("kernelBatchSize") {
+        if value["backend"] != "gpu"
+            || !size
+                .as_u64()
+                .is_some_and(|n| (1..=i32::MAX as u64).contains(&n))
+        {
+            return Err("Kernel batch size requires GPU and a positive int32".into());
+        }
+    }
+    if object
+        .get("prefillOnInit")
+        .is_some_and(|value| !value.is_boolean())
+    {
+        return Err("Prefill-on-init must be a boolean".into());
+    }
+    for key in [
+        "speculativeDecoding",
+        "initializationDiagnostics",
+        "performanceDiagnostics",
+        "retainIdleModel",
+    ] {
+        if object.get(key).is_some_and(|value| !value.is_boolean()) {
+            return Err(format!("{key} must be a boolean"));
+        }
     }
     for key in ["cacheDirectory", "dispatchDirectory"] {
         if let Some(path) = object.get(key) {
@@ -100,9 +136,41 @@ mod admission_tests {
             r#"{"backend":"gpu","unknown":1}"#,
             r#"{"backend":"cpu","cacheDirectory":"relative"}"#,
             r#"{"backend":"npu","dispatchDirectory":null}"#,
+            r#"{"backend":"cpu","prefillOnInit":"true"}"#,
+            r#"{"backend":"gpu","speculativeDecoding":"true"}"#,
+            r#"{"backend":"gpu","speculativeDecoding":null}"#,
+            r#"{"backend":"gpu","initializationDiagnostics":1}"#,
+            r#"{"backend":"gpu","performanceDiagnostics":"true"}"#,
+            r#"{"backend":"cpu","retainIdleModel":"true"}"#,
+            r#"{"backend":"cpu","kernelBatchSize":2}"#,
+            r#"{"backend":"gpu","kernelBatchSize":0}"#,
+            r#"{"backend":"gpu","kernelBatchSize":2147483648}"#,
+            r#"{"backend":"gpu","kernelBatchSize":2.5}"#,
+            r#"{"backend":"gpu","kernelBatchSize":null}"#,
         ] {
             assert!(super::runtime_config(raw).is_err(), "{raw}");
         }
+        for enabled in [true, false] {
+            let value = super::runtime_config(&format!(r#"{{"backend":"gpu","speculativeDecoding":{enabled},"initializationDiagnostics":true,"performanceDiagnostics":{enabled}}}"#)).unwrap();
+            assert_eq!(value["speculativeDecoding"], enabled);
+            assert_eq!(value["initializationDiagnostics"], true);
+            assert_eq!(value["performanceDiagnostics"], enabled);
+        }
+        assert_eq!(
+            super::runtime_config(r#"{"backend":"gpu","kernelBatchSize":2}"#).unwrap()
+                ["kernelBatchSize"],
+            2
+        );
+        assert_eq!(
+            super::runtime_config(r#"{"backend":"cpu","prefillOnInit":true}"#).unwrap()
+                ["prefillOnInit"],
+            true
+        );
+        assert_eq!(
+            super::runtime_config(r#"{"backend":"cpu","retainIdleModel":true}"#).unwrap()
+                ["retainIdleModel"],
+            true
+        );
         let directory = tempfile::tempdir().unwrap();
         let options = serde_json::json!({"backend":"npu","dispatchDirectory":directory.path(),"cacheDirectory":directory.path()});
         super::runtime_config(&options.to_string()).unwrap();
@@ -144,6 +212,24 @@ pub fn interaction_release_idle_resources(engine_id: u64) -> Result<String, Stri
     #[cfg(not(all(feature = "core", not(target_arch = "wasm32"))))]
     {
         let _ = engine_id;
+        Err("Native Core is not selected".into())
+    }
+}
+
+pub fn interaction_configure_compaction(session_id: u64, enabled: bool) -> Result<(), String> {
+    #[cfg(all(feature = "core", not(target_arch = "wasm32")))]
+    {
+        let entry = native::entry(session_id)?;
+        let mut session = entry.session.try_lock().map_err(|_| "Session busy")?;
+        session
+            .as_mut()
+            .ok_or("Session closed")?
+            .configure_compaction(enabled)
+            .map_err(|e| e.to_string())
+    }
+    #[cfg(not(all(feature = "core", not(target_arch = "wasm32"))))]
+    {
+        let _ = (session_id, enabled);
         Err("Native Core is not selected".into())
     }
 }
@@ -239,7 +325,7 @@ pub fn interaction_open_sampled(
 }
 
 #[cfg(all(feature = "core", not(target_arch = "wasm32")))]
-pub(super) mod native {
+pub(crate) mod native {
     use crate::{
         core::*,
         session::{Omnix, Session},
@@ -252,7 +338,7 @@ pub(super) mod native {
             Arc, Mutex, OnceLock,
         },
     };
-    pub(super) struct Entry {
+    pub(crate) struct Entry {
         pub session: Mutex<Option<Session>>,
         pub cancel: Arc<AtomicBool>,
         pub sources: Mutex<Vec<crate::session::ContextSource>>,
@@ -262,6 +348,12 @@ pub(super) mod native {
     static SESSIONS: OnceLock<Mutex<HashMap<u64, Arc<Entry>>>> = OnceLock::new();
     fn engines() -> &'static Mutex<HashMap<u64, Arc<Omnix>>> {
         ENGINES.get_or_init(Default::default)
+    }
+    #[cfg(test)]
+    pub(crate) fn test_engine(engine: Omnix) -> u64 {
+        let id = id().unwrap();
+        engines().lock().unwrap().insert(id, Arc::new(engine));
+        id
     }
     pub(in crate::api) fn engine(id: u64) -> Result<Arc<Omnix>, String> {
         engines()
@@ -278,7 +370,7 @@ pub(super) mod native {
         NEXT.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
             .map_err(|_| "Handle space exhausted".into())
     }
-    pub(super) fn entry(id: u64) -> Result<Arc<Entry>, String> {
+    pub(crate) fn entry(id: u64) -> Result<Arc<Entry>, String> {
         sessions()
             .lock()
             .map_err(|_| "Session registry unavailable")?
@@ -341,6 +433,23 @@ pub(super) mod native {
                     }
                     .map_err(|e| e.to_string())?;
                     if let Some(options) = &runtime_options {
+                        provider = provider
+                            .with_prefill_on_init(
+                                options["prefillOnInit"].as_bool().unwrap_or(false),
+                            )
+                            .map_err(|e| e.to_string())?;
+                        provider = provider
+                            .with_speculative_decoding(options["speculativeDecoding"].as_bool())
+                            .map_err(|e| e.to_string())?
+                            .with_initialization_diagnostics(
+                                options["initializationDiagnostics"]
+                                    .as_bool()
+                                    .unwrap_or(false),
+                            )
+                            .with_performance_diagnostics(
+                                options["performanceDiagnostics"].as_bool().unwrap_or(false),
+                            )
+                            .map_err(|e| e.to_string())?;
                         let backend =
                             litertlm::LiteRtLmBackend::parse(options["backend"].as_str().unwrap())
                                 .map_err(|e| e.to_string())?;
@@ -354,6 +463,10 @@ pub(super) mod native {
                         };
                         provider = provider
                             .with_backend(backend, dispatch)
+                            .map_err(|e| e.to_string())?
+                            .with_kernel_batch_size(
+                                options["kernelBatchSize"].as_u64().map(|n| n as u32),
+                            )
                             .map_err(|e| e.to_string())?;
                         if let Some(directory) = options["cacheDirectory"].as_str() {
                             provider = provider
@@ -375,6 +488,12 @@ pub(super) mod native {
             }
         }
         let mut engine = Omnix::new(registry);
+        if runtime_options
+            .as_ref()
+            .is_some_and(|options| options["retainIdleModel"] == true)
+        {
+            engine = engine.with_model_retention();
+        }
         if let Some((slots, queue, wait)) = execution {
             engine = engine.with_execution_admission(
                 execution::ExecutionAdmission::new(slots, queue).map_err(|e| e.to_string())?,
@@ -715,7 +834,7 @@ pub fn interaction_grounded_stream(
     session_id: u64,
     text: String,
     knowledge: String,
-    sink: crate::frb_generated::StreamSink<String>,
+    sink: impl FnMut(String) -> bool + Send + 'static,
 ) -> Result<(), String> {
     #[cfg(all(feature = "core", not(target_arch = "wasm32")))]
     {
@@ -735,12 +854,7 @@ pub fn interaction_grounded_stream(
         let result = session
             .as_mut()
             .ok_or("Session closed")?
-            .send_grounded_stream(
-                &text,
-                policy,
-                Box::new(move |delta| sink.add(delta).is_ok()),
-                entry.cancel.clone(),
-            );
+            .send_grounded_stream(&text, policy, Box::new(sink), entry.cancel.clone());
         match result {
             Ok((crate::core::StreamOutcome::Completed, sources)) => {
                 *entry.sources.lock().map_err(|_| "Sources unavailable")? = sources;
@@ -911,7 +1025,7 @@ pub fn interaction_restore(
 pub fn interaction_stream(
     session_id: u64,
     text: String,
-    sink: crate::frb_generated::StreamSink<String>,
+    sink: impl FnMut(String) -> bool + Send + 'static,
 ) -> Result<(), String> {
     #[cfg(all(feature = "core", not(target_arch = "wasm32")))]
     {
@@ -925,11 +1039,7 @@ pub fn interaction_stream(
         let result = session
             .as_mut()
             .ok_or("Session closed")?
-            .send_stream(
-                &text,
-                Box::new(move |delta| sink.add(delta).is_ok()),
-                entry.cancel.clone(),
-            )
+            .send_stream(&text, Box::new(sink), entry.cancel.clone())
             .map_err(|e| e.to_string());
         if result.is_err() {
             session.take();
@@ -974,77 +1084,6 @@ pub fn interaction_open_media(
         Err("Native Core is not selected".into())
     }
 }
-pub fn interaction_message_stream(
-    session_id: u64,
-    parts: Vec<super::input::InteractionInputPart>,
-    knowledge: String,
-    sink: crate::frb_generated::StreamSink<String>,
-) -> Result<(), String> {
-    // Structured terminal events avoid FRB's unobserved stream-task errors.
-    let result = (|| -> Result<(), String> {
-        #[cfg(all(feature = "core", not(target_arch = "wasm32")))]
-        {
-            let input = super::input::message(parts)?;
-            let knowledge = match knowledge.as_str() {
-                "disabled" => crate::session::KnowledgeUse::Disabled,
-                "ifAvailable" => crate::session::KnowledgeUse::IfAvailable,
-                "required" => crate::session::KnowledgeUse::Required,
-                _ => return Err("Invalid Knowledge policy".into()),
-            };
-            let entry = native::entry(session_id)?;
-            let mut session = entry.session.try_lock().map_err(|_| "Session busy")?;
-            entry
-                .sources
-                .lock()
-                .map_err(|_| "Sources unavailable")?
-                .clear();
-            let updates = sink.clone();
-            let result = session
-                .as_mut()
-                .ok_or("Session closed")?
-                .send_message_events(
-                    &input,
-                    knowledge,
-                    Box::new(move |event| {
-                        let (kind, text) = match event {
-                            crate::core::ConversationDelta::Text(text) => ("text", text),
-                            crate::core::ConversationDelta::Reasoning(text) => ("reasoning", text),
-                        };
-                        updates
-                            .add(serde_json::json!({"kind":kind,"text":text}).to_string())
-                            .is_ok()
-                    }),
-                    entry.cancel.clone(),
-                );
-            match result {
-                Ok((crate::core::StreamOutcome::Completed, sources)) => {
-                    *entry.sources.lock().map_err(|_| "Sources unavailable")? = sources;
-                    sink.add(serde_json::json!({"kind":"completed"}).to_string())
-                        .map_err(|_| "Stream closed")?;
-                }
-                Ok(_) => {
-                    session.take();
-                    let _ = sink.add(serde_json::json!({"kind":"cancelled"}).to_string());
-                }
-                Err(error) => {
-                    session.take();
-                    return Err(error.to_string());
-                }
-            }
-            Ok(())
-        }
-        #[cfg(not(all(feature = "core", not(target_arch = "wasm32"))))]
-        {
-            let _ = (session_id, parts, knowledge);
-            Err("Native Core is not selected".into())
-        }
-    })();
-    if let Err(error) = result {
-        let _ = sink.add(serde_json::json!({"kind":"failed","text":error}).to_string());
-    }
-    Ok(())
-}
-#[flutter_rust_bridge::frb(sync)]
 pub fn interaction_prepare(session_id: u64) -> Result<(), String> {
     #[cfg(all(feature = "core", not(target_arch = "wasm32")))]
     {
@@ -1056,7 +1095,7 @@ pub fn interaction_prepare(session_id: u64) -> Result<(), String> {
         entry
             .cancel
             .store(false, std::sync::atomic::Ordering::Release);
-        return Ok(());
+        Ok(())
     }
     #[cfg(not(all(feature = "core", not(target_arch = "wasm32"))))]
     {
@@ -1064,14 +1103,13 @@ pub fn interaction_prepare(session_id: u64) -> Result<(), String> {
         Err("Native Core is not selected".into())
     }
 }
-#[flutter_rust_bridge::frb(sync)]
 pub fn interaction_cancel(session_id: u64) -> Result<(), String> {
     #[cfg(all(feature = "core", not(target_arch = "wasm32")))]
     {
         native::entry(session_id)?
             .cancel
             .store(true, std::sync::atomic::Ordering::Release);
-        return Ok(());
+        Ok(())
     }
     #[cfg(not(all(feature = "core", not(target_arch = "wasm32"))))]
     {

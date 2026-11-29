@@ -11,12 +11,13 @@ default = []
 history = ["dep:serde_json", "dep:base64"]
 model-installation = ["dep:reqwest", "dep:sha2", "dep:serde_json", "dep:tokio", "dep:rustls", "dep:webpki-roots"]
 tools = ["dep:serde_json"]
-litertlm = ["tools", "history", "dep:libloading", "dep:serde_json", "dep:sha2", "dep:reqwest", "dep:windows-sys", "dep:base64"]
+litertlm = ["tools", "history", "dep:libloading", "dep:serde_json", "dep:sha2", "dep:reqwest", "dep:windows-sys", "dep:base64", "dep:log"]
 llamacpp = ["history", "dep:cmake"]
 litertlm-embeddings = ["litertlm", "dep:sentencepiece"]
 litertlm-embedding-engine = ["litertlm"]
 
 [dependencies]
+log = { version = "0.4", optional = true }
 base64 = { version = "0.22", optional = true }
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"], optional = true }
 webpki-roots = { version = "1", optional = true }
