@@ -76,6 +76,7 @@ void main() {
       p.join(
         p.dirname(p.fromUri(library!)),
         '..',
+        '..',
         'rust',
         'backend',
         'build_support',

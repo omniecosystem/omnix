@@ -10,7 +10,7 @@ const liteRtLmWindowsSha256 =
     'e505e247b07313c05bbc957b7c33c82f6adb6c6c78eecae03a590319c7d049e2';
 const _archiveUrl =
     'https://github.com/DenisovAV/flutter_gemma/releases/download/native-v0.17.1-a/litertlm-windows_x86_64.tar.gz';
-// Keep in sync with backend/build_support/litertlm_windows_cpu.txt.
+// Keep in sync with the module's rust/backend/build_support/litertlm_windows_cpu.txt.
 // Checked by the bundle manifest regression test.
 const liteRtLmCpuLibraries = {
   'LiteRtLm.dll',
