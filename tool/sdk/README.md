@@ -4,12 +4,15 @@ The Windows x64 Core C SDK and Android ARM64 Kotlin AAR are independent of
 Flutter. Each archive records its source revision in `SDK.json`. Verify the
 published `.sha256` files before using the artifacts.
 
-| Target | Preview contents | Runtime and scope |
+| Target | SDK contents | Runtime and scope |
 | --- | --- | --- |
 | Windows x64 | Core C header, MSVC import library, DLL and C++ example | LiteRT-LM v0.17.1 CPU, text streaming |
 | Android ARM64, API 31+ | Kotlin API, `libomnix_kotlin.so` and JNI shrinker rules | LiteRT-LM v0.17.1 CPU, Core text conversations |
 
-Supply a compatible model separately. The sample builds can fetch and stage
+Download the [Core SDKs](https://github.com/omniecosystem/omnix/releases/latest).
+For a first text turn, use
+[`gemma-4-E2B-it.litertlm`](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/blob/main/gemma-4-E2B-it.litertlm)
+(2.59 GB), the CPU artifact used to qualify these SDKs. The sample builds can fetch and stage
 the pinned LiteRT-LM distributions. The
 [third-party notices](../../modules/omnix_core/THIRD_PARTY_NOTICES.md)
 identify the native runtime provenance and redistribution terms. The Android
@@ -29,13 +32,14 @@ dependencies {
 }
 ```
 
-The [Android example](android-example/) is an isolated Gradle app. It imports
-the binary AAR and can select a local model and stream a text turn. The sample's opt-in Gradle task downloads the pinned CPU runtime and Google's
+The [Android quickstart](../../examples/android-kotlin/README.md) walks through the standalone
+Gradle app. When a release provides an Android example ZIP, its `libs/` directory
+already contains the AAR. The sample's opt-in Gradle task downloads the pinned CPU runtime and Google's
 corresponding runtime notices. It verifies and caches both archives in its
 build directory.
 
 ```powershell
-gradle -p tool/sdk/android-example assembleDebug "-PomnixSdkAar=C:\artifacts\omnix-kotlin-0.1.0-android-arm64.aar" -PomnixFetchRuntime=true
+gradle -p examples/android-kotlin assembleDebug "-PomnixSdkAar=C:\artifacts\omnix-kotlin-0.1.0-android-arm64.aar" -PomnixFetchRuntime=true
 ```
 
 For a build using local runtime libraries, pass

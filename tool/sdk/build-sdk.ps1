@@ -71,7 +71,9 @@ try {
         Copy-Item -LiteralPath (Join-Path $core 'include/omnix_core.h') -Destination (Join-Path $stage 'include')
         Copy-Item -LiteralPath (Join-Path $release 'omnix_core_c.dll.lib') -Destination (Join-Path $stage 'lib')
         Copy-Item -LiteralPath (Join-Path $release 'omnix_core_c.dll') -Destination (Join-Path $stage 'bin')
-        Copy-Item -Path (Join-Path $PSScriptRoot 'windows-example/*') -Destination (Join-Path $stage 'example')
+        foreach ($file in 'CMakeLists.txt','main.cpp') {
+            Copy-Item -LiteralPath (Join-Path $root "examples/windows-c/$file") -Destination (Join-Path $stage 'example')
+        }
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'stage-runtime.ps1') -Destination $stage
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'WINDOWS.md') -Destination (Join-Path $stage 'README.md')
         $artifact = Join-Path $output "omnix-core-$Version-$Platform.zip"

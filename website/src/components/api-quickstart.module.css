@@ -1,0 +1,36 @@
+.card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: #0c1216;
+  box-shadow: 0 20px 64px var(--shadow);
+}
+.tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+.tabs button {
+  min-height: 46px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: .875rem;
+  cursor: pointer;
+}
+.tabs button:hover { color: var(--white); background: #151f26; }
+.tabs button[aria-selected="true"] { border-bottom-color: var(--cyan); color: var(--cyan); background: #142026; }
+.tabs button:focus-visible { outline-offset: -5px; }
+.file { padding: 14px 22px 0; color: var(--muted); font: .72rem var(--font-geist-mono), monospace; }
+.card .code {
+  height: 17.25rem;
+  margin: 0;
+  padding: 15px 22px;
+  overflow: auto;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.card .code:focus-visible { outline-offset: -4px; }
+.details { display: grid; gap: 10px; padding: 16px 22px; border-top: 1px solid var(--line-soft); }
+.details p { color: var(--muted); font-size: .875rem; line-height: 1.55; }
+.details a { justify-self: start; color: var(--cyan); font-size: .875rem; text-decoration: underline; text-underline-offset: 4px; }

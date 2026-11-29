@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { ApiQuickstart } from "@/components/api-quickstart";
+import { RuntimeDiagram } from "@/components/runtime-diagram";
 
 const modules = [
   { index: "01", title: "Core", description: "Select LiteRT-LM or llama.cpp for local inference. Streaming, cancellation, runtime controls and embeddings; multimodal input depends on the model and adapter.", state: "SDK available" },
@@ -9,24 +11,6 @@ const modules = [
   { index: "06", title: "Storage", description: "Persist structured records with SQLite and embedding vectors with Qdrant. Choose either backend independently or use both.", state: "Preview" },
 ];
 
-const quickStart = `import 'package:omnix_core/omnix_core.dart';
-
-// Select runtimes in the app's native build configuration.
-final core = OmnixCore();
-final model = await core.loadModel(modelPath: trustedModelPath);
-try {
-  final chat = await model.startConversation();
-  try {
-    await for (final text in chat.sendStream('Hello, locally.')) {
-      print(text);
-    }
-  } finally {
-    await chat.close();
-  }
-} finally {
-  await model.close();
-}`;
-
 export default function Home() {
   return (
     <>
@@ -36,19 +20,13 @@ export default function Home() {
           <h1>Give your device<br /><span>a cognitive foundation.</span></h1>
           <p className="hero-copy">Build local AI applications with a Rust-owned foundation for model execution, conversations, tools, knowledge and workflows. Integrate Core on Windows or Android, or compose Omnix modules from Rust and Dart.</p>
           <div className="hero-actions">
-            <Link className="button" href="/docs">Start building <span aria-hidden="true">&#8594;</span></Link>
+            <Link className="button" href="/docs#getting-started">Start building <span aria-hidden="true">&#8594;</span></Link>
             <a className="button quiet" href="https://github.com/omniecosystem/omnix" target="_blank" rel="noopener noreferrer" title="Opens in a new tab">Explore the source</a>
           </div>
           <div className="release-note"><span>VERSION 0.1.0</span><p>Embed Core with the <a href="https://github.com/omniecosystem/omnix/releases/tag/v0.1.0">Windows C SDK or Android Kotlin AAR</a>.</p></div>
         </div>
 
-        <div className="engine-visual" aria-label="Omnix architecture preview">
-          <div className="orbit orbit-one" /><div className="orbit orbit-two" />
-          <div className="engine-core"><span className="core-label">OMNIX</span><strong>LOCAL</strong><small>RUNTIME</small></div>
-          <span className="satellite satellite-model">MODELS</span>
-          <span className="satellite satellite-agent">AGENTS</span>
-          <span className="satellite satellite-flow">WORKFLOW</span>
-        </div>
+        <RuntimeDiagram />
       </section>
 
       <section className="signal-strip" aria-label="Omnix principles">
@@ -90,7 +68,7 @@ export default function Home() {
           <p>Omnix stays headless. Bring your own presentation and adopt only the capabilities you need. This native Core example requires a configured build and trusted local model.</p>
           <Link className="button" href="/docs#getting-started">Read the quick start <span aria-hidden="true">&#8594;</span></Link>
         </div>
-        <div className="code-window" aria-label="Omnix Dart quick start"><div className="code-header"><span>main.dart</span><span>DART</span></div><pre><code>{quickStart}</code></pre></div>
+        <ApiQuickstart />
       </section>
 
       <section className="section ecosystem-section">

@@ -169,6 +169,10 @@ are needed for llama.cpp source builds. Native assets are selected by build hook
 their manifests document artifact pins, checksums and licensing requirements.
 Some Android profiles currently require a separately built pinned archive.
 
+## Examples
+
+Choose an API and run a local conversation from the [examples directory](examples/).
+
 ## Development status
 
 The Core SDK has a pre-1.0 release. Module APIs and storage formats can still

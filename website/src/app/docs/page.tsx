@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import { ApiQuickstart } from "@/components/api-quickstart";
 
 export const metadata: Metadata = {
   title: "Documentation",
   description: "Explore the Omnix Rust-first, on-device Cognitive System.",
 };
 
-const install = `cd example
+const install = `cd dart-api/example
 flutter pub get
 flutter run -d windows`;
 
@@ -28,7 +29,7 @@ export default function DocsPage() {
     <div className="docs-layout shell">
       <aside className="docs-nav" aria-label="Documentation sections">
         <span>DOCUMENTATION</span>
-        <a href="#overview">Overview</a><a href="#getting-started">Getting started</a><a href="#developer-path">Rust and Dart</a><a href="#architecture">Architecture</a><a href="#extensions">Developer extensions</a><a href="#modules">Modules</a><a href="#status">Release status</a><a href="#roadmap">Roadmap</a>
+        <a href="#overview">Overview</a><a href="#getting-started">Getting started</a><a href="#developer-path">Source integration</a><a href="#architecture">Architecture</a><a href="#extensions">Developer extensions</a><a href="#modules">Modules</a><a href="#status">Release status</a><a href="#roadmap">Roadmap</a>
       </aside>
       <article className="docs-content">
         <header className="docs-hero" id="overview">
@@ -39,10 +40,16 @@ export default function DocsPage() {
 
         <section className="docs-section" id="getting-started">
           <span className="kicker">01 / GETTING STARTED</span><h2>Install a Core SDK</h2>
-          <p>Download the <a href="https://github.com/omniecosystem/omnix/releases/tag/v0.1.0">Windows x64 C SDK or Android ARM64 Kotlin AAR</a>. The standalone samples can fetch and verify their pinned LiteRT-LM runtime during the build. Supply your own compatible model.</p>
-          <p>Follow the <a href="https://github.com/omniecosystem/omnix/blob/v0.1.0/tool/sdk/README.md">SDK installation guide</a> for build commands, checksums and runtime dependencies.</p>
+          <p>Both samples can fetch and verify the pinned LiteRT-LM CPU runtime during the build. For your first text turn, download the tested <a href="https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/blob/main/gemma-4-E2B-it.litertlm">Gemma 4 E2B CPU model</a> (2.59 GB).</p>
+          <ul>
+            <li><strong>Windows x64.</strong> Download the <a href="https://github.com/omniecosystem/omnix/releases/download/v0.1.0/omnix-core-0.1.0-windows-x64.zip">Core C SDK ZIP</a> and verify its <a href="https://github.com/omniecosystem/omnix/releases/download/v0.1.0/omnix-core-0.1.0-windows-x64.zip.sha256">SHA-256</a>. The ZIP includes a CMake sample that streams a text reply.</li>
+            <li><strong>Android ARM64.</strong> Download the <a href="https://github.com/omniecosystem/omnix/releases/download/v0.1.0/omnix-kotlin-0.1.0-android-arm64.aar">Kotlin AAR</a> and verify its <a href="https://github.com/omniecosystem/omnix/releases/download/v0.1.0/omnix-kotlin-0.1.0-android-arm64.aar.sha256">SHA-256</a>. The <a href="https://github.com/omniecosystem/omnix/tree/v0.1.0/tool/sdk/android-example">Android example</a> shows how to load a model and stream a reply.</li>
+          </ul>
+          <p>Find toolchain requirements and build commands in the <a href="https://github.com/omniecosystem/omnix/blob/v0.1.0/tool/sdk/README.md">SDK installation guide</a>.</p>
+          <ApiQuickstart />
+          <p><a href="https://github.com/omniecosystem/omnix/tree/main/examples">Browse all examples in the repository</a>.</p>
           <h3>Run the Flutter source example</h3>
-          <p>Start from a current source checkout with Flutter, Rust and Windows build tools installed. The root example lets you explore local conversations and the available modules. You will need a compatible local model; follow the example README for model files and build prerequisites.</p>
+          <p>Start from a current source checkout with Flutter, Rust and Windows build tools installed. The Flutter showcase lets you explore local conversations and the available modules. You will need a compatible local model; follow the example README for model files and build prerequisites.</p>
           <pre><code>{install}</code></pre>
           <p>Core runtimes, Storage backends and Nexus protocols are explicitly selected. Rust modules can be consumed independently of their Flutter bindings.</p>
           <pre><code>{runtime}</code></pre>

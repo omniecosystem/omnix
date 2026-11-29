@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     template: "%s | Omnix",
   },
   description:
-    "An open, headless, Rust-first Cognitive System with modular native capabilities and Dart APIs.",
+    "An open, headless, Rust-first Cognitive System with C, Kotlin, Rust and Dart integration paths.",
   metadataBase: new URL("https://omnix.omniecosystem.xyz"),
 };
 

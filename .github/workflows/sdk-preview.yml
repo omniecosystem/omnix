@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/sdk-preview.yml'
       - 'tool/sdk/**'
+      - 'examples/**'
       - 'kotlin/**'
       - 'rust/**'
       - 'modules/omnix_core/**'
@@ -69,10 +70,14 @@ jobs:
         run: |
           ./tool/sdk/build-sdk.ps1 -Platform android-arm64 -Version 0.1.0 -OutputDirectory build/sdk/android
           $aar = Resolve-Path build/sdk/android/omnix-kotlin-0.1.0-android-arm64.aar
-          gradle -p tool/sdk/android-example assembleDebug assembleDebugAndroidTest "-PomnixSdkAar=$aar" -PomnixFetchRuntime=true
+          $example = ./tool/sdk/pack-android-example.ps1 -Aar $aar -OutputDirectory build/sdk/android
+          $consumer = New-Item -ItemType Directory "$env:RUNNER_TEMP/omnix-android-example"
+          tar -xf $example -C $consumer.FullName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          gradle -p $consumer.FullName assembleDebug assembleDebugAndroidTest "-PomnixFetchRuntime=true"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Add-Type -AssemblyName System.IO.Compression.FileSystem
-          $apk = Resolve-Path tool/sdk/android-example/build/outputs/apk/debug/omnix-android-example-debug.apk
+          $apk = Resolve-Path "$($consumer.FullName)/build/outputs/apk/debug/omnix-android-example-debug.apk"
           $zip = [IO.Compression.ZipFile]::OpenRead($apk)
           try {
             foreach ($entry in @(
@@ -90,5 +95,6 @@ jobs:
           name: omnix-android-kotlin
           path: |
             build/sdk/android/*.aar
+            build/sdk/android/*.zip
             build/sdk/android/*.sha256
           if-no-files-found: error

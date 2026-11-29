@@ -5,6 +5,10 @@ C header, dependency notices and an external C++ example. It uses the
 LiteRT-LM CPU configuration. Use the x64 Visual C++ Redistributable or
 a machine with Visual Studio C++ tools.
 
+Build with Visual Studio's Desktop development with C++ workload,
+including CMake, and PowerShell 7. If CMake is missing from PATH, open
+Developer PowerShell for Visual Studio.
+
 From the directory where you unpacked the SDK:
 
 ```powershell
@@ -27,7 +31,9 @@ under the build directory. Pass `-DOMNIX_LITERTLM_ARCHIVE=C:/path/to/archive.tar
 to use an existing copy offline. To stage the runtime independently of CMake,
 run `pwsh -File .\stage-runtime.ps1 -Platform windows-x64 -Destination build/Release`.
 
-Provide a compatible, trusted `.litertlm` model separately. Your application
+The tested model is
+[`gemma-4-E2B-it.litertlm`](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/blob/main/gemma-4-E2B-it.litertlm)
+(2.59 GB). A successful run streams one sentence about compilers. Your application
 can include `include/omnix_core.h`, link `lib/omnix_core_c.dll.lib` and deploy
 `bin/omnix_core_c.dll` alongside the selected LiteRT-LM libraries.
 The [Core API guide](https://github.com/omniecosystem/omnix/tree/main/modules/omnix_core/c-api)
