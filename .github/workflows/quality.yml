@@ -163,5 +163,8 @@ jobs:
         working-directory: modules/${{ matrix.module }}/dart-api/example
       - run: dart test ../test
         working-directory: modules/${{ matrix.module }}/dart-api/example
+        env:
+          # The standalone Storage tests load the shared library by soname.
+          LD_LIBRARY_PATH: ${{ github.workspace }}/modules/${{ matrix.module }}/dart-api/rust/target/release
       - run: flutter test
         working-directory: modules/${{ matrix.module }}/dart-api/example
