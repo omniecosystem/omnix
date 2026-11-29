@@ -18,6 +18,9 @@ jobs:
           flutter-version: '3.44.6'
           channel: stable
           cache: true
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.98.1
       - run: dart pub get
       - run: dart format --output=none --set-exit-if-changed lib test example/lib example/integration_test hook
       - run: dart analyze lib test hook
@@ -71,6 +74,11 @@ jobs:
       - run: cargo clippy --manifest-path rust/Cargo.toml --lib --no-default-features --features core-litertlm,workflow-local,native-host -- -D warnings
       - run: cargo test --manifest-path rust/Cargo.toml --lib --no-default-features --features core-litertlm,workflow-local,native-host
       - run: cargo test --manifest-path dart-api/Cargo.toml --lib --no-default-features --features core-litertlm,workflow-local
+      - name: Compile the Windows C adapters
+        run: |
+          cargo check --locked --manifest-path modules/omnix_core/c-api/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo check --locked --manifest-path modules/omnix_agent/c-api/Cargo.toml
       - run: cargo build --manifest-path dart-api/Cargo.toml --no-default-features --features core-litertlm,workflow-local
       - name: Qualify the real Dart callback bridge without downloading a model
         shell: pwsh
@@ -96,7 +104,7 @@ jobs:
           cargo test --manifest-path modules/omnix_knowledge/rust/backend/Cargo.toml --features qdrant,core-litertlm-embeddings
 
   modules:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.module == 'omnix_core' && 'windows-latest' || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
@@ -116,9 +124,9 @@ jobs:
           toolchain: ${{ matrix.module == 'omnix_storage' && '1.98.1' || '1.93.1' }}
           components: rustfmt, clippy
       - run: flutter pub get
-      - name: Prepare the optional Core C++ source build
+      - name: Prepare MSVC for the optional Core C++ source build
         if: matrix.module == 'omnix_core'
-        run: sudo apt-get update && sudo apt-get install -y cmake
+        uses: ilammy/msvc-dev-cmd@v1
       - run: flutter analyze
       - run: dart format --output=none --set-exit-if-changed lib test hook example/lib example/test example/integration_test example/test_driver
       - run: cargo fmt --manifest-path rust/Cargo.toml --all -- --check
@@ -138,6 +146,7 @@ jobs:
           cargo test --manifest-path ../rust/Cargo.toml --workspace --features llamacpp
       - name: Reject an engine-less Core build
         if: matrix.module == 'omnix_core'
+        shell: bash
         run: |
           if cargo check --manifest-path rust/Cargo.toml --no-default-features; then
             echo 'Core unexpectedly compiled without a runtime selection'
