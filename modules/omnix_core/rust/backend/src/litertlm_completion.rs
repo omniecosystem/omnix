@@ -126,6 +126,7 @@ fn finish_text(
 }
 
 impl ChatState {
+    #[allow(clippy::too_many_arguments)] // Keep the runtime resources and cancellation explicit.
     pub(super) unsafe fn with_completion(
         &mut self,
         api: &Arc<Api>,
@@ -258,9 +259,9 @@ impl ChatState {
 fn unfinished_planning(raw: &serde_json::Value) -> Result<bool, CoreError> {
     Ok(raw[FULL] == true
         && response_content(raw, false)?.text.is_empty()
-        && !raw["tool_calls"]
+        && raw["tool_calls"]
             .as_array()
-            .is_some_and(|calls| !calls.is_empty()))
+            .is_none_or(|calls| calls.is_empty()))
 }
 
 #[cfg(test)]

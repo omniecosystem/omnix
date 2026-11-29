@@ -115,7 +115,7 @@ impl Fixture {
             .unwrap();
         let engine =
             crate::api::interaction::native::test_engine(crate::session::Omnix::new(registry));
-        let session = interaction_open(engine, path.to_str().unwrap().into(), None, 128).unwrap();
+        let session = native::test_open(engine, path.to_str().unwrap().into()).unwrap();
         Self {
             _directory: directory,
             engine,

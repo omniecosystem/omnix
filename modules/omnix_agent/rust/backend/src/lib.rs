@@ -481,7 +481,6 @@ impl AgentSession {
                         && turn.text.trim().is_empty()
                         && self.executor.requires_final_answer()
                     {
-                        drop(next_turn);
                         let final_turn = final_answer::finish(
                             conversation.as_mut(),
                             cancel,

@@ -540,6 +540,38 @@ pub(crate) mod native {
         sampling: Option<SamplingOptions>,
         thinking: bool,
     ) -> Result<u64, String> {
+        open_with_platform(
+            engine, path, system, limit, images, audio, sampling, thinking, None,
+        )
+    }
+
+    #[cfg(test)]
+    pub(crate) fn test_open(engine: u64, path: String) -> Result<u64, String> {
+        open_with_platform(
+            engine,
+            path,
+            None,
+            128,
+            false,
+            false,
+            None,
+            false,
+            Some(TargetPlatform::Windows),
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)] // Shared by the bridge and the injected test provider.
+    fn open_with_platform(
+        engine: u64,
+        path: String,
+        system: Option<String>,
+        limit: u32,
+        images: bool,
+        audio: bool,
+        sampling: Option<SamplingOptions>,
+        thinking: bool,
+        test_platform: Option<TargetPlatform>,
+    ) -> Result<u64, String> {
         if let Some(sampling) = &sampling {
             sampling.validate().map_err(|e| e.to_string())?;
         }
@@ -549,7 +581,9 @@ pub(crate) mod native {
             .get(&engine)
             .cloned()
             .ok_or("Engine closed")?;
-        let platform = if cfg!(target_os = "windows") {
+        let platform = if let Some(platform) = test_platform {
+            platform
+        } else if cfg!(target_os = "windows") {
             TargetPlatform::Windows
         } else if cfg!(target_os = "android") {
             TargetPlatform::Android

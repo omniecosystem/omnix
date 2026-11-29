@@ -1,20 +1,22 @@
 //! Reactive, opt-in recovery. Byte bounds below are work limits, not token estimates.
 use super::*;
 
+type DeltaConsumer = Box<dyn FnMut(ConversationDelta) -> bool + Send>;
+
 pub(super) struct Delivery {
-    consumer: Arc<std::sync::Mutex<Box<dyn FnMut(ConversationDelta) -> bool + Send>>>,
+    consumer: Arc<std::sync::Mutex<DeltaConsumer>>,
     pub emitted: Arc<AtomicBool>,
     pub answer_emitted: Arc<AtomicBool>,
 }
 impl Delivery {
-    pub fn new(consumer: Box<dyn FnMut(ConversationDelta) -> bool + Send>) -> Self {
+    pub fn new(consumer: DeltaConsumer) -> Self {
         Self {
             consumer: Arc::new(std::sync::Mutex::new(consumer)),
             emitted: Arc::new(AtomicBool::new(false)),
             answer_emitted: Arc::new(AtomicBool::new(false)),
         }
     }
-    pub fn consumer(&self) -> Box<dyn FnMut(ConversationDelta) -> bool + Send> {
+    pub fn consumer(&self) -> DeltaConsumer {
         let consumer = self.consumer.clone();
         let emitted = self.emitted.clone();
         let answer_emitted = self.answer_emitted.clone();
@@ -269,9 +271,9 @@ fn compact_completed_tool_steps(
         .ok_or_else(|| failure("context-compaction-insufficient-history"))?;
     if pending <= user + 1
         || history[pending]["role"] != "assistant"
-        || !history[pending]["tool_calls"]
+        || history[pending]["tool_calls"]
             .as_array()
-            .is_some_and(|calls| !calls.is_empty())
+            .is_none_or(|calls| calls.is_empty())
         || !history[user + 1..pending]
             .iter()
             .any(|m| m["role"] == "tool")
@@ -377,6 +379,7 @@ impl ChatState {
     // Retry only the rejected model input, never host executor dispatch. A tool
     // continuation retains its pending call and incoming result. A stronger
     // fallback may summarize completed steps, but never changes the user input.
+    #[allow(clippy::too_many_arguments)] // Keep the runtime resources and cancellation explicit.
     pub(super) unsafe fn with_compaction<T>(
         &mut self,
         api: &Arc<Api>,

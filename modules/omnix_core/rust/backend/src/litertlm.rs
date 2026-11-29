@@ -2063,7 +2063,7 @@ fn thinking_options(chat: &ChatState, enabled: bool) -> Result<ConversationOptio
 }
 impl ChatState {
     fn prefill_restored_history(&self, requested: bool) -> bool {
-        requested && !(self.compaction && !self.history.is_empty())
+        requested && (!self.compaction || self.history.is_empty())
     }
     fn active_tools(&self) -> &[ToolDefinition] {
         if self.tools_enabled {

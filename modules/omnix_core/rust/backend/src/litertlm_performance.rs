@@ -5,6 +5,12 @@
 use crate::litertlm_bindings as ffi;
 use std::ffi::c_void;
 
+type PrefillCounters = (
+    unsafe extern "C" fn(*const c_void) -> i32,
+    unsafe extern "C" fn(*const c_void, i32) -> i32,
+    unsafe extern "C" fn(*const c_void, i32) -> f64,
+);
+
 #[derive(Clone, Copy)]
 pub(crate) struct PerformanceApi {
     pub enabled: bool,
@@ -14,11 +20,7 @@ pub(crate) struct PerformanceApi {
     turns: unsafe extern "C" fn(*const c_void) -> i32,
     tokens: unsafe extern "C" fn(*const c_void, i32) -> i32,
     rate: unsafe extern "C" fn(*const c_void, i32) -> f64,
-    prefill: Option<(
-        unsafe extern "C" fn(*const c_void) -> i32,
-        unsafe extern "C" fn(*const c_void, i32) -> i32,
-        unsafe extern "C" fn(*const c_void, i32) -> f64,
-    )>,
+    prefill: Option<PrefillCounters>,
 }
 
 #[derive(Debug, serde::Serialize, PartialEq)]

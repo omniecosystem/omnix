@@ -4,7 +4,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 
 thread_local! {
-    static QUEUE: RefCell<VecDeque<(String, i32)>> = RefCell::new(VecDeque::new());
+    static QUEUE: RefCell<VecDeque<(String, i32)>> = const { RefCell::new(VecDeque::new()) };
     static CONFIG: RefCell<Vec<serde_json::Value>> = const { RefCell::new(Vec::new()) };
     static HISTORIES: RefCell<Vec<Vec<serde_json::Value>>> = const { RefCell::new(Vec::new()) };
     static TOOLS: Cell<usize> = const { Cell::new(0) };
