@@ -11,6 +11,7 @@ independently for custom composition.
 | Storage | SQLite snapshots and checkpoints, vector persistence through Qdrant Edge |
 | Knowledge | Profile-bound indexing, retrieval and source attribution |
 | Workflow | Sequential execution, checkpoints, saved results and recovery |
+| Agent | Model/tool rounds, skills, agent events and host-supplied policy enforcement |
 | Nexus | Authenticated protocol exchanges and device connectivity |
 | Root Omnix | Sessions, agent orchestration and coordination of selected modules |
 
@@ -38,7 +39,8 @@ See [the project layout](../README.md) and
 
 ## Agents, tools and skills
 
-The optional agent loop belongs to root Omnix, not Core or Workflow.
+The optional agent loop belongs to the independent Agent module, not Core or Workflow.
+Root Omnix composes it with the selected modules and exposes the integrated API.
 Core produces model responses; the agent coordinates tools and results.
 Workflow adds durable execution when work must survive beyond one interaction.
 

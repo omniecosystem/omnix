@@ -10,7 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   omnix_nexus:
-    path: ../../modules/omnix_nexus
+    path: ../../modules/omnix_nexus/dart-api
 
 dev_dependencies:
   integration_test:

@@ -58,6 +58,9 @@ compile_error!("Omnix Core requires an explicit runtime feature: litertlm and/or
 pub mod litertlm;
 
 #[cfg(all(feature = "litertlm", not(target_arch = "wasm32")))]
+mod litertlm_performance;
+
+#[cfg(all(feature = "litertlm", not(target_arch = "wasm32")))]
 mod bundled_runtime;
 
 #[cfg(all(feature = "llamacpp", not(target_arch = "wasm32")))]
@@ -231,10 +234,37 @@ pub enum StreamOutcome {
 pub enum ConversationDelta {
     Text(String),
     Reasoning(String),
+    Progress(RecoveryPhase),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RecoveryPhase {
+    SummarizingContext,
+    RestoringContext,
+    ResumingResponse,
+}
+impl RecoveryPhase {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::SummarizingContext => "summarizingContext",
+            Self::RestoringContext => "restoringContext",
+            Self::ResumingResponse => "resumingResponse",
+        }
+    }
 }
 
 /// A stateful text conversation with optional streaming support.
 pub trait Conversation: Send {
+    /// Opts into bounded context compaction. Disabled by default.
+    /// Unsupported providers reject enabling rather than silently dropping history.
+    fn configure_compaction(&mut self, enabled: bool) -> Result<(), CoreError> {
+        if enabled {
+            return Err(CoreError::BackendFailure(
+                "context-compaction-unsupported".into(),
+            ));
+        }
+        Ok(())
+    }
     /// Imports host-recorded semantic context, not native state or executable calls.
     #[cfg(feature = "history")]
     fn import_portable_history(
@@ -411,6 +441,18 @@ mod conversation_events_tests {
 /// A backend-owned loaded model. Conversations retain the engine they use.
 pub trait LoadedModel: Send {
     fn provider_id(&self) -> &str;
+    /// Opens a logical tool conversation for immediate restoration, without prefill.
+    /// Unsupported providers reject this request instead of claiming readiness.
+    #[cfg(feature = "tools")]
+    fn start_tool_conversation_for_restore(
+        &self,
+        _options: ConversationOptions,
+        _tools: Vec<tools::ToolDefinition>,
+    ) -> Result<Box<dyn tools::ToolConversation>, CoreError> {
+        Err(CoreError::BackendFailure(
+            "deferred-tool-preparation-unsupported".into(),
+        ))
+    }
     /// Opens an explicitly tool-enabled conversation; unsupported providers fail closed.
     #[cfg(feature = "tools")]
     fn start_tool_conversation(

@@ -1,5 +1,6 @@
 //! Explicit native tool-loop qualification with public, read-only test data.
 use omnix::{core::*, session::*};
+use omnix_system as omnix;
 use std::{path::Path, sync::atomic::AtomicBool};
 struct PublicKnowledge;
 impl ContextProvider for PublicKnowledge {

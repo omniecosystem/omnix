@@ -1,0 +1,15 @@
+[package]
+name = "omnix-agent-c"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+name = "omnix_agent_c"
+crate-type = ["cdylib"]
+
+[dependencies]
+omnix-agent = { path = "../rust/backend" }
+omnix-core = { path = "../../omnix_core/rust/backend", default-features = false }
+omnix-core-c = { path = "../../omnix_core/c-api" }

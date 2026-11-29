@@ -1,6 +1,9 @@
 # Copyright 2026 The Omnix Authors
 # SPDX-License-Identifier: Apache-2.0
-param([Parameter(Mandatory = $true)][string]$SourcePath)
+param(
+    [Parameter(Mandatory = $true)][string]$SourcePath,
+    [string]$ResultsDirectory = (Join-Path ([IO.Path]::GetTempPath()) 'omnix-qualification')
+)
 
 $ErrorActionPreference = 'Stop'
 $sdkSource = (Resolve-Path -LiteralPath $SourcePath).ProviderPath
@@ -26,7 +29,7 @@ $storage = "omnix-cpp-fabric-$runId"
 $networkCreated = $false
 $lightCreated = $false
 $storageCreated = $false
-$diagnostics = Join-Path $PSScriptRoot "results\matter-cpp-$runId"
+$diagnostics = Join-Path $ResultsDirectory "matter-cpp-$runId"
 New-Item -ItemType Directory -Path $diagnostics | Out-Null
 $sequence = 0
 $controllerStartup = @'

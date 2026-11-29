@@ -1,0 +1,75 @@
+#ifndef OMNIX_CORE_H
+#define OMNIX_CORE_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct OmnixModel OmnixModel;
+typedef struct OmnixConversation OmnixConversation;
+typedef struct OmnixCancellation OmnixCancellation;
+
+typedef struct {
+    uint32_t kind;
+    const uint8_t *data;
+    size_t size;
+} OmnixPart;
+
+typedef struct {
+    float temperature;
+    uint32_t top_k;
+    float top_p;
+    uint32_t seed;
+} OmnixSampling;
+
+enum { OMNIX_TEXT = 0, OMNIX_IMAGE = 1, OMNIX_AUDIO = 2 };
+enum { OMNIX_COMPLETED = 0, OMNIX_CANCELLED = 1, OMNIX_ERROR = -1 };
+
+/* Preview C ABI. Strings are UTF-8. On error, release *error with omnix_string_free.
+ * Model and conversation operations require exclusive access. Conversations can outlive
+ * their model handle. The blocking send owns no caller memory after returning.
+ * The callback runs on a runtime thread. Its bytes are borrowed for the call.
+ * Return false to cancel. Only cancellation may be called concurrently with send.
+ */
+typedef bool (*OmnixTextCallback)(void *user, const uint8_t *text, size_t size);
+#ifdef OMNIX_CORE_ENABLE_LEGACY_KNOWLEDGE_AGENT
+/* Return authorized UTF-8 evidence only. The bytes must remain valid until
+ * the next retrieval callback or until the blocking call returns.
+ * A zero length means no evidence. A false return reports retrieval failure. */
+typedef bool (*OmnixKnowledgeCallback)(void *user, const uint8_t *query, size_t size,
+                                      const uint8_t **evidence, size_t *evidence_size);
+#endif
+
+OmnixModel *omnix_model_open(const char *path, const char *cache_dir, uint32_t context_tokens,
+                            bool images, bool audio, char **error);
+void omnix_model_close(OmnixModel *model);
+OmnixConversation *omnix_conversation_open(OmnixModel *model, const char *system_prompt,
+                                           uint32_t output_tokens, char **error);
+/* NULL sampling preserves the provider defaults. The options are copied. */
+OmnixConversation *omnix_conversation_open_with_sampling(OmnixModel *model, const char *system_prompt,
+    uint32_t output_tokens, const OmnixSampling *sampling, char **error);
+void omnix_conversation_close(OmnixConversation *conversation);
+OmnixCancellation *omnix_cancellation_new(void);
+void omnix_cancel(const OmnixCancellation *cancel);
+void omnix_cancellation_free(OmnixCancellation *cancel);
+int32_t omnix_conversation_send(OmnixConversation *conversation, const OmnixPart *parts,
+                                size_t count, const OmnixCancellation *cancel,
+                                OmnixTextCallback callback, void *user, char **error);
+#ifdef OMNIX_CORE_ENABLE_LEGACY_KNOWLEDGE_AGENT
+/* One turn with only the read-only Knowledge tool. The host authorizes all
+ * retrieval. The final callback receives the completed answer separately. */
+int32_t omnix_knowledge_agent_run(OmnixModel *model, const char *system_prompt,
+    const char *question, uint32_t output_tokens, const OmnixCancellation *cancel,
+    OmnixKnowledgeCallback retrieve, OmnixTextCallback delta, OmnixTextCallback final_answer,
+    void *user, char **error);
+#endif
+void omnix_string_free(char *string);
+
+#ifdef __cplusplus
+}
+#endif
+#endif

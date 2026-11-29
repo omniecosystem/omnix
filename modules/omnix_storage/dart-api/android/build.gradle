@@ -1,0 +1,3 @@
+def storageAndroid = file("../../android")
+ext.omnixStorageAndroidDirectory = storageAndroid
+apply from: new File(storageAndroid, "build.gradle")

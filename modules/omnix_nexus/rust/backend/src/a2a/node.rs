@@ -6,6 +6,7 @@
 
 use std::{collections::HashMap, path::Path, sync::Arc, time::Duration};
 
+use a2a::event::StreamResponse;
 use a2a::{
     AgentCapabilities, AgentCard, AgentInterface, AgentSkill, HttpAuthSecurityScheme, Message,
     Part, PartContent, Role, SecurityScheme, SendMessageRequest, SendMessageResponse, TaskState,
@@ -16,10 +17,12 @@ use a2a_client::{
     A2AClientFactory,
 };
 use a2a_server::{DefaultRequestHandler, InMemoryTaskStore, StaticAgentCard};
+use futures::StreamExt;
 use url::Url;
 
 use super::{
     paired_auth::{PairedNodeAuthorizer, PeerRegistry, SigningIdentity},
+    pairing::{PairingRequest, PairingStatus},
     AsyncKnowledgeSource, AsyncTextAgent, AsyncTextSource, KnowledgeAgent, KnowledgeSource,
 };
 
@@ -68,14 +71,14 @@ fn public_knowledge_info() -> TextAgentInfo {
     }
 }
 
-fn paired_card(endpoint: &Url, info: TextAgentInfo) -> AgentCard {
+fn paired_card(endpoint: &Url, info: TextAgentInfo, streaming: bool) -> AgentCard {
     AgentCard {
         name: info.name,
         description: info.description,
         version: a2a::VERSION.into(),
         provider: None,
         capabilities: AgentCapabilities {
-            streaming: Some(false),
+            streaming: Some(streaming),
             push_notifications: Some(false),
             extensions: None,
             extended_agent_card: None,
@@ -136,7 +139,7 @@ pub fn paired_public_router<S: KnowledgeSource>(
     Ok(axum::Router::new()
         .nest("/jsonrpc", a2a_server::jsonrpc::jsonrpc_router(handler))
         .merge(a2a_server::agent_card::agent_card_router(Arc::new(
-            StaticAgentCard::new(paired_card(&endpoint, public_knowledge_info())),
+            StaticAgentCard::new(paired_card(&endpoint, public_knowledge_info(), false)),
         ))))
 }
 
@@ -198,6 +201,7 @@ pub fn paired_text_router_async_with_access<S: AsyncTextSource>(
     SigningIdentity::load_from(node_dir).map_err(|_| "node identity unavailable")?;
     let auth =
         PairedNodeAuthorizer::with_access(endpoint.as_str().trim_end_matches('/').into(), permits);
+    let streaming = source.supports_streaming();
     let handler = Arc::new(
         DefaultRequestHandler::new(
             AsyncTextAgent::new(source, auth.clone()),
@@ -208,7 +212,7 @@ pub fn paired_text_router_async_with_access<S: AsyncTextSource>(
     Ok(axum::Router::new()
         .nest("/jsonrpc", a2a_server::jsonrpc::jsonrpc_router(handler))
         .merge(a2a_server::agent_card::agent_card_router(Arc::new(
-            StaticAgentCard::new(paired_card(&endpoint, info)),
+            StaticAgentCard::new(paired_card(&endpoint, info, streaming)),
         ))))
 }
 
@@ -222,15 +226,135 @@ pub async fn send_text(
     remote_origin: &str,
     text: &str,
 ) -> Result<TextReply, String> {
-    if text.trim().is_empty() || text.len() > 512 {
-        return Err("text must contain 1 to 512 characters".into());
-    }
+    send_text_with_http(
+        node_dir,
+        origin(remote_origin)?,
+        text,
+        None,
+        None::<fn(&str) -> bool>,
+    )
+    .await
+}
+
+/// Sends a signed request directly to a paired HTTPS endpoint. Trusts only
+/// the supplied certificate authority and still verifies the endpoint name.
+/// The host must authenticate the certificate through its pairing channel
+/// before calling this function. No system trust store changes are needed.
+pub async fn send_text_with_trusted_ca(
+    node_dir: &Path,
+    remote_origin: &str,
+    text: &str,
+    ca_pem: &[u8],
+) -> Result<TextReply, String> {
+    let (endpoint, ca) = paired_endpoint(remote_origin, ca_pem)?;
+    send_text_with_http(node_dir, endpoint, text, Some(ca), None::<fn(&str) -> bool>).await
+}
+
+/// Streams text updates from a compatible paired receiver, returning its final reply.
+pub async fn stream_text_with_trusted_ca(
+    node_dir: &Path,
+    remote_origin: &str,
+    text: &str,
+    ca_pem: &[u8],
+    update: impl FnMut(&str) -> bool,
+) -> Result<TextReply, String> {
+    let (endpoint, ca) = paired_endpoint(remote_origin, ca_pem)?;
+    send_text_with_http(node_dir, endpoint, text, Some(ca), Some(update)).await
+}
+
+fn paired_endpoint(
+    remote_origin: &str,
+    ca_pem: &[u8],
+) -> Result<(Url, reqwest::Certificate), String> {
     let endpoint = origin(remote_origin)?;
-    let http = reqwest::Client::builder()
+    if endpoint.scheme() != "https" {
+        return Err("a paired certificate requires HTTPS".into());
+    }
+    let certificates = reqwest::Certificate::from_pem_bundle(ca_pem)
+        .map_err(|_| "invalid paired certificate authority")?;
+    let [ca] = certificates
+        .try_into()
+        .map_err(|_| "invalid paired certificate authority")?;
+    Ok((endpoint, ca))
+}
+
+fn http_client(
+    trusted_ca: Option<reqwest::Certificate>,
+    timeout: Duration,
+) -> Result<reqwest::Client, String> {
+    let builder = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
-        .timeout(Duration::from_secs(20))
+        .connect_timeout(Duration::from_secs(5))
+        .timeout(timeout);
+    let builder = match trusted_ca {
+        Some(ca) => builder.no_proxy().tls_certs_only([ca]),
+        None => builder,
+    };
+    builder
         .build()
-        .map_err(|_| "A2A HTTP client unavailable")?;
+        .map_err(|_| "A2A HTTP client unavailable".into())
+}
+
+/// Requests or checks enrollment for this identity over the QR-authenticated HTTPS route.
+pub async fn request_pairing(
+    node_dir: &Path,
+    remote_origin: &str,
+    invite: &str,
+    ca_pem: &[u8],
+) -> Result<PairingStatus, String> {
+    if invite.len() != 64 || !invite.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return Err("invalid pairing invitation".into());
+    }
+    let (endpoint, ca) = paired_endpoint(remote_origin, ca_pem)?;
+    let identity = SigningIdentity::load_from(node_dir).map_err(|_| "node identity unavailable")?;
+    let proof = identity
+        .bearer_for(endpoint.as_str().trim_end_matches('/'))
+        .map_err(|_| "could not sign pairing request")?;
+    let response = http_client(Some(ca), Duration::from_secs(5))?
+        .post(
+            endpoint
+                .join("/nexus/pair")
+                .map_err(|_| "invalid pairing endpoint")?,
+        )
+        .bearer_auth(proof)
+        .json(&PairingRequest {
+            invite: invite.into(),
+        })
+        .send()
+        .await
+        .map_err(|_| "Could not reach the PC. Check that both devices are on the same network.")?;
+    match response.status() {
+        reqwest::StatusCode::OK => {
+            let reply = response
+                .json::<PairingStatus>()
+                .await
+                .map_err(|_| "Invalid pairing response")?;
+            let key = identity.public_key_hex();
+            if !reply.code.eq_ignore_ascii_case(&key[key.len() - 6..]) {
+                return Err("Invalid pairing code from the PC".into());
+            }
+            Ok(reply)
+        }
+        reqwest::StatusCode::GONE => Err("This invite expired. Show a new QR on the PC.".into()),
+        reqwest::StatusCode::CONFLICT => {
+            Err("This invite is already in use. Show a new QR on the PC.".into())
+        }
+        _ => Err("The PC refused this pairing request. Show a new QR and try again.".into()),
+    }
+}
+
+async fn send_text_with_http(
+    node_dir: &Path,
+    endpoint: Url,
+    text: &str,
+    trusted_ca: Option<reqwest::Certificate>,
+    update: Option<impl FnMut(&str) -> bool>,
+) -> Result<TextReply, String> {
+    if text.trim().is_empty() || text.len() > 512 {
+        return Err("text must contain 1 to 512 UTF-8 bytes".into());
+    }
+    let timeout = Duration::from_secs(if trusted_ca.is_some() { 110 } else { 20 });
+    let http = http_client(trusted_ca, timeout)?;
     let card = AgentCardResolver::new(Some(http.clone()))
         .resolve(endpoint.as_str())
         .await
@@ -257,15 +381,46 @@ pub async fn send_text(
         .create_from_card(&card)
         .await
         .map_err(|_| "could not connect to the A2A node")?;
-    let response = client
-        .send_message(&SendMessageRequest {
-            message: Message::new(Role::User, vec![Part::text(text.to_owned())]),
-            configuration: None,
-            metadata: None,
-            tenant: None,
-        })
-        .await
-        .map_err(|error| format!("A2A request failed: {}", error.message))?;
+    let request = SendMessageRequest {
+        message: Message::new(Role::User, vec![Part::text(text.to_owned())]),
+        configuration: None,
+        metadata: None,
+        tenant: None,
+    };
+    let failure = |error: a2a::A2AError| format!("A2A request failed: {}", error.message);
+    let response = if let Some(mut update) =
+        update.filter(|_| card.capabilities.streaming == Some(true))
+    {
+        let mut events = client
+            .send_streaming_message(&request)
+            .await
+            .map_err(failure)?;
+        loop {
+            match events
+                .next()
+                .await
+                .ok_or("The PC disconnected before the reply finished.")?
+                .map_err(failure)?
+            {
+                StreamResponse::Task(task) if task.status.state.is_terminal() => {
+                    break SendMessageResponse::Task(task)
+                }
+                StreamResponse::Message(message) => break SendMessageResponse::Message(message),
+                StreamResponse::ArtifactUpdate(event) => {
+                    for part in event.artifact.parts {
+                        if let PartContent::Text(delta) = part.content {
+                            if !update(&delta) {
+                                return Err("Nexus request cancelled".into());
+                            }
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    } else {
+        client.send_message(&request).await.map_err(failure)?
+    };
     let (task_id, parts) = match response {
         SendMessageResponse::Task(task) if task.status.state == TaskState::Completed => (
             Some(task.id),

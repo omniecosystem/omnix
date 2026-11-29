@@ -7,7 +7,7 @@ not supported entrypoints.
 
 ## Active entrypoints
 
-- Root Flutter integration application: `example/`.
+- Flutter integration application: `dart-api/example/`.
 - Independent module implementations and examples: `modules/`.
 - Root Rust composition and bridge: `rust/`.
 - Root Dart API: `lib/`.

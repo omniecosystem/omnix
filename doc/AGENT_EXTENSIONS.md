@@ -1,7 +1,8 @@
 # Registered tools and skills
 
-Root Omnix owns the model/tool/result loop, grants, bounded execution and
-cancellation. Core performs inference. Hosts supply executable capabilities.
+The Agent module owns the model/tool/result loop, grants, bounded execution and
+cancellation. Root Omnix composes Agent with the selected services. Core performs
+inference. Hosts supply executable capabilities.
 Skills are instructions, not permission tokens or implementations.
 
 See [extending Omnix](EXTENDING_OMNIX.md) for developer integration versus
@@ -88,7 +89,7 @@ skill instructions or ordinary tool results.
 ## Example-owned capabilities
 
 The Flutter example registers its clock, device and workflow tools in host code.
-Its clock skill is at `example/assets/skills/current-time/SKILL.md`.
+Its clock skill is at `dart-api/example/assets/skills/current-time/SKILL.md`.
 These are examples, not mandatory engine behavior.
 
 Android host adapters provide bounded operations such as device reads and

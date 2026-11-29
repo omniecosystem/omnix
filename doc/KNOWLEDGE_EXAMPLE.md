@@ -9,7 +9,7 @@ retrieval and generation integration.
 From the repository root:
 
 ```powershell
-cd example
+cd dart-api/example
 flutter pub get
 flutter run -d windows
 ```
@@ -28,7 +28,7 @@ in the host do not make every model compatible with every adapter.
 From the repository root:
 
 ```powershell
-cd modules/omnix_knowledge/example
+cd modules/omnix_knowledge/dart-api/example
 flutter pub get
 flutter run -d windows
 ```

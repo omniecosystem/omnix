@@ -1,6 +1,7 @@
 # Native agents
 
-The optional agent capability belongs to root Omnix.
+The optional agent capability is implemented by the independent Agent module
+and composed by root Omnix.
 Core supplies model execution and typed calls; registered executors perform
 tools. Knowledge, Nexus and Workflow remain separate capabilities.
 

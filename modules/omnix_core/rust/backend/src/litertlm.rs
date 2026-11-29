@@ -10,6 +10,19 @@
 use crate::litertlm_bindings as ffi;
 use crate::tools::{ToolCall, ToolConversation, ToolDefinition, ToolResult, ToolTurn};
 use crate::*;
+#[path = "litertlm_compaction.rs"]
+mod compaction;
+#[path = "litertlm_completion.rs"]
+mod completion;
+#[path = "litertlm_continuation.rs"]
+mod continuation;
+#[path = "litertlm_recovery.rs"]
+mod recovery;
+#[path = "litertlm_rewind.rs"]
+mod rewind;
+#[cfg(windows)]
+#[path = "litertlm_windows_loader.rs"]
+mod windows_loader;
 use base64::Engine;
 use std::{
     collections::BTreeMap,
@@ -25,13 +38,35 @@ use std::{
 
 // The generated table retains the library and typed upstream function pointers.
 // Symbol presence alone still does NOT establish ABI compatibility.
-struct Api(ffi::LiteRtLm);
+type SetPrefillOnInit = unsafe extern "C" fn(*mut ffi::LiteRtLmConversationConfig, bool);
+type SetKernelBatch = unsafe extern "C" fn(*mut ffi::LiteRtLmEngineSettings, i32);
+type SetSpeculative = unsafe extern "C" fn(*mut ffi::LiteRtLmEngineSettings, bool);
+type LoadInfo = unsafe extern "C" fn(*const std::ffi::c_char) -> *mut std::ffi::c_void;
+type DeleteInfo = unsafe extern "C" fn(*mut std::ffi::c_void);
+type SupportsSpeculative = unsafe extern "C" fn(*mut std::ffi::c_void) -> bool;
+#[derive(Clone, Copy)]
+struct SpeculativeApi {
+    set: SetSpeculative,
+    load: LoadInfo,
+    delete: DeleteInfo,
+    supports: SupportsSpeculative,
+}
+struct Api(
+    Arc<ffi::LiteRtLm>,
+    Option<SetPrefillOnInit>,
+    bool,
+    Option<SpeculativeApi>,
+    bool,
+    Option<crate::litertlm_performance::PerformanceApi>,
+    Option<SetKernelBatch>,
+    Option<rewind::RewindCancelledTurn>,
+);
 
 // Android's runtime contains process-wide Rust TLS keys and native callbacks.
 // Keep the library mapped until process exit, not merely until engine deletion.
 // This does not retain model weights or live engines.
-#[cfg(any(target_os = "android", test))]
-fn resident_library<T>(
+#[cfg(any(target_os = "android", windows, test))]
+pub(crate) fn resident_library<T>(
     cache: &std::sync::Mutex<BTreeMap<std::path::PathBuf, Arc<T>>>,
     path: &Path,
     load: impl FnOnce() -> Result<T, CoreError>,
@@ -85,6 +120,8 @@ impl Api {
     }
     unsafe fn load(path: &Path) -> Result<Self, CoreError> {
         #[cfg(windows)]
+        windows_loader::preload(path)?;
+        #[cfg(windows)]
         let library: libloading::Library = libloading::os::windows::Library::load_with_flags(
             path,
             // Search dependencies beside this library and in default trusted
@@ -95,8 +132,51 @@ impl Api {
         .into();
         #[cfg(not(windows))]
         let library = libloading::Library::new(path).map_err(library_error)?;
+        let prefill = library
+            .get::<SetPrefillOnInit>(b"litert_lm_conversation_config_set_prefill_preface_on_init\0")
+            .ok()
+            .map(|symbol| *symbol);
+        let speculative = (|| {
+            Some(SpeculativeApi {
+                set: *library
+                    .get::<SetSpeculative>(
+                        b"litert_lm_engine_settings_set_enable_speculative_decoding\0",
+                    )
+                    .ok()?,
+                load: *library
+                    .get::<LoadInfo>(b"litert_lm_loaded_file_create\0")
+                    .ok()?,
+                delete: *library
+                    .get::<DeleteInfo>(b"litert_lm_loaded_file_delete\0")
+                    .ok()?,
+                supports: *library
+                    .get::<SupportsSpeculative>(
+                        b"litert_lm_loaded_file_has_speculative_decoding_support\0",
+                    )
+                    .ok()?,
+            })
+        })();
+        let performance = crate::litertlm_performance::PerformanceApi::load(&library);
+        let kernel_batch = library
+            .get::<SetKernelBatch>(b"litert_lm_engine_settings_set_kernel_batch_size\0")
+            .ok()
+            .map(|symbol| *symbol);
+        let rewind = library
+            .get::<rewind::RewindCancelledTurn>(b"litert_lm_conversation_rewind_cancelled_turn\0")
+            .ok()
+            .map(|symbol| *symbol);
         Ok(Self(
-            ffi::LiteRtLm::from_library(library).map_err(|_| failure("native-symbol-missing"))?,
+            Arc::new(
+                ffi::LiteRtLm::from_library(library)
+                    .map_err(|_| failure("native-symbol-missing"))?,
+            ),
+            prefill,
+            false,
+            speculative,
+            false,
+            performance,
+            kernel_batch,
+            rewind,
         ))
     }
 }
@@ -131,6 +211,8 @@ pub struct LiteRtLmProvider {
     cache_directory: Option<CString>,
     backend: LiteRtLmBackend,
     dispatch_directory: Option<CString>,
+    speculative_decoding: Option<bool>,
+    kernel_batch_size: Option<u32>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -171,9 +253,17 @@ impl LiteRtLmProvider {
     /// Loads the pinned distribution installed by Cargo or the Flutter build hook.
     /// The deployment must preserve the DLLs beside the executable/Core library.
     pub fn from_bundled(context_tokens: u32) -> Result<Self, CoreError> {
+        Self::from_bundled_with_modalities(context_tokens, [InputModality::Text].into())
+    }
+
+    /// Load the same verified runtime with the requested media encoders.
+    pub fn from_bundled_with_modalities(
+        context_tokens: u32,
+        modalities: std::collections::BTreeSet<InputModality>,
+    ) -> Result<Self, CoreError> {
         let path = Self::bundled_library_path()?;
         // Build-time acquisition verifies the pinned C-ABI distribution.
-        unsafe { Self::from_library(&path, context_tokens) }
+        unsafe { Self::from_library_with_modalities(&path, context_tokens, modalities) }
     }
 
     /// Load an explicitly selected trusted native runtime, without downloading.
@@ -219,6 +309,8 @@ impl LiteRtLmProvider {
             cache_directory: None,
             backend: LiteRtLmBackend::Cpu,
             dispatch_directory: None,
+            speculative_decoding: None,
+            kernel_batch_size: None,
         })
     }
 
@@ -247,6 +339,153 @@ impl LiteRtLmProvider {
         self.cache_directory = Some(cache_directory(directory)?);
         Ok(self)
     }
+
+    /// Requests periodic Android GPU kernel submission for compositor fairness.
+    /// None leaves the native policy unchanged. Explicit values require the
+    /// scheduling C extension and Android GPU execution; no silent fallback.
+    pub fn with_kernel_batch_size(mut self, size: Option<u32>) -> Result<Self, CoreError> {
+        if let Some(size) = size {
+            if size == 0 || size > i32::MAX as u32 {
+                return Err(CoreError::InvalidRequest);
+            }
+            if !cfg!(target_os = "android") || self.backend != LiteRtLmBackend::Gpu {
+                return Err(failure("kernel-batch-requires-android-gpu"));
+            }
+            if self.api.6.is_none() {
+                return Err(failure("kernel-batch-unsupported:litertlm"));
+            }
+        }
+        self.kernel_batch_size = size;
+        Ok(self)
+    }
+
+    /// Prefills the actual conversation preface during native creation.
+    /// No user turn is generated and no host tools are executed. A runtime
+    /// lacking the required C extension rejects an explicit request.
+    pub fn with_prefill_on_init(mut self, enabled: bool) -> Result<Self, CoreError> {
+        if enabled && self.api.1.is_none() {
+            return Err(failure("prefill-on-init-unsupported:litertlm"));
+        }
+        self.api = Arc::new(Api(
+            self.api.0.clone(),
+            self.api.1,
+            enabled,
+            self.api.3,
+            self.api.4,
+            self.api.5,
+            self.api.6,
+            self.api.7,
+        ));
+        Ok(self)
+    }
+
+    /// Selects speculative decoding explicitly; None preserves native defaults.
+    /// Explicit settings require both the setter and model-inspection C API.
+    /// Enabling it also requires compatible model drafter metadata at load time.
+    pub fn with_speculative_decoding(mut self, enabled: Option<bool>) -> Result<Self, CoreError> {
+        if enabled.is_some() && self.api.3.is_none() {
+            return Err(failure("speculative-decoding-unsupported:litertlm"));
+        }
+        self.speculative_decoding = enabled;
+        Ok(self)
+    }
+
+    /// Emits stage durations through the host-configured Rust log subscriber.
+    /// Diagnostics contain no model paths, prompts or tool arguments.
+    pub fn with_initialization_diagnostics(mut self, enabled: bool) -> Self {
+        self.api = Arc::new(Api(
+            self.api.0.clone(),
+            self.api.1,
+            self.api.2,
+            self.api.3,
+            enabled,
+            self.api.5,
+            self.api.6,
+            self.api.7,
+        ));
+        self
+    }
+
+    /// Enables native decode counters without forcing prompt/output lengths.
+    /// Unsupported native distributions reject an explicit request. Counters
+    /// are emitted through Rust logging only after successful model generations.
+    pub fn with_performance_diagnostics(mut self, enabled: bool) -> Result<Self, CoreError> {
+        if enabled && self.api.5.is_none() {
+            return Err(failure("performance-diagnostics-unsupported:litertlm"));
+        }
+        let performance = self.api.5.map(|mut value| {
+            value.enabled = enabled;
+            value
+        });
+        self.api = Arc::new(Api(
+            self.api.0.clone(),
+            self.api.1,
+            self.api.2,
+            self.api.3,
+            self.api.4,
+            performance,
+            self.api.6,
+            self.api.7,
+        ));
+        Ok(self)
+    }
+
+    /// Inspects model metadata without creating an inference engine.
+    /// A positive result is a declared capability, not hardware qualification.
+    pub fn supports_speculative_decoding(&self, path: &Path) -> Result<bool, CoreError> {
+        if !path.is_absolute() || !path.is_file() {
+            return Err(CoreError::InvalidModelPath);
+        }
+        let api = self
+            .api
+            .3
+            .ok_or_else(|| failure("speculative-decoding-unsupported:litertlm"))?;
+        let path = CString::new(path.to_str().ok_or(CoreError::InvalidModelPath)?)
+            .map_err(|_| CoreError::InvalidModelPath)?;
+        unsafe {
+            let info = Resource::new(
+                (api.load)(path.as_ptr()),
+                api.delete,
+                "model-inspection-failed",
+            )?;
+            Ok((api.supports)(info.0))
+        }
+    }
+}
+
+fn initialization_timing(api: &Api, stage: &str, started: std::time::Instant) {
+    if api.4 {
+        log::info!(target: "omnix_core", "[Omnix][init] stage={stage} elapsed={}ms", started.elapsed().as_millis());
+    }
+}
+
+unsafe fn configure_kernel_batch(
+    setter: Option<SetKernelBatch>,
+    settings: *mut ffi::LiteRtLmEngineSettings,
+    size: Option<u32>,
+) -> Result<(), CoreError> {
+    if let Some(size) = size {
+        if size == 0 || size > i32::MAX as u32 {
+            return Err(CoreError::InvalidRequest);
+        }
+        let set = setter.ok_or_else(|| failure("kernel-batch-unsupported:litertlm"))?;
+        set(settings, size as i32);
+    }
+    Ok(())
+}
+
+unsafe fn configure_speculation(
+    api: &Api,
+    settings: *mut ffi::LiteRtLmEngineSettings,
+    enabled: Option<bool>,
+) -> Result<(), CoreError> {
+    if let Some(enabled) = enabled {
+        let speculative = api
+            .3
+            .ok_or_else(|| failure("speculative-decoding-unsupported:litertlm"))?;
+        (speculative.set)(settings, enabled);
+    }
+    Ok(())
 }
 
 impl RuntimeProvider for LiteRtLmProvider {
@@ -260,6 +499,14 @@ impl RuntimeProvider for LiteRtLmProvider {
         if !path.is_absolute() || !path.is_file() {
             return Err(CoreError::InvalidModelPath);
         }
+        if self.speculative_decoding == Some(true) {
+            let started = std::time::Instant::now();
+            let supported = self.supports_speculative_decoding(path)?;
+            initialization_timing(&self.api, "model-inspection", started);
+            if !supported {
+                return Err(failure("speculative-decoding-model-unsupported"));
+            }
+        }
         let path = path.to_str().ok_or(CoreError::InvalidModelPath)?;
         let path = CString::new(path).map_err(|_| CoreError::InvalidModelPath)?;
         let api = self.api.clone();
@@ -267,6 +514,11 @@ impl RuntimeProvider for LiteRtLmProvider {
         let cache_directory = self.cache_directory.clone();
         let backend = self.backend;
         let dispatch_directory = self.dispatch_directory.clone();
+        let speculative_decoding = self.speculative_decoding;
+        let kernel_batch_size = self.kernel_batch_size;
+        if kernel_batch_size.is_some() && self.backend != LiteRtLmBackend::Gpu {
+            return Err(failure("kernel-batch-requires-android-gpu"));
+        }
         // Advertised capabilities bound routing, while the request controls
         // which encoders this model actually initializes. A text-only model
         // must not be forced to contain image/audio encoders.
@@ -276,6 +528,7 @@ impl RuntimeProvider for LiteRtLmProvider {
         let join = thread::Builder::new()
             .name("omnix-core-litertlm".into())
             .spawn(move || {
+                let started = std::time::Instant::now();
                 let engine = unsafe {
                     (|| {
                         let settings = Resource::new(
@@ -292,6 +545,15 @@ impl RuntimeProvider for LiteRtLmProvider {
                             settings.0,
                             tokens as i32,
                         );
+                        configure_speculation(&api, settings.0, speculative_decoding)?;
+                        configure_kernel_batch(api.6, settings.0, kernel_batch_size)?;
+                        if let Some(size) = kernel_batch_size {
+                            log::info!(target: "omnix_core", "[Omnix][gpu-config] kernelBatchSize={size}");
+                        }
+                        if let Some(performance) = api.5.filter(|value| value.enabled) {
+                            (performance.enable)(settings.0);
+                            log::info!(target: "omnix_core", "[Omnix][perf-config] backend={} mtpRequested={:?}", backend.native_name().to_string_lossy(), speculative_decoding);
+                        }
                         if let Some(directory) = &cache_directory {
                             (api.0.litert_lm_engine_settings_set_cache_dir)(
                                 settings.0,
@@ -315,6 +577,7 @@ impl RuntimeProvider for LiteRtLmProvider {
                         )
                     })()
                 };
+                initialization_timing(&api, "engine-create", started);
                 match engine {
                     Ok(engine) => {
                         if ready_tx.send(Ok(())).is_ok() {
@@ -367,7 +630,14 @@ fn current_platform() -> Result<TargetPlatform, CoreError> {
     }
 }
 
+#[derive(Clone, Copy)]
+enum OpenPreparation {
+    Eager,
+    OnRestoreOrSend,
+}
+
 enum Command {
+    Compaction(u64, bool, mpsc::Sender<Result<(), CoreError>>),
     ContextPolicy(
         u64,
         Option<working_context::SharedContextPolicy>,
@@ -396,6 +666,14 @@ enum Command {
         Option<bool>,
         mpsc::Sender<Result<String, CoreError>>,
     ),
+    RetainInterrupted(u64, String, mpsc::Sender<Result<String, CoreError>>),
+    RewindInterrupted(
+        u64,
+        String,
+        CoreMessage,
+        String,
+        mpsc::Sender<Result<bool, CoreError>>,
+    ),
     History(u64, mpsc::Sender<Result<Vec<(String, String)>, CoreError>>),
     Restore(
         u64,
@@ -406,6 +684,7 @@ enum Command {
     Open(
         ConversationOptions,
         Vec<ToolDefinition>,
+        OpenPreparation,
         mpsc::Sender<Result<u64, CoreError>>,
     ),
     Tool(u64, ToolInput, mpsc::Sender<Result<ToolTurn, CoreError>>),
@@ -438,8 +717,25 @@ impl Drop for Worker {
         let _ = self.sender.send(Command::Shutdown);
         if let Some(join) = self.join.take() {
             let _ = join.join();
+            #[cfg(target_os = "android")]
+            release_unused_android_heap();
         }
     }
+}
+
+#[cfg(target_os = "android")]
+fn release_unused_android_heap() {
+    // Bionic M_PURGE (API 28+) returns unused allocator pages to the kernel.
+    // Engine deletion alone can leave hundreds of MB in allocator free lists.
+    // Only purge after the owning worker has destroyed its native resources;
+    // do not change the process-wide allocation/decay policy or live memory.
+    // https://android.googlesource.com/platform/bionic/+/main/libc/include/malloc.h
+    unsafe extern "C" {
+        fn mallopt(parameter: std::ffi::c_int, value: std::ffi::c_int) -> std::ffi::c_int;
+    }
+    // SAFETY: M_PURGE ignores its value and operates only on unused pages.
+    let accepted = unsafe { mallopt(-101, 0) };
+    log::info!("[Omnix][lifecycle] unused-heap-purge accepted={accepted}");
 }
 struct Model(Arc<Worker>);
 enum ToolInput {
@@ -457,7 +753,7 @@ impl LoadedModel for Model {
         let (tx, rx) = mpsc::channel();
         self.0
             .sender
-            .send(Command::Open(options, vec![], tx))
+            .send(Command::Open(options, vec![], OpenPreparation::Eager, tx))
             .map_err(|_| failure("worker-stopped"))?;
         let id = rx.recv().map_err(|_| failure("worker-stopped"))??;
         Ok(Box::new(Chat {
@@ -470,11 +766,33 @@ impl LoadedModel for Model {
         options: ConversationOptions,
         tools: Vec<ToolDefinition>,
     ) -> Result<Box<dyn ToolConversation>, CoreError> {
+        self.open_tools(options, tools, OpenPreparation::Eager)
+    }
+    fn start_tool_conversation_for_restore(
+        &self,
+        options: ConversationOptions,
+        tools: Vec<ToolDefinition>,
+    ) -> Result<Box<dyn ToolConversation>, CoreError> {
+        self.open_tools(options, tools, OpenPreparation::OnRestoreOrSend)
+    }
+}
+impl Model {
+    fn open_tools(
+        &self,
+        options: ConversationOptions,
+        tools: Vec<ToolDefinition>,
+        preparation: OpenPreparation,
+    ) -> Result<Box<dyn ToolConversation>, CoreError> {
         crate::tools::validate_definitions(&tools)?;
         let (tx, rx) = mpsc::channel();
         self.0
             .sender
-            .send(Command::Open(options.clone(), tools.clone(), tx))
+            .send(Command::Open(
+                options.clone(),
+                tools.clone(),
+                preparation,
+                tx,
+            ))
             .map_err(|_| failure("worker-stopped"))?;
         let id = rx.recv().map_err(|_| failure("worker-stopped"))??;
         Ok(Box::new(ToolChat(
@@ -484,10 +802,11 @@ impl LoadedModel for Model {
             },
             options,
             tools,
+            false,
         )))
     }
 }
-struct ToolChat(Chat, ConversationOptions, Vec<ToolDefinition>);
+struct ToolChat(Chat, ConversationOptions, Vec<ToolDefinition>, bool);
 impl ToolChat {
     fn import_chat(&mut self, history: Vec<serde_json::Value>) -> Result<(), CoreError> {
         for message in &history {
@@ -546,6 +865,26 @@ impl ToolChat {
     }
 }
 impl ToolConversation for ToolChat {
+    fn try_rewind_interrupted_turn(
+        &mut self,
+        checkpoint: &str,
+        message: &CoreMessage,
+        partial: &str,
+    ) -> Result<bool, CoreError> {
+        let (tx, rx) = mpsc::channel();
+        self.0
+            .worker
+            .sender
+            .send(Command::RewindInterrupted(
+                self.0.id,
+                checkpoint.to_owned(),
+                message.clone(),
+                partial.to_owned(),
+                tx,
+            ))
+            .map_err(|_| failure("worker-stopped"))?;
+        rx.recv().map_err(|_| failure("worker-stopped"))?
+    }
     fn import_portable_history(
         &mut self,
         history: Vec<crate::history::HistoryTurn>,
@@ -585,10 +924,51 @@ impl ToolConversation for ToolChat {
             serde_json::json!({"role":"assistant", "content":[{"type":"text", "text":partial}]}),
         );
         snapshot["messages"] = serde_json::Value::Array(messages);
-        self.restore_checkpoint(&snapshot.to_string())
+        let (tx, rx) = mpsc::channel();
+        self.0
+            .worker
+            .sender
+            .send(Command::RetainInterrupted(
+                self.0.id,
+                snapshot.to_string(),
+                tx,
+            ))
+            .map_err(|_| failure("worker-stopped"))?;
+        rx.recv().map_err(|_| failure("worker-stopped"))??;
+        Ok(())
     }
     fn restart(&mut self) -> Result<Box<dyn ToolConversation>, CoreError> {
-        Model(self.0.worker.clone()).start_tool_conversation(self.1.clone(), self.2.clone())
+        let (tx, rx) = mpsc::channel();
+        // Replacement restores its actual transcript immediately afterwards.
+        // Do not prefill a throwaway empty conversation or suspend the current
+        // native context before the incoming checkpoint has been validated.
+        self.0
+            .worker
+            .sender
+            .send(Command::Open(
+                self.1.clone(),
+                self.2.clone(),
+                OpenPreparation::OnRestoreOrSend,
+                tx,
+            ))
+            .map_err(|_| failure("worker-stopped"))?;
+        let id = rx.recv().map_err(|_| failure("worker-stopped"))??;
+        let mut fresh = ToolChat(
+            Chat {
+                worker: self.0.worker.clone(),
+                id,
+            },
+            self.1.clone(),
+            self.2.clone(),
+            false,
+        );
+        fresh.configure_compaction(self.3)?;
+        Ok(Box::new(fresh))
+    }
+    fn configure_compaction(&mut self, enabled: bool) -> Result<(), CoreError> {
+        self.0.configure_compaction(enabled)?;
+        self.3 = enabled;
+        Ok(())
     }
     fn configure_context(
         &mut self,
@@ -660,7 +1040,7 @@ impl ToolConversation for ToolChat {
             message,
             Box::new(move |event| match event {
                 ConversationDelta::Text(text) => consumer(text),
-                ConversationDelta::Reasoning(_) => true,
+                ConversationDelta::Reasoning(_) | ConversationDelta::Progress(_) => true,
             }),
             cancel,
         )
@@ -684,7 +1064,7 @@ impl ToolConversation for ToolChat {
             results,
             Box::new(move |event| match event {
                 ConversationDelta::Text(text) => consumer(text),
-                ConversationDelta::Reasoning(_) => true,
+                ConversationDelta::Reasoning(_) | ConversationDelta::Progress(_) => true,
             }),
             cancel,
         )
@@ -703,6 +1083,14 @@ struct Chat {
     id: u64,
 }
 impl Conversation for Chat {
+    fn configure_compaction(&mut self, enabled: bool) -> Result<(), CoreError> {
+        let (tx, rx) = mpsc::channel();
+        self.worker
+            .sender
+            .send(Command::Compaction(self.id, enabled, tx))
+            .map_err(|_| failure("worker-stopped"))?;
+        rx.recv().map_err(|_| failure("worker-stopped"))?
+    }
     fn import_portable_history(
         &mut self,
         history: Vec<crate::history::HistoryTurn>,
@@ -860,7 +1248,7 @@ impl Conversation for Chat {
             message,
             Box::new(move |event| match event {
                 ConversationDelta::Text(text) => consumer(text),
-                ConversationDelta::Reasoning(_) => true,
+                ConversationDelta::Reasoning(_) | ConversationDelta::Progress(_) => true,
             }),
             cancel,
         )
@@ -902,13 +1290,42 @@ fn run_worker(
     let mut chats: BTreeMap<u64, ChatState> = BTreeMap::new();
     let mut next_id = 0u64;
     while let Ok(command) = receiver.recv() {
-        let (command, stream) = match command {
-            Command::ToolStream(id, input, consumer, cancel, reply) => {
-                (Command::Tool(id, input, reply), Some((consumer, cancel)))
-            }
-            other => (other, None),
+        let (command, stream, prepare_restore) = match command {
+            Command::ToolStream(id, input, consumer, cancel, reply) => (
+                Command::Tool(id, input, reply),
+                Some((consumer, cancel)),
+                true,
+            ),
+            Command::RetainInterrupted(id, snapshot, reply) => (
+                Command::ToolCheckpoint(id, Some(snapshot), None, reply),
+                None,
+                false,
+            ),
+            other => (other, None, true),
         };
         match command {
+            Command::RewindInterrupted(id, checkpoint, message, partial, reply) => {
+                let result = chats
+                    .get_mut(&id)
+                    .ok_or_else(|| failure("conversation-closed"))
+                    .and_then(|chat| unsafe {
+                        rewind::recover(chat, api, &checkpoint, &message, &partial)
+                    });
+                let _ = reply.send(result);
+            }
+            Command::Compaction(id, enabled, reply) => {
+                let result = chats
+                    .get_mut(&id)
+                    .ok_or_else(|| failure("conversation-closed"))
+                    .and_then(|chat| {
+                        if chat.stopped || !chat.pending.is_empty() {
+                            return Err(failure("context-policy-requires-completed-turn"));
+                        }
+                        chat.compaction = enabled;
+                        Ok(())
+                    });
+                let _ = reply.send(result);
+            }
             Command::ContextPolicy(id, policy, reply) => {
                 let result = chats
                     .get_mut(&id)
@@ -934,7 +1351,8 @@ fn run_worker(
                 let result = chats
                     .get_mut(&id)
                     .ok_or_else(|| failure("conversation-closed"))
-                    .and_then(|chat| import_chat_state(chat, history));
+                    .and_then(|chat| import_chat_state(chat, history))
+                    .and_then(|()| prepare_restored_chat(&mut chats, id, api, engine, tokens));
                 let _ = reply.send(result);
             }
             Command::ToolsEnabled(id, enabled, reply) => {
@@ -947,12 +1365,13 @@ fn run_worker(
                         if chat.tools_enabled == enabled {
                             return;
                         }
-                        // Defer native replay until the next inference request.
+                        // Rebuild before acknowledging the capability change.
                         suspend_other_chats(&mut chats, id);
                         let chat = chats.get_mut(&id).unwrap();
                         chat.live.take();
                         chat.tools_enabled = enabled;
-                    });
+                    })
+                    .and_then(|()| prepare_selected_chat(&mut chats, id, api, engine, tokens));
                 let _ = reply.send(result);
             }
             Command::Reconfigure(id, output_tokens, sampling, reply) => {
@@ -963,10 +1382,11 @@ fn run_worker(
                     .map(|options| {
                         suspend_other_chats(&mut chats, id);
                         let chat = chats.get_mut(&id).unwrap();
-                        // Reopen with the new settings on the next request.
+                        // Prepare the new settings before returning to the host.
                         chat.live.take();
                         chat.options = options;
-                    });
+                    })
+                    .and_then(|()| prepare_selected_chat(&mut chats, id, api, engine, tokens));
                 let _ = reply.send(result);
             }
             Command::Thinking(id, enabled, reply) => {
@@ -980,15 +1400,19 @@ fn run_worker(
                         }
                         // The native setter applies at conversation creation.
                         // Preserve owned history and the loaded model; reopen
-                        // only this native conversation on its next turn.
+                        // only this native conversation before returning.
                         chat.live.take();
                         chat.options = options;
                         Ok(())
-                    });
+                    })
+                    .and_then(|()| prepare_selected_chat(&mut chats, id, api, engine, tokens));
                 let _ = reply.send(result);
             }
-            Command::ToolStream(..) => unreachable!("normalized above"),
+            Command::ToolStream(..) | Command::RetainInterrupted(..) => {
+                unreachable!("normalized above")
+            }
             Command::ToolCheckpoint(id, snapshot, thinking, reply) => {
+                let restoring = snapshot.is_some();
                 let result = chats
                     .get_mut(&id)
                     .ok_or_else(|| failure("conversation-closed"))
@@ -1000,8 +1424,7 @@ fn run_worker(
                             if !chat.history.is_empty() {
                                 return Err(CoreError::InvalidRequest);
                             }
-                            // Validate completely before changing native state. Replay is
-                            // deferred to recover(), never to an executor callback.
+                            // Validate completely before changing native state.
                             let history = if thinking.is_some() {
                                 thinking_checkpoint_history(&snapshot, &chat.tools, &chat.options)?
                             } else {
@@ -1027,6 +1450,12 @@ fn run_worker(
                             Ok(snapshot)
                         }
                     });
+                let result = result.and_then(|value| {
+                    if restoring && prepare_restore {
+                        prepare_restored_chat(&mut chats, id, api, engine, tokens)?;
+                    }
+                    Ok(value)
+                });
                 // An invalid snapshot must not destroy a fresh usable conversation.
                 let _ = reply.send(result);
             }
@@ -1074,23 +1503,33 @@ fn run_worker(
                         // The engine permits one live chat. A failed replay must
                         // be reported to the caller, which invalidates this handle.
                         chat.live.take();
-                        // Selection needs the next input's cost. Do not replay an
-                        // oversized full transcript while restoring a checkpoint.
+                        // Restore owned context before acknowledging readiness.
                         chat.history_bytes = history.iter().map(|message| message.to_string().len()).sum();
                         chat.history = history;
                         chat.stopped = false;
                         if let Some(thinking) = thinking { chat.options.thinking = thinking; }
                         Ok(())
-                    });
+                    })
+                    .and_then(|()| prepare_selected_chat(&mut chats, id, api, engine, tokens));
                 let _ = reply.send(result);
             }
-            Command::Open(options, tools, reply) => {
+            Command::Open(options, tools, preparation, reply) => {
                 let result = validate_open(chats.len(), tokens, &options)
                     .and_then(|()| unsafe {
-                        suspend_other_chats(&mut chats, u64::MAX);
-                        let live = open_chat(api, engine, tokens, options.clone(), &[], &tools)?;
+                        let live = match preparation {
+                            OpenPreparation::Eager => {
+                                suspend_other_chats(&mut chats, u64::MAX);
+                                Some(open_chat(api, engine, tokens, options.clone(), &[], &tools)?)
+                            }
+                            OpenPreparation::OnRestoreOrSend => {
+                                if api.4 {
+                                    log::info!("[Omnix][init] conversation-preparation=deferred-for-restore");
+                                }
+                                None
+                            }
+                        };
                         Ok(ChatState {
-                            live: Some(live),
+                            live,
                             options,
                             history: vec![],
                             stopped: false,
@@ -1098,6 +1537,7 @@ fn run_worker(
                             tools,
                             tools_enabled: true,
                             pending: vec![],
+                            compaction: false,
                         })
                     })
                     .and_then(|chat| {
@@ -1118,22 +1558,52 @@ fn run_worker(
                         let completing_tools = matches!(&input, ToolInput::Results(_));
                         let input = encode_tool_input(&input, &chat.pending)?;
                         chat.admit(&input)?;
-                        chat.recover(api, engine, tokens)?;
-                        let live = chat
-                            .live
-                            .as_ref()
-                            .ok_or_else(|| failure("conversation-closed"))?;
-                        let raw = match stream {
-                            Some((consumer, cancel)) => {
-                                stream_tool_input(api, live, &input, consumer, &cancel)?
-                            }
-                            None => send_raw(api, live, &input)?,
-                        };
-                        let turn = parse_tool_turn_with_completion(
-                            &raw,
-                            chat.active_tools(),
-                            chat.history.len(),
-                            completing_tools,
+                        let thinking = chat.options.thinking;
+                        let streaming = stream.is_some() || chat.compaction;
+                        let (consumer, cancel) = stream.unwrap_or_else(|| {
+                            (Box::new(|_| true), Arc::new(AtomicBool::new(false)))
+                        });
+                        let delivery = compaction::Delivery::new(consumer);
+                        let (raw, turn) = recovery::retry_empty_response(
+                            !completing_tools,
+                            &delivery.emitted,
+                            &cancel,
+                            |reset| {
+                                if reset {
+                                    chat.live.take();
+                                }
+                                let raw = chat.with_completion(
+                                    api,
+                                    engine,
+                                    tokens,
+                                    &cancel,
+                                    &delivery.answer_emitted,
+                                    &input,
+                                    delivery.consumer(),
+                                    |live| {
+                                        if streaming {
+                                            completion::generate(
+                                                api,
+                                                live,
+                                                tokens,
+                                                &input,
+                                                delivery.consumer(),
+                                                &cancel,
+                                                thinking,
+                                            )
+                                        } else {
+                                            completion::send(api, live, tokens, &input, thinking)
+                                        }
+                                    },
+                                )?;
+                                let turn = parse_tool_turn_with_completion(
+                                    &raw,
+                                    chat.active_tools(),
+                                    chat.history.len(),
+                                    completing_tools,
+                                )?;
+                                Ok((raw, turn))
+                            },
                         )?;
                         if chat.history.len() + 2 > 200
                             || chat
@@ -1151,9 +1621,18 @@ fn run_worker(
                         chat.pending = turn.calls.clone();
                         Ok(turn)
                     });
-                // No reuse after an unbalanced or failed native turn.
-                if result.is_err() {
+                // A cancelled handle stays stopped until optional native rewind
+                // validates it. Other failures invalidate the conversation.
+                if result.is_err()
+                    && !(api.7.is_some()
+                        && matches!(&result,
+                    Err(CoreError::BackendFailure(code)) if code == "generation-cancelled"))
+                {
                     chats.remove(&id);
+                } else if result.is_err() {
+                    if let Some(chat) = chats.get_mut(&id) {
+                        chat.stopped = true;
+                    }
                 }
                 let _ = reply.send(result);
             }
@@ -1165,13 +1644,33 @@ fn run_worker(
                     .and_then(|chat| unsafe {
                         let input = encode_input(&message);
                         chat.admit(&input)?;
-                        chat.recover(api, engine, tokens)?;
-                        let raw = send_raw(
+                        let thinking = chat.options.thinking;
+                        let streaming = chat.compaction;
+                        let cancel = Arc::new(AtomicBool::new(false));
+                        let emitted = AtomicBool::new(false);
+                        let raw = chat.with_completion(
                             api,
-                            chat.live
-                                .as_ref()
-                                .ok_or_else(|| failure("conversation-closed"))?,
+                            engine,
+                            tokens,
+                            &cancel,
+                            &emitted,
                             &input,
+                            Box::new(|_| true),
+                            |live| {
+                                if streaming {
+                                    completion::generate(
+                                        api,
+                                        live,
+                                        tokens,
+                                        &input,
+                                        Box::new(|_| true),
+                                        &cancel,
+                                        thinking,
+                                    )
+                                } else {
+                                    completion::send(api, live, tokens, &input, thinking)
+                                }
+                            },
                         )?;
                         let reply = parse_reply(&raw.to_string())?;
                         let content = response_content(&raw, false)?;
@@ -1198,16 +1697,43 @@ fn run_worker(
                         }
                         let input = encode_input(&message);
                         chat.admit(&input)?;
-                        chat.recover(api, engine, tokens)?;
-                        let (outcome, output) = stream_input_events(
-                            api,
-                            chat.live
-                                .as_ref()
-                                .ok_or_else(|| failure("conversation-closed"))?,
-                            &input,
+                        let delivery = compaction::Delivery::new(std::mem::replace(
                             &mut consumer,
+                            Box::new(|_| false),
+                        ));
+                        let thinking = chat.options.thinking;
+                        let raw = chat.with_completion(
+                            api,
+                            engine,
+                            tokens,
                             &cancel,
+                            &delivery.answer_emitted,
+                            &input,
+                            delivery.consumer(),
+                            |live| {
+                                let (outcome, content) = stream_input_events(
+                                    api,
+                                    live,
+                                    &input,
+                                    &mut delivery.consumer(),
+                                    &cancel,
+                                    thinking,
+                                )?;
+                                let mut raw = serde_json::json!({"role":"assistant", "content":[{"type":"text","text":content.text}], "reasoning_content":content.reasoning});
+                                if outcome == StreamOutcome::Cancelled {
+                                    raw["_omnixCancelled"] = serde_json::json!(true);
+                                    Ok(raw)
+                                } else {
+                                    completion::mark(api, live, tokens, raw)
+                                }
+                            },
                         )?;
+                        let output = response_content(&raw, false)?;
+                        let outcome = if cancel.load(Ordering::Acquire) {
+                            StreamOutcome::Cancelled
+                        } else {
+                            StreamOutcome::Completed
+                        };
                         chat.record_content(input, &output);
                         chat.stopped = outcome == StreamOutcome::Cancelled;
                         Ok(outcome)
@@ -1222,6 +1748,46 @@ fn run_worker(
             }
             Command::Shutdown => break,
         }
+    }
+}
+
+// Called only on the engine's owning thread, between completed native turns.
+fn prepare_restored_chat(
+    chats: &mut BTreeMap<u64, ChatState>,
+    selected: u64,
+    api: &Arc<Api>,
+    engine: &Resource<ffi::LiteRtLmEngine>,
+    tokens: u32,
+) -> Result<(), CoreError> {
+    if !chats.contains_key(&selected) {
+        return Err(failure("conversation-closed"));
+    }
+    suspend_other_chats(chats, selected);
+    unsafe {
+        chats
+            .get_mut(&selected)
+            .unwrap()
+            .prepare_restored(api, engine, tokens)
+    }
+}
+
+// Called only on the engine's owning thread, between completed native turns.
+fn prepare_selected_chat(
+    chats: &mut BTreeMap<u64, ChatState>,
+    selected: u64,
+    api: &Api,
+    engine: &Resource<ffi::LiteRtLmEngine>,
+    tokens: u32,
+) -> Result<(), CoreError> {
+    if !chats.contains_key(&selected) {
+        return Err(failure("conversation-closed"));
+    }
+    suspend_other_chats(chats, selected);
+    unsafe {
+        chats
+            .get_mut(&selected)
+            .unwrap()
+            .recover(api, engine, tokens)
     }
 }
 
@@ -1296,6 +1862,21 @@ unsafe fn open_chat(
     history: &[serde_json::Value],
     tools: &[ToolDefinition],
 ) -> Result<Resource<ffi::LiteRtLmConversation>, CoreError> {
+    open_chat_with_prefill(api, engine, tokens, options, history, tools, api.2)
+}
+
+// Restored context can be deferred to the first admitted input so that native
+// capacity errors use the streaming status channel rather than a null handle.
+#[allow(clippy::too_many_arguments)]
+unsafe fn open_chat_with_prefill(
+    api: &Api,
+    engine: &Resource<ffi::LiteRtLmEngine>,
+    tokens: u32,
+    options: ConversationOptions,
+    history: &[serde_json::Value],
+    tools: &[ToolDefinition],
+    prefill: bool,
+) -> Result<Resource<ffi::LiteRtLmConversation>, CoreError> {
     if let Some(sampling) = &options.sampling {
         sampling.validate()?;
     }
@@ -1338,6 +1919,11 @@ unsafe fn open_chat(
         api.0.litert_lm_conversation_config_delete,
         "conversation-config-create",
     )?;
+    if let Some(set_prefill) = api.1 {
+        set_prefill(config.0, prefill);
+    } else if prefill {
+        return Err(failure("prefill-on-init-unsupported:litertlm"));
+    }
     (api.0.litert_lm_conversation_config_set_session_config)(config.0, session.0);
     if !tools.is_empty() {
         let declarations: Vec<_> = tools.iter().map(|tool| serde_json::json!({"type":"function","function":{"name":tool.name,"description":tool.description,"parameters":tool.parameters}})).collect();
@@ -1358,6 +1944,12 @@ unsafe fn open_chat(
     )?;
     (api.0.litert_lm_thinking_config_set_enable_thinking)(thinking.0, options.thinking);
     (api.0.litert_lm_conversation_config_set_thinking_config)(config.0, thinking.0);
+    // Template flags and runtime reasoning configuration are separate inputs.
+    // An omitted enable_thinking key can select a model template's own default.
+    let template_context =
+        CString::new(serde_json::json!({"enable_thinking": options.thinking}).to_string())
+            .expect("JSON escapes NUL");
+    (api.0.litert_lm_conversation_config_set_extra_context)(config.0, template_context.as_ptr());
     if let Some(system) = options.system_prompt {
         (api.0.litert_lm_conversation_config_set_system_message)(
             config.0,
@@ -1369,14 +1961,21 @@ unsafe fn open_chat(
             .expect("JSON escapes NUL");
         (api.0.litert_lm_conversation_config_set_messages)(config.0, messages.as_ptr());
     }
-    Resource::new(
+    let started = std::time::Instant::now();
+    let conversation = Resource::new(
         (api.0.litert_lm_conversation_create)(engine.0, config.0),
         api.0.litert_lm_conversation_delete,
         "conversation-create",
-    )
+    );
+    initialization_timing(api, "conversation-create", started);
+    if let (Ok(conversation), Some(performance)) = (&conversation, api.5) {
+        performance.report_prefill(conversation.0);
+    }
+    conversation
 }
 
 struct ChatState {
+    compaction: bool,
     live: Option<Resource<ffi::LiteRtLmConversation>>,
     options: ConversationOptions,
     history: Vec<serde_json::Value>,
@@ -1463,6 +2062,9 @@ fn thinking_options(chat: &ChatState, enabled: bool) -> Result<ConversationOptio
     Ok(options)
 }
 impl ChatState {
+    fn prefill_restored_history(&self, requested: bool) -> bool {
+        requested && (!self.compaction || self.history.is_empty())
+    }
     fn active_tools(&self) -> &[ToolDefinition] {
         if self.tools_enabled {
             &self.tools
@@ -1479,13 +2081,14 @@ impl ChatState {
         if self.stopped || self.live.is_none() {
             // Delete before recreating: upstream supports one native conversation.
             self.live.take();
-            self.live = Some(open_chat(
+            self.live = Some(open_chat_with_prefill(
                 api,
                 engine,
                 tokens,
                 self.options.clone(),
                 &self.history,
                 self.active_tools(),
+                self.prefill_restored_history(api.2),
             )?);
             self.stopped = false;
         }
@@ -1606,6 +2209,7 @@ unsafe fn stream_input_events(
     input: &serde_json::Value,
     consumer: &mut Box<dyn FnMut(ConversationDelta) -> bool + Send>,
     cancel: &Arc<AtomicBool>,
+    thinking: bool,
 ) -> Result<(StreamOutcome, ResponseContent), CoreError> {
     let state = Arc::new(std::sync::Mutex::new(ContentStreamAccumulator::default()));
     let collected = state.clone();
@@ -1630,7 +2234,8 @@ unsafe fn stream_input_events(
         accepting = events.into_iter().all(&mut delivery);
         accepting
     });
-    let (outcome, _) = stream_input_mode(api, chat, input, &mut raw_consumer, cancel, true)?;
+    let (outcome, _) =
+        stream_input_mode(api, chat, input, &mut raw_consumer, cancel, true, thinking)?;
     let mut state = state
         .lock()
         .map_err(|_| failure("stream-consumer-failed"))?;
@@ -1679,6 +2284,19 @@ impl ContentStreamAccumulator {
     }
 }
 
+fn request_template_context(api: &Api, thinking: bool, streamed: bool) -> CString {
+    if api.4 {
+        let diagnostic =
+            format!("[Omnix][turn-config] thinkingSent={thinking} streamed={streamed}");
+        log::info!("{diagnostic}");
+        #[cfg(windows)]
+        if !log::log_enabled!(log::Level::Info) {
+            eprintln!("{diagnostic}");
+        }
+    }
+    CString::new(serde_json::json!({"enable_thinking": thinking}).to_string()).unwrap()
+}
+
 unsafe fn stream_input_mode(
     api: &Arc<Api>,
     chat: &Resource<ffi::LiteRtLmConversation>,
@@ -1686,6 +2304,7 @@ unsafe fn stream_input_mode(
     consumer: &mut Box<dyn FnMut(String) -> bool + Send>,
     cancel: &Arc<AtomicBool>,
     raw: bool,
+    thinking: bool,
 ) -> Result<(StreamOutcome, String), CoreError> {
     let (tx, chunks) = mpsc::sync_channel(64);
     let (terminal_tx, terminal) = mpsc::channel();
@@ -1699,10 +2318,11 @@ unsafe fn stream_input_mode(
     });
     let pointer = Arc::into_raw(state);
     let encoded = CString::new(input.to_string()).expect("JSON escapes NUL");
+    let context = request_template_context(api, thinking, true);
     let status = (api.0.litert_lm_conversation_send_message_stream)(
         chat.0,
         encoded.as_ptr(),
-        ptr::null(),
+        context.as_ptr(),
         ptr::null(),
         Some(stream_callback),
         pointer.cast_mut().cast(),
@@ -1737,8 +2357,10 @@ unsafe fn stream_input_mode(
                     }
                 }
                 Err(error) => {
+                    if !compaction::input_limit(&error) {
+                        cancel.store(true, Ordering::Release);
+                    }
                     parse_error = Some(error);
-                    cancel.store(true, Ordering::Release);
                 }
             }
         }
@@ -1747,7 +2369,11 @@ unsafe fn stream_input_mode(
             Err(mpsc::TryRecvError::Disconnected) => break Err(failure("stream-terminal-missing")),
             Err(mpsc::TryRecvError::Empty) => {}
         }
-        if !stopped && (cancel.load(Ordering::Acquire) || overflow.load(Ordering::Acquire)) {
+        if !stopped
+            && (parse_error.is_some()
+                || cancel.load(Ordering::Acquire)
+                || overflow.load(Ordering::Acquire))
+        {
             stopped = true;
             (api.0.litert_lm_conversation_cancel_process)(chat.0);
         }
@@ -1793,6 +2419,9 @@ unsafe fn stream_input_mode(
     if output.is_empty() && !raw {
         return Err(failure("response-empty"));
     }
+    if let Some(performance) = api.5 {
+        performance.report(chat.0);
+    }
     Ok((StreamOutcome::Completed, output))
 }
 
@@ -1814,7 +2443,7 @@ impl ToolStreamAccumulator {
             .into_iter()
             .filter_map(|event| match event {
                 ConversationDelta::Text(text) => Some(text),
-                ConversationDelta::Reasoning(_) => None,
+                ConversationDelta::Reasoning(_) | ConversationDelta::Progress(_) => None,
             })
             .collect())
     }
@@ -1866,7 +2495,11 @@ unsafe fn stream_tool_input(
     input: &serde_json::Value,
     mut consumer: Box<dyn FnMut(ConversationDelta) -> bool + Send>,
     cancel: &Arc<AtomicBool>,
+    thinking: bool,
 ) -> Result<serde_json::Value, CoreError> {
+    let started = std::time::Instant::now();
+    let diagnostics = api.4;
+    let mut first_delta = true;
     let accumulator = Arc::new(std::sync::Mutex::new(ToolStreamAccumulator::default()));
     let shared = accumulator.clone();
     let mut accepting = true;
@@ -1885,10 +2518,20 @@ unsafe fn stream_tool_input(
                 }
             }
         };
+        if first_delta && !events.is_empty() {
+            first_delta = false;
+            if diagnostics {
+                log::info!(
+                    "[Omnix][turn-perf] stage=first-native-delta elapsedMs={}",
+                    started.elapsed().as_millis()
+                );
+            }
+        }
         accepting = events.into_iter().all(&mut consumer);
         accepting
     });
-    let (outcome, _) = stream_input_mode(api, chat, input, &mut raw_consumer, cancel, true)?;
+    let (outcome, _) =
+        stream_input_mode(api, chat, input, &mut raw_consumer, cancel, true, thinking)?;
     let mut state = accumulator
         .lock()
         .map_err(|_| failure("stream-consumer-failed"))?;
@@ -1905,14 +2548,16 @@ unsafe fn send_raw(
     api: &Api,
     chat: &Resource<ffi::LiteRtLmConversation>,
     input: &serde_json::Value,
+    thinking: bool,
 ) -> Result<serde_json::Value, CoreError> {
+    let context = request_template_context(api, thinking, false);
     let response = Resource::new(
         (api.0.litert_lm_conversation_send_message)(
             chat.0,
             CString::new(input.to_string())
                 .expect("JSON escapes NUL")
                 .as_ptr(),
-            ptr::null(),
+            context.as_ptr(),
             ptr::null(),
         ),
         api.0.litert_lm_json_response_delete,
@@ -1928,7 +2573,11 @@ unsafe fn send_raw(
     if json.len() > 1_048_576 {
         return Err(failure("response-size-limit"));
     }
-    serde_json::from_str(json).map_err(|_| failure("response-json"))
+    let response = serde_json::from_str(json).map_err(|_| failure("response-json"))?;
+    if let Some(performance) = api.5 {
+        performance.report(chat.0);
+    }
+    Ok(response)
 }
 
 fn checkpoint_catalog(tools: &[ToolDefinition]) -> serde_json::Value {
@@ -2194,7 +2843,8 @@ fn parse_tool_turn_with_completion(
     if raw["role"] != "assistant" {
         return Err(failure("response-role"));
     }
-    let text = response_content(raw, true)?.text;
+    let content = response_content(raw, true)?;
+    let text = content.text;
     let mut calls = vec![];
     if let Some(value) = raw.get("tool_calls").filter(|v| !v.is_null()) {
         let native = value
@@ -2226,6 +2876,14 @@ fn parse_tool_turn_with_completion(
     // A successfully completed native continuation can end with the tool's
     // structured result and no additional prose. Initial user turns cannot.
     if text.is_empty() && calls.is_empty() && !completing_tools {
+        // Counts only: never log prompts, tool arguments or reasoning contents.
+        log::warn!(
+            "[Omnix][response] empty-tool-turn reasoning_bytes={} content_parts={} declared_tools={} completing_tools={}",
+            content.reasoning.len(),
+            raw["content"].as_array().map_or(0, Vec::len),
+            tools.len(),
+            completing_tools,
+        );
         return Err(failure("response-empty"));
     }
     Ok(ToolTurn { text, calls })
@@ -2299,6 +2957,24 @@ fn parse_reply_inner(json: &str, allow_empty: bool) -> Result<String, CoreError>
 #[cfg(test)]
 mod tests {
     #[test]
+    fn worker_close_waits_for_native_owner_teardown() {
+        let stopped = Arc::new(AtomicBool::new(false));
+        let observed = stopped.clone();
+        let (sender, receiver) = mpsc::channel();
+        let join = thread::spawn(move || {
+            assert!(matches!(receiver.recv().unwrap(), Command::Shutdown));
+            observed.store(true, Ordering::SeqCst);
+        });
+        drop(Worker {
+            sender,
+            join: Some(join),
+            modalities: Default::default(),
+            provider_id: "test".into(),
+        });
+        assert!(stopped.load(Ordering::SeqCst));
+    }
+
+    #[test]
     fn stream_failure_preserves_bounded_native_details() {
         assert!(
             matches!(stream_generation_failure(c"native context exhausted"),
@@ -2321,6 +2997,7 @@ mod tests {
             tools: vec![tool()],
             tools_enabled: true,
             pending: vec![],
+            compaction: false,
         };
         let original = chat.history.clone();
         let changed = thinking_options(&chat, true).unwrap();
@@ -2538,6 +3215,7 @@ mod tests {
                 )),
                 &mut consumer,
                 &Arc::new(AtomicBool::new(false)),
+                true,
             )
             .unwrap();
             assert_eq!(outcome, StreamOutcome::Completed);
@@ -2695,6 +3373,355 @@ mod tests {
             sampling: None,
         }
     }
+    #[test]
+    fn initial_tool_open_can_explicitly_defer_without_generating() {
+        let (sender, receiver) = mpsc::channel();
+        let join = thread::spawn(move || {
+            for expected_deferred in [false, true] {
+                match receiver.recv().unwrap() {
+                    Command::Open(options, tools, preparation, reply) => {
+                        assert_eq!(
+                            matches!(preparation, OpenPreparation::OnRestoreOrSend),
+                            expected_deferred
+                        );
+                        assert_eq!(options.system_prompt, checkpoint_options().system_prompt);
+                        assert_eq!(tools.len(), 1);
+                        reply.send(Ok(1)).unwrap();
+                    }
+                    _ => panic!("only open is expected"),
+                }
+                assert!(matches!(receiver.recv().unwrap(), Command::Close(1)));
+            }
+            assert!(matches!(receiver.recv().unwrap(), Command::Shutdown));
+        });
+        let model = Model(Arc::new(Worker {
+            sender,
+            join: Some(join),
+            modalities: BTreeSet::from([InputModality::Text]),
+            provider_id: "test".into(),
+        }));
+        drop(
+            model
+                .start_tool_conversation(checkpoint_options(), vec![tool()])
+                .unwrap(),
+        );
+        drop(
+            model
+                .start_tool_conversation_for_restore(checkpoint_options(), vec![tool()])
+                .unwrap(),
+        );
+        drop(model);
+    }
+    #[test]
+    fn tool_restart_defers_native_preparation_and_preserves_configuration() {
+        let (sender, receiver) = mpsc::channel();
+        let join = thread::spawn(move || {
+            while let Ok(command) = receiver.recv() {
+                match command {
+                    Command::Open(options, tools, preparation, reply) => {
+                        assert!(matches!(preparation, OpenPreparation::OnRestoreOrSend));
+                        assert_eq!(options.system_prompt.as_deref(), Some("Host instructions"));
+                        assert_eq!(options.max_output_tokens, 128);
+                        assert!(!options.thinking);
+                        assert_eq!(tools.len(), 1);
+                        assert_eq!(tools[0].name, tool().name);
+                        reply.send(Ok(2)).unwrap();
+                    }
+                    Command::Compaction(2, enabled, reply) => {
+                        assert!(enabled);
+                        reply.send(Ok(())).unwrap();
+                    }
+                    Command::Close(_) => {}
+                    Command::Shutdown => break,
+                    _ => panic!("restart must not restore, generate or execute a tool"),
+                }
+            }
+        });
+        let worker = Arc::new(Worker {
+            sender,
+            join: Some(join),
+            modalities: BTreeSet::from([
+                InputModality::Text,
+                InputModality::Image,
+                InputModality::Audio,
+            ]),
+            provider_id: "test".into(),
+        });
+        let mut old = ToolChat(
+            Chat {
+                worker: worker.clone(),
+                id: 1,
+            },
+            checkpoint_options(),
+            vec![tool()],
+            true,
+        );
+        let fresh = old.restart().unwrap();
+        assert_eq!(Arc::strong_count(&worker), 3);
+        drop(fresh);
+        drop(old);
+        drop(worker);
+    }
+    #[test]
+    fn restoring_context_prepares_native_conversation_without_a_generation_request() {
+        use std::cell::{Cell, RefCell};
+        thread_local! {
+            static CREATES: Cell<usize> = const { Cell::new(0) };
+            static MESSAGES: RefCell<Option<serde_json::Value>> = const { RefCell::new(None) };
+            static PREFILLS: RefCell<Vec<bool>> = const { RefCell::new(Vec::new()) };
+            static THINKING_CONTEXT: RefCell<Vec<serde_json::Value>> = const { RefCell::new(Vec::new()) };
+        }
+        unsafe extern "C" fn create<T>() -> *mut T {
+            Box::into_raw(Box::new(0u8)).cast()
+        }
+        unsafe extern "C" fn delete<T>(p: *mut T) {
+            drop(Box::from_raw(p.cast::<u8>()));
+        }
+        unsafe extern "C" fn set_int<T>(_: *mut T, _: i32) {}
+        unsafe extern "C" fn set_bool<T>(_: *mut T, _: bool) {}
+        unsafe extern "C" fn set_prefill(_: *mut ffi::LiteRtLmConversationConfig, value: bool) {
+            PREFILLS.with(|values| values.borrow_mut().push(value));
+        }
+        unsafe extern "C" fn set_pointer<T, U>(_: *mut T, _: *const U) {}
+        unsafe extern "C" fn set_string<T>(_: *mut T, _: *const std::ffi::c_char) {}
+        unsafe extern "C" fn extra_context(
+            _: *mut ffi::LiteRtLmConversationConfig,
+            text: *const std::ffi::c_char,
+        ) {
+            let context = serde_json::from_str(CStr::from_ptr(text).to_str().unwrap()).unwrap();
+            THINKING_CONTEXT.with(|values| values.borrow_mut().push(context));
+        }
+        unsafe extern "C" fn messages(
+            _: *mut ffi::LiteRtLmConversationConfig,
+            text: *const std::ffi::c_char,
+        ) {
+            MESSAGES.with(|m| {
+                *m.borrow_mut() =
+                    Some(serde_json::from_str(CStr::from_ptr(text).to_str().unwrap()).unwrap())
+            });
+        }
+        unsafe extern "C" fn conversation(
+            _: *mut ffi::LiteRtLmEngine,
+            _: *mut ffi::LiteRtLmConversationConfig,
+        ) -> *mut ffi::LiteRtLmConversation {
+            CREATES.with(|c| c.set(c.get() + 1));
+            create()
+        }
+        let path = LiteRtLmProvider::bundled_library_path().unwrap();
+        let mut native = unsafe { ffi::LiteRtLm::new(path) }.unwrap();
+        native.litert_lm_session_config_create = create;
+        native.litert_lm_session_config_delete = delete;
+        native.litert_lm_session_config_set_max_output_tokens = set_int;
+        native.litert_lm_conversation_config_create = create;
+        native.litert_lm_conversation_config_delete = delete;
+        native.litert_lm_conversation_config_set_session_config = set_pointer;
+        native.litert_lm_conversation_config_set_thinking_config = set_pointer;
+        native.litert_lm_conversation_config_set_extra_context = extra_context;
+        native.litert_lm_conversation_config_set_enable_constrained_decoding = set_bool;
+        native.litert_lm_conversation_config_set_system_message = set_string;
+        native.litert_lm_conversation_config_set_messages = messages;
+        native.litert_lm_thinking_config_create = create;
+        native.litert_lm_thinking_config_delete = delete;
+        native.litert_lm_thinking_config_set_enable_thinking = set_bool;
+        native.litert_lm_conversation_create = conversation;
+        native.litert_lm_conversation_delete = delete;
+        unsafe extern "C" fn restored_count(_: *mut ffi::LiteRtLmConversation) -> i32 {
+            200
+        }
+        native.litert_lm_conversation_get_token_count = restored_count;
+        let api = Arc::new(Api(
+            Arc::new(native),
+            Some(set_prefill),
+            true,
+            None,
+            false,
+            None,
+            None,
+            None,
+        ));
+        for enabled in [false, true] {
+            THINKING_CONTEXT.with(|values| values.borrow_mut().clear());
+            let engine = unsafe { Resource::new(create(), delete, "test") }.unwrap();
+            let mut options = checkpoint_options();
+            options.thinking = enabled;
+            let chat = unsafe { open_chat(&api, &engine, 2048, options, &[], &[]) }.unwrap();
+            THINKING_CONTEXT.with(|values| {
+                assert_eq!(
+                    *values.borrow(),
+                    vec![serde_json::json!({"enable_thinking":enabled})]
+                )
+            });
+            drop(chat);
+        }
+        let history = vec![
+            encode_input(&CoreMessage::text("question")),
+            serde_json::json!({"role":"assistant","content":[{"type":"text","text":"answer"}]}),
+        ];
+        // Neither case queues a generation command or executes a historical tool.
+        for (checkpoint, compaction, preparation, empty) in
+            [(false, false), (true, false), (false, true), (true, true)]
+                .into_iter()
+                .flat_map(|(checkpoint, compaction)| {
+                    [OpenPreparation::Eager, OpenPreparation::OnRestoreOrSend]
+                        .into_iter()
+                        .map(move |preparation| (checkpoint, compaction, preparation))
+                })
+                .flat_map(|(checkpoint, compaction, preparation)| {
+                    [false, true]
+                        .into_iter()
+                        .map(move |empty| (checkpoint, compaction, preparation, empty))
+                })
+        {
+            let history = if empty { vec![] } else { history.clone() };
+            CREATES.with(|c| c.set(0));
+            MESSAGES.with(|m| *m.borrow_mut() = None);
+            PREFILLS.with(|values| values.borrow_mut().clear());
+            let engine = unsafe { Resource::new(create(), delete, "test") }.unwrap();
+            let (sender, receiver) = mpsc::channel();
+            let (opened, open_result) = mpsc::channel();
+            let options = checkpoint_options();
+            sender
+                .send(Command::Open(options.clone(), vec![], preparation, opened))
+                .unwrap();
+            let (configured, configuration) = mpsc::channel();
+            sender
+                .send(Command::Compaction(1, compaction, configured))
+                .unwrap();
+            let (done, result) = mpsc::channel();
+            let checkpoint_result = if checkpoint {
+                let (restored, result) = mpsc::channel();
+                sender
+                    .send(Command::ToolCheckpoint(
+                        1,
+                        Some(tool_checkpoint(&history, &[], &options)),
+                        None,
+                        restored,
+                    ))
+                    .unwrap();
+                Some(result)
+            } else {
+                sender
+                    .send(Command::ImportChat(1, history.clone(), done))
+                    .unwrap();
+                None
+            };
+            sender.send(Command::Shutdown).unwrap();
+            run_worker(&api, &engine, 2048, receiver);
+            assert_eq!(open_result.recv().unwrap().unwrap(), 1);
+            configuration.recv().unwrap().unwrap();
+            let eager = matches!(preparation, OpenPreparation::Eager);
+            let mut expected_prefills = if eager { vec![true] } else { vec![] };
+            expected_prefills.push(true);
+            PREFILLS.with(|values| assert_eq!(*values.borrow(), expected_prefills));
+            if let Some(result) = checkpoint_result {
+                result.recv().unwrap().unwrap();
+            } else {
+                result.recv().unwrap().unwrap();
+            }
+            CREATES.with(|c| assert_eq!(c.get(), if eager { 2 } else { 1 }));
+            MESSAGES.with(|m| {
+                let actual = m.borrow();
+                if empty {
+                    assert!(actual.is_none());
+                    return;
+                }
+                let actual = actual.as_ref().unwrap().as_array().unwrap();
+                assert_eq!(actual.len(), history.len());
+                for (actual, expected) in actual.iter().zip(&history) {
+                    assert_eq!(actual["role"], expected["role"]);
+                    assert_eq!(actual["content"], expected["content"]);
+                    assert!(actual["tool_calls"].is_null());
+                }
+            });
+        }
+        // Retaining an interrupted turn must not create a native conversation.
+        CREATES.with(|c| c.set(0));
+        PREFILLS.with(|values| values.borrow_mut().clear());
+        let engine = unsafe { Resource::new(create(), delete, "test") }.unwrap();
+        let (sender, receiver) = mpsc::channel();
+        let (opened, open_result) = mpsc::channel();
+        let options = checkpoint_options();
+        sender
+            .send(Command::Open(
+                options.clone(),
+                vec![],
+                OpenPreparation::OnRestoreOrSend,
+                opened,
+            ))
+            .unwrap();
+        let (retained, retention) = mpsc::channel();
+        sender
+            .send(Command::RetainInterrupted(
+                1,
+                tool_checkpoint(&history, &[], &options),
+                retained,
+            ))
+            .unwrap();
+        let (exported, export) = mpsc::channel();
+        sender
+            .send(Command::ToolCheckpoint(1, None, None, exported))
+            .unwrap();
+        sender.send(Command::Shutdown).unwrap();
+        run_worker(&api, &engine, 2048, receiver);
+        open_result.recv().unwrap().unwrap();
+        retention.recv().unwrap().unwrap();
+        let snapshot = export.recv().unwrap().unwrap();
+        let retained_history = tool_checkpoint_history(&snapshot, &[], &options).unwrap();
+        assert_eq!(retained_history.len(), history.len());
+        for (retained, original) in retained_history.iter().zip(&history) {
+            assert_eq!(retained["role"], original["role"]);
+            assert_eq!(retained["content"], original["content"]);
+            assert!(retained["tool_calls"].is_null());
+        }
+        CREATES.with(|c| assert_eq!(c.get(), 0));
+        PREFILLS.with(|values| assert!(values.borrow().is_empty()));
+
+        // A rejected replacement must not evict or re-prefill the active
+        // native conversation. A no-op update on the original is a probe:
+        // recovery would create another native conversation if it was evicted.
+        CREATES.with(|c| c.set(0));
+        PREFILLS.with(|values| values.borrow_mut().clear());
+        let engine = unsafe { Resource::new(create(), delete, "test") }.unwrap();
+        let (sender, receiver) = mpsc::channel();
+        let (opened, original) = mpsc::channel();
+        sender
+            .send(Command::Open(
+                checkpoint_options(),
+                vec![],
+                OpenPreparation::Eager,
+                opened,
+            ))
+            .unwrap();
+        let (opened, replacement) = mpsc::channel();
+        sender
+            .send(Command::Open(
+                checkpoint_options(),
+                vec![],
+                OpenPreparation::OnRestoreOrSend,
+                opened,
+            ))
+            .unwrap();
+        let (restored, invalid) = mpsc::channel();
+        sender
+            .send(Command::ToolCheckpoint(
+                2,
+                Some("invalid".into()),
+                None,
+                restored,
+            ))
+            .unwrap();
+        sender.send(Command::Close(2)).unwrap();
+        let (changed, original_ready) = mpsc::channel();
+        sender.send(Command::Thinking(1, false, changed)).unwrap();
+        sender.send(Command::Shutdown).unwrap();
+        run_worker(&api, &engine, 2048, receiver);
+        assert_eq!(original.recv().unwrap().unwrap(), 1);
+        assert_eq!(replacement.recv().unwrap().unwrap(), 2);
+        assert!(invalid.recv().unwrap().is_err());
+        original_ready.recv().unwrap().unwrap();
+        CREATES.with(|c| assert_eq!(c.get(), 1));
+        PREFILLS.with(|values| assert_eq!(*values.borrow(), vec![true]));
+    }
     fn completed_tool_history() -> Vec<serde_json::Value> {
         vec![
             serde_json::json!({"role":"user","content":[{"type":"text","text":"read clock"}]}),
@@ -2727,6 +3754,7 @@ mod tests {
             tools: vec![],
             tools_enabled: true,
             pending: vec![],
+            compaction: false,
         };
         chat.record_content(
             encode_input(&CoreMessage::text("question")),
@@ -2766,6 +3794,7 @@ mod tests {
             tools: vec![tool()],
             tools_enabled: true,
             pending: vec![],
+            compaction: false,
         };
         let before = chat.history.clone();
         validate_tool_switch(&chat, false).unwrap();
@@ -2807,6 +3836,7 @@ mod tests {
             tools: vec![tool()],
             tools_enabled: false,
             pending: vec![],
+            compaction: false,
         };
         chat.options.thinking = true;
         let old_history = chat.history.clone();
@@ -2847,6 +3877,7 @@ mod tests {
             tools: vec![tool()],
             tools_enabled: false,
             pending: vec![],
+            compaction: false,
         };
         import_chat_state(&mut chat, messages.clone()).unwrap();
         for (actual, expected) in chat.history.iter().zip(&messages) {
@@ -2922,6 +3953,7 @@ mod tests {
             tools: vec![tool()],
             tools_enabled: true,
             pending: vec![],
+            compaction: false,
         };
         let before = chat.history.clone();
         let changed = reconfiguration_options(
@@ -3260,6 +4292,7 @@ mod tests {
             tools: vec![],
             tools_enabled: true,
             pending: vec![],
+            compaction: false,
         };
         chat.record(encoded.clone(), "answer");
         assert_eq!(chat.history[0], encoded);
@@ -3368,6 +4401,7 @@ mod tests {
                     tools: vec![],
                     tools_enabled: true,
                     pending: vec![],
+                    compaction: false,
                 },
             );
         }
@@ -3404,6 +4438,29 @@ mod tests {
         }
     }
     #[test]
+    fn kernel_batch_is_optional_validated_and_applied_without_native_engine() {
+        unsafe extern "C" fn set(settings: *mut ffi::LiteRtLmEngineSettings, size: i32) {
+            *settings.cast::<i32>() = size;
+        }
+        let mut observed = 0i32;
+        let settings = (&mut observed as *mut i32).cast();
+        unsafe {
+            configure_kernel_batch(None, settings, None).unwrap();
+            assert!(configure_kernel_batch(None, settings, Some(2)).is_err());
+            for invalid in [0, u32::MAX] {
+                assert!(configure_kernel_batch(Some(set), settings, Some(invalid)).is_err());
+            }
+            assert_eq!(observed, 0);
+            configure_kernel_batch(Some(set), settings, Some(2)).unwrap();
+            assert_eq!(observed, 2);
+        }
+        let provider = LiteRtLmProvider::from_bundled(2048).unwrap();
+        assert!(provider.kernel_batch_size.is_none());
+        assert!(provider.with_kernel_batch_size(None).is_ok());
+        let provider = LiteRtLmProvider::from_bundled(2048).unwrap();
+        assert!(provider.with_kernel_batch_size(Some(2)).is_err()); // CPU never accepts a GPU hint.
+    }
+    #[test]
     fn preserves_text_boundaries_without_inserting_newlines() {
         assert_eq!(parse_reply(r#"{"role":"assistant","content":[{"type":"text","text":"hello "},{"type":"text","text":"world"}]}"#).unwrap(), "hello world");
     }
@@ -3415,6 +4472,138 @@ mod tests {
             assert_eq!(provider.context_tokens, expected);
             assert!(provider.cache_directory.is_none());
         }
+    }
+
+    #[test]
+    fn prefill_extension_is_explicit_and_old_bundles_remain_usable() {
+        let provider = LiteRtLmProvider::from_bundled(2048).unwrap();
+        assert!(!provider.api.2);
+        let has_extension = provider.api.1.is_some();
+        let provider = provider.with_prefill_on_init(false).unwrap();
+        assert!(!provider.api.2);
+        let result = provider.with_prefill_on_init(true);
+        if has_extension {
+            assert!(result.unwrap().api.2);
+        } else {
+            assert!(
+                matches!(result, Err(CoreError::BackendFailure(message)) if message == "prefill-on-init-unsupported:litertlm")
+            );
+        }
+    }
+
+    #[test]
+    fn speculative_decoding_is_opt_in_and_missing_symbols_fail_explicitly() {
+        let mut provider = LiteRtLmProvider::from_bundled(2048).unwrap();
+        assert_eq!(provider.speculative_decoding, None);
+        provider.api = Arc::new(Api(
+            provider.api.0.clone(),
+            provider.api.1,
+            false,
+            None,
+            false,
+            None,
+            None,
+            None,
+        ));
+        let provider = provider.with_speculative_decoding(None).unwrap();
+        for enabled in [true, false] {
+            let provider = LiteRtLmProvider {
+                api: provider.api.clone(),
+                descriptor: provider.descriptor.clone(),
+                context_tokens: 2048,
+                cache_directory: None,
+                backend: LiteRtLmBackend::Cpu,
+                dispatch_directory: None,
+                speculative_decoding: None,
+                kernel_batch_size: None,
+            };
+            assert!(matches!(provider.with_speculative_decoding(Some(enabled)),
+                Err(CoreError::BackendFailure(code)) if code == "speculative-decoding-unsupported:litertlm"));
+        }
+    }
+
+    #[test]
+    fn performance_diagnostics_require_explicit_opt_in_and_exports() {
+        let mut provider = LiteRtLmProvider::from_bundled(2048).unwrap();
+        assert!(!provider.api.5.is_some_and(|value| value.enabled));
+        provider.api = Arc::new(Api(
+            provider.api.0.clone(),
+            provider.api.1,
+            provider.api.2,
+            provider.api.3,
+            provider.api.4,
+            None,
+            None,
+            None,
+        ));
+        let provider = provider.with_performance_diagnostics(false).unwrap();
+        assert!(
+            matches!(provider.with_performance_diagnostics(true), Err(CoreError::BackendFailure(code)) if code == "performance-diagnostics-unsupported:litertlm")
+        );
+    }
+
+    #[test]
+    fn model_without_mtp_is_rejected_before_engine_creation() {
+        unsafe extern "C" fn set(settings: *mut ffi::LiteRtLmEngineSettings, enabled: bool) {
+            *settings.cast::<bool>() = enabled;
+        }
+        unsafe extern "C" fn load(_: *const std::ffi::c_char) -> *mut std::ffi::c_void {
+            Box::into_raw(Box::new(false)).cast()
+        }
+        unsafe extern "C" fn delete(info: *mut std::ffi::c_void) {
+            drop(Box::from_raw(info.cast::<bool>()));
+        }
+        unsafe extern "C" fn supports(info: *mut std::ffi::c_void) -> bool {
+            *info.cast::<bool>()
+        }
+        let mut provider = LiteRtLmProvider::from_bundled(2048).unwrap();
+        provider.api = Arc::new(Api(
+            provider.api.0.clone(),
+            provider.api.1,
+            false,
+            Some(SpeculativeApi {
+                set,
+                load,
+                delete,
+                supports,
+            }),
+            false,
+            None,
+            None,
+            None,
+        ));
+        let provider = provider.with_speculative_decoding(Some(true)).unwrap();
+        let mut selected = false;
+        for enabled in [true, false] {
+            unsafe {
+                configure_speculation(
+                    &provider.api,
+                    (&mut selected as *mut bool).cast(),
+                    Some(enabled),
+                )
+                .unwrap();
+            }
+            assert_eq!(selected, enabled);
+        }
+        unsafe {
+            configure_speculation(&provider.api, std::ptr::null_mut(), None).unwrap();
+        }
+        let path = std::env::current_exe().unwrap();
+        assert!(!provider.supports_speculative_decoding(&path).unwrap());
+        let request = ModelRequest {
+            format: ModelFormat::LiteRtLm,
+            platform: current_platform().unwrap(),
+            input_modalities: [InputModality::Text].into(),
+            thinking: false,
+            tools: false,
+            preferred_provider: None,
+        };
+        assert!(matches!(provider.load(&request, &path),
+            Err(CoreError::BackendFailure(code)) if code == "speculative-decoding-model-unsupported"));
+        assert!(matches!(
+            provider.supports_speculative_decoding(Path::new("relative.litertlm")),
+            Err(CoreError::InvalidModelPath)
+        ));
     }
 
     #[test]

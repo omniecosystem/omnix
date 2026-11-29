@@ -85,19 +85,21 @@ pub struct Reply {
     pub sources: Vec<ContextSource>,
 }
 
-/// Owns native modules, not Dart handles. Register providers once, then use
-/// this facade to load models and open coordinated conversations.
+type ModelIdentity = (
+    std::path::PathBuf,
+    u64,
+    Option<std::time::SystemTime>,
+    String,
+);
+
+/// Owns native modules. Register providers once, then load models and open conversations.
 pub struct Omnix {
     core: RuntimeRegistry,
     admission: crate::core::execution::ExecutionAdmission,
     admission_wait: std::time::Duration,
     context: Option<std::sync::Arc<dyn ContextProvider>>,
-    models: crate::core::ownership::ModelPool<(
-        std::path::PathBuf,
-        u64,
-        Option<std::time::SystemTime>,
-        String,
-    )>,
+    models: crate::core::ownership::ModelPool<ModelIdentity>,
+    retained_model: Option<std::sync::Mutex<Option<(ModelIdentity, Model)>>>,
 }
 impl Omnix {
     #[cfg(feature = "knowledge-local")]
@@ -116,11 +118,18 @@ impl Omnix {
             admission: admission.clone(),
             admission_wait: std::time::Duration::ZERO,
             context: None,
+            retained_model: None,
             models: crate::core::ownership::ModelPool::with_admission(
                 admission,
                 std::time::Duration::ZERO,
             ),
         }
+    }
+    /// Retains the last loaded model until explicit pressure release or engine drop.
+    /// The host must bound the lifetime of an idle engine lease.
+    pub fn with_model_retention(mut self) -> Self {
+        self.retained_model = Some(std::sync::Mutex::new(None));
+        self
     }
     pub fn with_knowledge(mut self, context: impl ContextProvider + 'static) -> Self {
         self.context = Some(std::sync::Arc::new(context));
@@ -143,6 +152,12 @@ impl Omnix {
     /// Responds to a host resource-pressure signal without closing conversations.
     /// Chat leases are owned by consumers; the pool itself holds weak references.
     pub fn release_idle_resources(&self) -> Result<IdleResourceReport, SessionError> {
+        if let Some(retained) = &self.retained_model {
+            retained
+                .lock()
+                .map_err(|_| CoreError::BackendFailure("model-retention-unavailable".into()))?
+                .take();
+        }
         let knowledge = match &self.context {
             Some(context) => context.release_idle()?,
             None => IdleRelease::NotRegistered,
@@ -200,10 +215,35 @@ impl Omnix {
             metadata.modified().ok(),
             format!("{request:?}"),
         );
-        Ok(Model(Box::new(
-            self.models
-                .acquire(key, || self.core.load(request, &path))?,
-        )))
+        let mut retained = self
+            .retained_model
+            .as_ref()
+            .map(|retained| {
+                retained
+                    .lock()
+                    .map_err(|_| CoreError::BackendFailure("model-retention-unavailable".into()))
+            })
+            .transpose()?;
+        if let Some(slot) = &mut retained {
+            if slot.as_ref().is_some_and(|(previous, _)| previous != &key) {
+                slot.take();
+            }
+        }
+        let model = self
+            .models
+            .acquire(key.clone(), || self.core.load(request, &path))?;
+        if let Some(slot) = &mut retained {
+            if slot.is_none() {
+                **slot = Some((
+                    key.clone(),
+                    Model(Box::new(
+                        self.models
+                            .acquire(key, || self.core.load(request, &path))?,
+                    )),
+                ));
+            }
+        }
+        Ok(Model(Box::new(model)))
     }
     pub fn start_session(
         &self,
@@ -309,6 +349,9 @@ impl Session {
     }
     pub fn set_thinking(&mut self, enabled: bool) -> Result<(), SessionError> {
         Ok(self.conversation.set_thinking(enabled)?)
+    }
+    pub fn configure_compaction(&mut self, enabled: bool) -> Result<(), SessionError> {
+        Ok(self.conversation.configure_compaction(enabled)?)
     }
     pub fn configure_context(
         &mut self,
@@ -439,7 +482,8 @@ impl Session {
             knowledge,
             Box::new(move |event| match event {
                 crate::core::ConversationDelta::Text(text) => consumer(text),
-                crate::core::ConversationDelta::Reasoning(_) => true,
+                crate::core::ConversationDelta::Reasoning(_)
+                | crate::core::ConversationDelta::Progress(_) => true,
             }),
             cancel,
         )
@@ -644,94 +688,110 @@ mod tests {
                 Ok(Box::new(ModelImpl))
             }
         }
-        let loads = Arc::new(AtomicUsize::new(0));
-        let mut registry = RuntimeRegistry::default();
-        registry
-            .register(Box::new(Provider(
-                ProviderDescriptor {
-                    id: "test".into(),
-                    priority: 0,
-                    formats: [ModelFormat::LiteRtLm].into(),
-                    platforms: [TargetPlatform::Windows].into(),
-                    input_modalities: [InputModality::Text].into(),
-                    thinking: false,
-                    tools: false,
-                },
-                loads.clone(),
-            )))
-            .unwrap();
-        let admission = crate::core::execution::ExecutionAdmission::new(1, 0).unwrap();
-        let engine = Omnix::new(registry)
-            .with_execution_admission(admission.clone(), std::time::Duration::ZERO)
-            .with_knowledge(Context);
-        let request = ModelRequest {
-            format: ModelFormat::LiteRtLm,
-            platform: TargetPlatform::Windows,
-            input_modalities: [InputModality::Text].into(),
-            thinking: false,
-            tools: false,
-            preferred_provider: None,
-        };
-        let file = tempfile::NamedTempFile::new().unwrap();
-        let first = engine.load_model(&request, file.path()).unwrap();
-        let second = engine.load_model(&request, file.path()).unwrap();
-        use crate::core::embedding::{EmbeddingModel, EmbeddingTask};
-        let mut encoder = engine
-            .load_embedding(|| {
-                Ok(Encoder(crate::core::embedding::EmbeddingProfile {
-                    id: "test".into(),
-                    dimension: 2,
-                }))
-            })
-            .unwrap();
-        assert_eq!(loads.load(Ordering::SeqCst), 1);
-        let options = ConversationOptions {
-            thinking: false,
-            system_prompt: None,
-            max_output_tokens: 16,
-            sampling: None,
-        };
-        let mut chat = engine.start_session(&first, options.clone()).unwrap();
-        let mut other = engine.start_session(&second, options).unwrap();
-        let permit = admission
-            .acquire(
-                &std::sync::atomic::AtomicBool::new(false),
-                std::time::Duration::ZERO,
-            )
-            .unwrap();
-        assert!(matches!(chat.send("not committed", KnowledgeUse::Disabled),
+        for retain in [false, true] {
+            let loads = Arc::new(AtomicUsize::new(0));
+            let mut registry = RuntimeRegistry::default();
+            registry
+                .register(Box::new(Provider(
+                    ProviderDescriptor {
+                        id: "test".into(),
+                        priority: 0,
+                        formats: [ModelFormat::LiteRtLm].into(),
+                        platforms: [TargetPlatform::Windows].into(),
+                        input_modalities: [InputModality::Text].into(),
+                        thinking: false,
+                        tools: false,
+                    },
+                    loads.clone(),
+                )))
+                .unwrap();
+            let admission = crate::core::execution::ExecutionAdmission::new(1, 0).unwrap();
+            let engine = Omnix::new(registry)
+                .with_execution_admission(admission.clone(), std::time::Duration::ZERO)
+                .with_knowledge(Context);
+            let engine = if retain {
+                engine.with_model_retention()
+            } else {
+                engine
+            };
+            let request = ModelRequest {
+                format: ModelFormat::LiteRtLm,
+                platform: TargetPlatform::Windows,
+                input_modalities: [InputModality::Text].into(),
+                thinking: false,
+                tools: false,
+                preferred_provider: None,
+            };
+            let file = tempfile::NamedTempFile::new().unwrap();
+            let first = engine.load_model(&request, file.path()).unwrap();
+            let second = engine.load_model(&request, file.path()).unwrap();
+            use crate::core::embedding::{EmbeddingModel, EmbeddingTask};
+            let mut encoder = engine
+                .load_embedding(|| {
+                    Ok(Encoder(crate::core::embedding::EmbeddingProfile {
+                        id: "test".into(),
+                        dimension: 2,
+                    }))
+                })
+                .unwrap();
+            assert_eq!(loads.load(Ordering::SeqCst), 1);
+            let options = ConversationOptions {
+                thinking: false,
+                system_prompt: None,
+                max_output_tokens: 16,
+                sampling: None,
+            };
+            let mut chat = engine.start_session(&first, options.clone()).unwrap();
+            let mut other = engine.start_session(&second, options).unwrap();
+            let permit = admission
+                .acquire(
+                    &std::sync::atomic::AtomicBool::new(false),
+                    std::time::Duration::ZERO,
+                )
+                .unwrap();
+            assert!(matches!(chat.send("not committed", KnowledgeUse::Disabled),
             Err(SessionError::Core(CoreError::BackendFailure(code))) if code == "execution-busy"));
-        assert!(
-            matches!(encoder.generate_embedding("query", EmbeddingTask::RetrievalQuery), Err(CoreError::BackendFailure(code)) if code == "execution-busy")
-        );
-        assert!(
-            matches!(engine.load_embedding(|| -> Result<Encoder, CoreError> { panic!("rejected encoder must not load") }), Err(SessionError::Core(CoreError::BackendFailure(code))) if code == "execution-busy")
-        );
-        assert!(chat.history().unwrap().is_empty());
-        assert!(other.history().unwrap().is_empty());
-        drop(permit);
-        assert_eq!(
-            encoder
-                .generate_embedding("document", EmbeddingTask::RetrievalDocument)
-                .unwrap(),
-            [1.0, 0.0]
-        );
-        drop(first);
-        drop(second);
-        chat.send("private question", KnowledgeUse::Disabled)
-            .unwrap();
-        assert!(other.history().unwrap().is_empty());
-        let retained = engine.load_model(&request, file.path()).unwrap();
-        assert_eq!(loads.load(Ordering::SeqCst), 1);
-        drop(retained);
-        drop(chat);
-        assert_eq!(
-            other.send("reset", KnowledgeUse::Required).unwrap().sources[0].title,
-            "Manual"
-        );
-        drop(other);
-        let _reloaded = engine.load_model(&request, file.path()).unwrap();
-        assert_eq!(loads.load(Ordering::SeqCst), 2);
+            assert!(
+                matches!(encoder.generate_embedding("query", EmbeddingTask::RetrievalQuery), Err(CoreError::BackendFailure(code)) if code == "execution-busy")
+            );
+            assert!(
+                matches!(engine.load_embedding(|| -> Result<Encoder, CoreError> { panic!("rejected encoder must not load") }), Err(SessionError::Core(CoreError::BackendFailure(code))) if code == "execution-busy")
+            );
+            assert!(chat.history().unwrap().is_empty());
+            assert!(other.history().unwrap().is_empty());
+            drop(permit);
+            assert_eq!(
+                encoder
+                    .generate_embedding("document", EmbeddingTask::RetrievalDocument)
+                    .unwrap(),
+                [1.0, 0.0]
+            );
+            drop(first);
+            drop(second);
+            chat.send("private question", KnowledgeUse::Disabled)
+                .unwrap();
+            assert!(other.history().unwrap().is_empty());
+            let retained = engine.load_model(&request, file.path()).unwrap();
+            assert_eq!(loads.load(Ordering::SeqCst), 1);
+            drop(retained);
+            drop(chat);
+            assert_eq!(
+                other.send("reset", KnowledgeUse::Required).unwrap().sources[0].title,
+                "Manual"
+            );
+            drop(other);
+            let reloaded = engine.load_model(&request, file.path()).unwrap();
+            let expected = if retain { 1 } else { 2 };
+            assert_eq!(loads.load(Ordering::SeqCst), expected);
+            drop(reloaded);
+            engine.release_idle_resources().unwrap();
+            let after_pressure = engine.load_model(&request, file.path()).unwrap();
+            assert_eq!(loads.load(Ordering::SeqCst), expected + 1);
+            drop(after_pressure);
+            file.as_file().set_len(8).unwrap();
+            let _changed = engine.load_model(&request, file.path()).unwrap();
+            assert_eq!(loads.load(Ordering::SeqCst), expected + 2);
+        }
     }
     #[test]
     fn indexing_is_opt_in_for_custom_context_providers() {

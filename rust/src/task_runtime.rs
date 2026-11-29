@@ -7,6 +7,8 @@ use crate::{
 use serde_json::{json, Value};
 use std::path::Path;
 const KEY: &str = "event-tasks-v2";
+#[path = "task_archive.rs"]
+mod archive;
 fn text<'a>(v: &'a Value, key: &str, max: usize) -> Result<&'a str, String> {
     v[key]
         .as_str()
@@ -174,6 +176,123 @@ fn resolve_proposal(request: &mut Value) -> Result<(), String> {
     validate_inputs(&request["task"], request.get("schemas"))
 }
 
+fn check_source_epoch(catalogue: &Value, source: &str, epoch: &str) -> Result<(), String> {
+    if catalogue["sourceEpochs"][source].as_str() != Some(epoch) {
+        return Err("Source epoch changed; event admission deferred".into());
+    }
+    Ok(())
+}
+fn load_bursts(catalogue: &Value) -> Result<crate::workflow::events::BurstQueue, String> {
+    match catalogue.get("burstBuffer") {
+        Some(value) => crate::workflow::events::BurstQueue::decode(value.clone()),
+        None => Ok(Default::default()),
+    }
+}
+fn admit_event(
+    store: &WorkflowStore,
+    catalogue: &mut Value,
+    event: Value,
+    selected: Option<String>,
+) -> Result<Value, String> {
+    let id = identifier(&event, "id")?;
+    metadata(&event["metadata"])?;
+    if let Some(existing) = catalogue["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["event"]["id"] == id && e["event"]["source"] == event["source"])
+    {
+        if existing["event"] != event {
+            return Err("Event identity reused with different content".into());
+        }
+        return Ok(json!({"status":"succeeded","duplicate":true,"jobs":existing["jobs"]}));
+    }
+    if let Some(existing) = archive::receipt(store, &event)? {
+        if existing["event"] != event {
+            return Err("Event identity reused with different content".into());
+        }
+        return Ok(
+            json!({"status":"succeeded","duplicate":true,"archived":true,"jobs":existing["jobs"]}),
+        );
+    }
+    let mut jobs = Vec::new();
+    for task in catalogue["tasks"].as_array().unwrap() {
+        let mut definition = task.clone();
+        definition
+            .as_object_mut()
+            .ok_or("Invalid saved task")?
+            .remove("enabled");
+        validate_task(&definition)?;
+        let trigger = &task["trigger"];
+        if task["enabled"] != true {
+            continue;
+        }
+        if let Some(task_id) = &selected {
+            if task["id"] != *task_id {
+                continue;
+            }
+        } else if trigger["source"] != event["source"]
+            || trigger["kind"] != event["kind"]
+            || trigger["match"]
+                .as_object()
+                .unwrap()
+                .iter()
+                .any(|(key, value)| event["metadata"].get(key) != Some(value))
+        {
+            continue;
+        }
+        let steps = plan(task, Some(&event))?;
+        let job = Progress {
+            version: if steps.iter().any(|step| !step.output_bindings.is_empty()) {
+                2
+            } else {
+                1
+            },
+            // Length-prefix prevents ambiguous task/event concatenations.
+            id: format!(
+                "event-{}-{}-{id}",
+                identifier(task, "id")?.len(),
+                identifier(task, "id")?
+            ),
+            cancelled: false,
+            steps,
+        };
+        job.validate()?;
+        if archive::job(store, &job.id)?.is_some() {
+            return Err(
+                "Job identity already belongs to another event; use a distinct event id".into(),
+            );
+        }
+        // Event deduplication includes the source, but persisted job IDs
+        // predate that scope. Reject aliases without rewriting checkpoints.
+        for admitted in catalogue["events"].as_array().unwrap() {
+            if admitted["jobs"]
+                .as_array()
+                .ok_or("Invalid saved jobs")?
+                .iter()
+                .any(|saved| saved["id"] == job.id)
+            {
+                return Err(
+                    "Job identity already belongs to another event; use a distinct event id".into(),
+                );
+            }
+        }
+        jobs.push(serde_json::to_value(job).map_err(|_| "Job encoding failed")?);
+    }
+    if jobs.is_empty() {
+        if selected.is_some() {
+            return Err("Accepted enabled task not found; no run was queued".into());
+        }
+        return Ok(json!({"status":"ignored","jobs":[]}));
+    }
+    let events = catalogue["events"].as_array_mut().unwrap();
+    if events.len() >= 128 {
+        return Err("Event inbox full; no event accepted".into());
+    }
+    events.push(json!({"event":event,"jobs":jobs}));
+    Ok(json!({"status":"succeeded","duplicate":false,"jobs":jobs}))
+}
+
 // Optional for older headless callers. Current consumers supply their schemas
 // separately from model-generated plans; values bound at run time are checked
 // again by the registered executor after binding resolution.
@@ -329,7 +448,20 @@ pub fn command(path: &Path, raw: &str) -> Result<String, String> {
             .to_string());
         }
     }
-    let mut store = WorkflowStore::open(path)?;
+    // Presentation reads must not acquire or preempt a live workflow owner.
+    // Initial creation/migration still uses the exclusive writer path.
+    let read_only = matches!(request["operation"].as_str(), Some("list" | "history"));
+    let mut store = if read_only && path.exists() {
+        match WorkflowStore::open_read_only(path) {
+            Ok(reader) => reader,
+            Err(reason) if reason == "Workflow read schema migration required" => {
+                WorkflowStore::open(path)?
+            }
+            Err(reason) => return Err(reason),
+        }
+    } else {
+        WorkflowStore::open(path)?
+    };
     let mut catalogue: Value = match store.read(KEY)? {
         Some(raw) => serde_json::from_str(&raw).map_err(|_| "Invalid task catalogue")?,
         None => {
@@ -351,7 +483,130 @@ pub fn command(path: &Path, raw: &str) -> Result<String, String> {
     if !catalogue["proposals"].is_array() {
         return Err("Invalid proposal catalogue".into());
     }
-    let response = match text(&request, "operation", 32)? {
+    let operation = text(&request, "operation", 32)?;
+    if matches!(
+        operation,
+        "event" | "start" | "flush_events" | "archive_completed"
+    ) {
+        archive::completed(&mut store, &mut catalogue)?;
+    }
+    let response = match operation {
+        "archive_completed" => {
+            return Ok(json!({"status":"succeeded","executionStarted":false}).to_string())
+        }
+        "history" => return Ok(archive::page(&store, &request)?.to_string()),
+        "buffer_event" => {
+            let event: crate::workflow::events::SourceEvent =
+                serde_json::from_value(request["event"].clone())
+                    .map_err(|_| "Invalid buffered event")?;
+            metadata(
+                &serde_json::to_value(&event.metadata).map_err(|_| "Invalid event metadata")?,
+            )?;
+            if request.get("source_epoch").is_some() {
+                check_source_epoch(
+                    &catalogue,
+                    &event.source,
+                    text(&request, "source_epoch", 80)?,
+                )?;
+            }
+            let matched = catalogue["tasks"].as_array().unwrap().iter().any(|task| {
+                task["enabled"] == true
+                    && task["trigger"]["source"] == event.source
+                    && task["trigger"]["kind"] == event.kind
+                    && task["trigger"]["match"].as_object().is_some_and(|filters| {
+                        filters
+                            .iter()
+                            .all(|(k, v)| event.metadata.get(k) == Some(v))
+                    })
+            });
+            if !matched {
+                return Ok(
+                    json!({"status":"ignored","buffered":false,"executionStarted":false})
+                        .to_string(),
+                );
+            }
+            let mut queue = load_bursts(&catalogue)?;
+            let policy = if request.get("policy").is_some() {
+                serde_json::from_value(request["policy"].clone())
+                    .map_err(|_| "Invalid burst policy")?
+            } else {
+                Default::default()
+            };
+            let buffered = match queue.push(
+                event,
+                policy,
+                request["now_ms"].as_u64().ok_or("Missing host time")?,
+            ) {
+                Ok(buffered) => buffered,
+                Err(error) if error == "Burst buffer full; event not accepted" => {
+                    return Ok(json!({"status":"backpressure","code":"BURST_BUFFER_FULL","executionStarted":false}).to_string());
+                }
+                Err(error) => return Err(error),
+            };
+            let due = queue.next_due_ms();
+            catalogue["burstBuffer"] = queue.snapshot()?;
+            json!({"status":"succeeded","buffered":buffered,"nextDueMs":due,"executionStarted":false})
+        }
+        "flush_events" => {
+            if request.get("source_epoch").is_some() || request.get("source").is_some() {
+                check_source_epoch(
+                    &catalogue,
+                    text(&request, "source", 80)?,
+                    text(&request, "source_epoch", 80)?,
+                )?;
+            }
+            let mut queue = load_bursts(&catalogue)?;
+            let events = queue.drain_due(
+                request["now_ms"].as_u64().ok_or("Missing host time")?,
+                request["limit"]
+                    .as_u64()
+                    .unwrap_or(1)
+                    .try_into()
+                    .map_err(|_| "Invalid flush limit")?,
+            )?;
+            let mut results = Vec::new();
+            for event in events {
+                match admit_event(&store, &mut catalogue, event, None) {
+                    Ok(result) => results.push(result),
+                    Err(error) if error == "Event inbox full; no event accepted" => {
+                        // No new admissions have committed: all drained bursts
+                        // remain durable. Hosts can execute existing jobs first.
+                        return Ok(json!({"status":"backpressure","code":"EVENT_INBOX_FULL","executionStarted":false}).to_string());
+                    }
+                    Err(error) => return Err(error),
+                }
+            }
+            let due = queue.next_due_ms();
+            catalogue["burstBuffer"] = queue.snapshot()?;
+            json!({"status":"succeeded","admissions":results,"nextDueMs":due,"executionStarted":false})
+        }
+        "synchronize_source" => {
+            let source = text(&request, "source", 80)?.to_owned();
+            let epoch = text(&request, "epoch", 80)?.to_owned();
+            if catalogue.get("sourceEpochs").is_none() {
+                catalogue["sourceEpochs"] = json!({});
+            }
+            let epochs = catalogue["sourceEpochs"]
+                .as_object()
+                .ok_or("Invalid source epochs")?;
+            if epochs.len() >= 16 && !epochs.contains_key(&source) {
+                return Err("Source epoch limit reached".into());
+            }
+            let changed = epochs.get(&source).and_then(Value::as_str) != Some(epoch.as_str());
+            if changed {
+                let mut queue = load_bursts(&catalogue)?;
+                queue.discard_source(&source);
+                catalogue["burstBuffer"] = queue.snapshot()?;
+                catalogue["sourceEpochs"][&source] = json!(epoch);
+            }
+            json!({"status":"succeeded","changed":changed,"executionStarted":false,"existingJobsCancelled":false})
+        }
+        "discard_events" => {
+            let mut queue = load_bursts(&catalogue)?;
+            queue.discard_source(text(&request, "source", 80)?);
+            catalogue["burstBuffer"] = queue.snapshot()?;
+            json!({"status":"succeeded","executionStarted":false})
+        }
         "inspect" => {
             let id = request["id"]
                 .as_str()
@@ -402,7 +657,7 @@ pub fn command(path: &Path, raw: &str) -> Result<String, String> {
                     let mut summary = json!({"id":task_id,"goal":goal.chars().take(512).collect::<String>(),"goalTruncated":goal.chars().count()>512,"phase":phase,
                         "futureTriggersEnabled":phase == "Accepted" && task["enabled"] == true,
                         "jobsTotal":total,"completedJobs":completed,"jobStateCounts":states,"failureCategories":failures,"jobs":jobs,
-                        "jobsOmitted":total-jobs.len()});
+                        "jobsOmitted":total-jobs.len(),"jobsScope":"activeInbox","archivedHistoryAvailable":true});
                     if !id.is_empty() {
                         summary["trigger"] = task["trigger"].clone();
                         // Acceptance review needs the actual arguments and event
@@ -440,6 +695,13 @@ pub fn command(path: &Path, raw: &str) -> Result<String, String> {
                 "evidence":"Saved admission and durable checkpoints only; RunningCheckpoint does not confirm a live worker. Job completion does not mean a recurring task has ended."}).to_string());
         }
         "list" => {
+            let history = archive::page(&store, &json!({}))?;
+            catalogue["archivedEvents"] = history["events"].clone();
+            catalogue["archiveNextBefore"] = history["nextBefore"].clone();
+            // Keep recent successful results discoverable even after many failures.
+            let successful = archive::page(&store, &json!({"successfulOnly":true}))?;
+            catalogue["archivedSuccessfulEvents"] = successful["events"].clone();
+            catalogue["archiveSuccessfulNextBefore"] = successful["nextBefore"].clone();
             // The immutable admission receipt is not execution evidence.
             // Surface the separately committed Workflow checkpoints when present.
             for event in catalogue["events"].as_array_mut().unwrap() {
@@ -462,7 +724,11 @@ pub fn command(path: &Path, raw: &str) -> Result<String, String> {
                 .iter()
                 .flat_map(|event| event["jobs"].as_array().into_iter().flatten())
                 .find(|job| job["id"] == id)
-                .ok_or("Admitted job not found")?;
+                .cloned();
+            let job = match job {
+                Some(job) => job,
+                None => archive::job(&store, id)?.ok_or("Admitted job not found")?,
+            };
             // Returning the original definition lets Workflow check identity and
             // resume its own checkpoint, rather than replaying the admission copy.
             return Ok(job.to_string());
@@ -537,7 +803,7 @@ pub fn command(path: &Path, raw: &str) -> Result<String, String> {
             catalogue["proposals"].as_array_mut().unwrap().remove(index);
             json!({"status":"succeeded","task":task,"accepted":true,"executionStarted":false})
         }
-        "create" => {
+        "create" | "replace" => {
             let mut task = request["task"].clone();
             validate_task(&task)?;
             validate_inputs(&task, request.get("schemas"))?;
@@ -549,8 +815,10 @@ pub fn command(path: &Path, raw: &str) -> Result<String, String> {
             }
             task["enabled"] = json!(true);
             let tasks = catalogue["tasks"].as_array_mut().unwrap();
-            if let Some(existing) = tasks.iter().find(|t| t["id"] == task["id"]) {
-                if existing != &task {
+            if let Some(existing) = tasks.iter_mut().find(|t| t["id"] == task["id"]) {
+                if request["operation"] == "replace" {
+                    *existing = task.clone();
+                } else if existing != &task {
                     return Err("Task identity already has another definition".into());
                 }
             } else {
@@ -590,89 +858,7 @@ pub fn command(path: &Path, raw: &str) -> Result<String, String> {
             if selected.is_none() && request.get("payload").is_none() {
                 return Err("Event payload is required".into());
             }
-            if let Some(existing) = catalogue["events"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .find(|e| e["event"]["id"] == id && e["event"]["source"] == event["source"])
-            {
-                if existing["event"] != event {
-                    return Err("Event identity reused with different content".into());
-                }
-                return Ok(
-                    json!({"status":"succeeded","duplicate":true,"jobs":existing["jobs"]})
-                        .to_string(),
-                );
-            }
-            let mut jobs = Vec::new();
-            for task in catalogue["tasks"].as_array().unwrap() {
-                let mut definition = task.clone();
-                definition
-                    .as_object_mut()
-                    .ok_or("Invalid saved task")?
-                    .remove("enabled");
-                validate_task(&definition)?;
-                let trigger = &task["trigger"];
-                if task["enabled"] != true {
-                    continue;
-                }
-                if let Some(task_id) = &selected {
-                    if task["id"] != *task_id {
-                        continue;
-                    }
-                } else if trigger["source"] != event["source"]
-                    || trigger["kind"] != event["kind"]
-                    || trigger["match"]
-                        .as_object()
-                        .unwrap()
-                        .iter()
-                        .any(|(key, value)| event["metadata"].get(key) != Some(value))
-                {
-                    continue;
-                }
-                let steps = plan(task, Some(&event))?;
-                let job = Progress {
-                    version: if steps.iter().any(|step| !step.output_bindings.is_empty()) {
-                        2
-                    } else {
-                        1
-                    },
-                    // Length-prefix prevents ambiguous task/event concatenations.
-                    id: format!(
-                        "event-{}-{}-{id}",
-                        identifier(task, "id")?.len(),
-                        identifier(task, "id")?
-                    ),
-                    cancelled: false,
-                    steps,
-                };
-                job.validate()?;
-                // Event deduplication includes the source, but persisted job IDs
-                // predate that scope. Reject aliases without rewriting checkpoints.
-                for admitted in catalogue["events"].as_array().unwrap() {
-                    if admitted["jobs"]
-                        .as_array()
-                        .ok_or("Invalid saved jobs")?
-                        .iter()
-                        .any(|saved| saved["id"] == job.id)
-                    {
-                        return Err("Job identity already belongs to another event; use a distinct event id".into());
-                    }
-                }
-                jobs.push(serde_json::to_value(job).map_err(|_| "Job encoding failed")?);
-            }
-            if jobs.is_empty() {
-                if selected.is_some() {
-                    return Err("Accepted enabled task not found; no run was queued".into());
-                }
-                return Ok(json!({"status":"ignored","jobs":[]}).to_string());
-            }
-            let events = catalogue["events"].as_array_mut().unwrap();
-            if events.len() >= 128 {
-                return Err("Event inbox full; no event accepted".into());
-            }
-            events.push(json!({"event":event,"jobs":jobs}));
-            json!({"status":"succeeded","duplicate":false,"jobs":jobs})
+            admit_event(&store, &mut catalogue, event, selected)?
         }
         _ => return Err("Unknown task operation".into()),
     };
@@ -682,6 +868,341 @@ pub fn command(path: &Path, raw: &str) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn archive_task() -> Value {
+        let mut value = task();
+        value["plan"] =
+            json!([{"id":"inspect","executor":"host_inspect","retry":"SafeToRepeat","input":{}}]);
+        value
+    }
+    #[test]
+    fn list_supplies_a_cursor_for_older_successful_results() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("tasks.sqlite");
+        call(&path, json!({"operation":"create","task":archive_task()})).unwrap();
+        for n in 0..17 {
+            let mut e = event();
+            e["id"] = json!(format!("saved{n}"));
+            let receipt = call(&path, e).unwrap();
+            let mut job: Progress = serde_json::from_value(receipt["jobs"][0].clone()).unwrap();
+            job.steps[0].state = crate::workflow::StepState::Succeeded;
+            job.steps[0].output = Some(json!({"text":"Saved result"}));
+            WorkflowStore::open(&path)
+                .unwrap()
+                .write(&job.id, &serde_json::to_string(&job).unwrap())
+                .unwrap();
+        }
+        call(&path, json!({"operation":"archive_completed"})).unwrap();
+        // Reading saved pages must work while an executor holds the writer lease.
+        let _owner = WorkflowStore::open(&path).unwrap();
+        let list = call(&path, json!({"operation":"list"})).unwrap();
+        assert_eq!(
+            list["archivedSuccessfulEvents"].as_array().unwrap().len(),
+            16
+        );
+        let older=call(&path,json!({"operation":"history","successfulOnly":true,"before":list["archiveSuccessfulNextBefore"]})).unwrap();
+        assert_eq!(older["events"].as_array().unwrap().len(), 1);
+        assert_eq!(older["events"][0]["event"]["id"], "saved0");
+    }
+    #[test]
+    fn terminal_receipts_free_capacity_without_losing_results_or_deduplication() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("tasks.sqlite");
+        call(&path, json!({"operation":"create","task":archive_task()})).unwrap();
+        let mut first = event();
+        first["id"] = json!("first");
+        let admitted = call(&path, first.clone()).unwrap();
+        let original = admitted["jobs"][0].clone();
+        let mut saved: Progress = serde_json::from_value(original.clone()).unwrap();
+        saved.steps[0].state = crate::workflow::StepState::Succeeded;
+        saved.steps[0].output = Some(json!({"text":"Preserved answer"}));
+        for n in 1..128 {
+            let mut next = event();
+            next["id"] = json!(format!("e{n}"));
+            call(&path, next).unwrap();
+        }
+        WorkflowStore::open(&path)
+            .unwrap()
+            .write(&saved.id, &serde_json::to_string(&saved).unwrap())
+            .unwrap();
+        let mut next = event();
+        next["id"] = json!("next");
+        assert_eq!(call(&path, next).unwrap()["status"], "succeeded");
+        let list = call(&path, json!({"operation":"list"})).unwrap();
+        assert_eq!(list["events"].as_array().unwrap().len(), 128);
+        assert_eq!(
+            list["archivedEvents"][0]["jobs"][0]["steps"][0]["output"]["value"]["text"],
+            "Preserved answer"
+        );
+        assert_eq!(call(&path, first.clone()).unwrap()["duplicate"], true);
+        first["payload"] = json!({"different":true});
+        assert!(call(&path, first)
+            .unwrap_err()
+            .contains("different content"));
+        assert_eq!(
+            call(&path, json!({"operation":"job","id":saved.id})).unwrap(),
+            original
+        );
+        let mut alias = event();
+        alias["id"] = json!("first");
+        alias["operation"] = json!("start");
+        alias["taskId"] = json!("task1");
+        assert!(call(&path, alias).unwrap_err().contains("another event"));
+    }
+
+    #[test]
+    fn archive_pagination_never_retires_uncertain_jobs() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("tasks.sqlite");
+        call(&path, json!({"operation":"create","task":archive_task()})).unwrap();
+        for (n, state) in [
+            crate::workflow::StepState::Pending,
+            crate::workflow::StepState::Running,
+            crate::workflow::StepState::NeedsReconciliation,
+            crate::workflow::StepState::Failed,
+            crate::workflow::StepState::Succeeded,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let mut e = event();
+            e["id"] = json!(format!("s{n}"));
+            let r = call(&path, e).unwrap();
+            let mut job: Progress = serde_json::from_value(r["jobs"][0].clone()).unwrap();
+            job.steps[0].state = state.clone();
+            job.steps[0].output = match state {
+                crate::workflow::StepState::Succeeded => Some(json!({"ok":true})),
+                crate::workflow::StepState::Failed => Some(json!({"reason":"failed"})),
+                _ => None,
+            };
+            WorkflowStore::open(&path)
+                .unwrap()
+                .write(&job.id, &serde_json::to_string(&job).unwrap())
+                .unwrap();
+        }
+        call(&path, json!({"operation":"archive_completed"})).unwrap();
+        assert_eq!(
+            call(&path, json!({"operation":"list"})).unwrap()["events"]
+                .as_array()
+                .unwrap()
+                .len(),
+            3
+        );
+        let first = call(&path, json!({"operation":"history","limit":1})).unwrap();
+        assert!(first["nextBefore"].is_number());
+        let second = call(
+            &path,
+            json!({"operation":"history","limit":1,"before":first["nextBefore"]}),
+        )
+        .unwrap();
+        assert_ne!(
+            first["events"][0]["event"]["id"],
+            second["events"][0]["event"]["id"]
+        );
+        assert!(second["nextBefore"].is_null());
+        let successful = call(&path, json!({"operation":"history","successfulOnly":true})).unwrap();
+        assert_eq!(successful["events"].as_array().unwrap().len(), 1);
+        assert_eq!(successful["events"][0]["event"]["id"], "s4");
+    }
+    fn burst_task() -> Value {
+        let mut t = task();
+        t["plan"] = json!([{"id":"inspect","executor":"host_inspect","retry":"SafeToRepeat","input":{},"bindings":{"sample":"/payload/events"}}]);
+        t
+    }
+    fn buffered(id: &str, time: u64) -> Value {
+        json!({"operation":"buffer_event","now_ms":time,"event":{"id":id,"source":"host","kind":"signal","subject":"thread","observed_ms":time,"metadata":{"resource":"A"},"payload":{"value":42}}})
+    }
+    #[test]
+    fn full_inbox_reports_backpressure_without_losing_buffered_events() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("tasks.sqlite");
+        call(&path, json!({"operation":"create","task":burst_task()})).unwrap();
+        for i in 0..128 {
+            let mut e = event();
+            e["id"] = json!(format!("filled{i}"));
+            e["payload"] = json!({"events":[]});
+            call(&path, e).unwrap();
+        }
+        call(&path, buffered("waiting", 0)).unwrap();
+        let before = call(&path, json!({"operation":"list"})).unwrap();
+        let result = call(&path, json!({"operation":"flush_events","now_ms":5000})).unwrap();
+        assert_eq!(result["status"], "backpressure");
+        assert_eq!(result["code"], "EVENT_INBOX_FULL");
+        assert_eq!(result["executionStarted"], false);
+        assert_eq!(call(&path, json!({"operation":"list"})).unwrap(), before);
+        let id = before["events"][0]["jobs"][0]["id"].clone();
+        assert!(call(&path, json!({"operation":"job","id":id})).is_ok());
+    }
+
+    #[test]
+    fn full_burst_buffer_retains_existing_references_and_rejects_new_admission() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("tasks.sqlite");
+        call(&path, json!({"operation":"create","task":burst_task()})).unwrap();
+        for i in 0..32 {
+            let mut e = buffered(&format!("waiting{i}"), 0);
+            e["event"]["subject"] = json!(format!("subject{i}"));
+            e["policy"] = json!({"debounce_ms":5000,"max_delay_ms":30000,"max_events":1});
+            call(&path, e).unwrap();
+        }
+        let before = call(&path, json!({"operation":"list"})).unwrap();
+        let mut e = buffered("overflow", 0);
+        e["policy"] = json!({"debounce_ms":5000,"max_delay_ms":30000,"max_events":1});
+        let result = call(&path, e).unwrap();
+        assert_eq!(result["code"], "BURST_BUFFER_FULL");
+        assert_eq!(result["status"], "backpressure");
+        assert_eq!(call(&path, json!({"operation":"list"})).unwrap(), before);
+    }
+    #[test]
+    fn replacing_a_standing_instruction_preserves_admitted_job_definition() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("tasks.sqlite");
+        call(&path, json!({"operation":"create","task":task()})).unwrap();
+        let receipt = call(&path, event()).unwrap();
+        let id = receipt["jobs"][0]["id"].clone();
+        call(&path, json!({"operation":"stop","id":"task1"})).unwrap();
+        let mut updated = task();
+        updated["plan"][1]["input"]["level"] = json!(9);
+        call(&path, json!({"operation":"replace","task":updated})).unwrap();
+        assert_eq!(
+            call(&path, json!({"operation":"job","id":id})).unwrap()["steps"][1]["input"]["level"],
+            3
+        );
+        let mut next = event();
+        next["id"] = json!("next");
+        assert_eq!(
+            call(&path, next).unwrap()["jobs"][0]["steps"][1]["input"]["level"],
+            9
+        );
+    }
+    #[test]
+    fn stale_source_cannot_buffer_or_flush_after_another_owner_changes_epoch() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("tasks.sqlite");
+        call(&path, json!({"operation":"create","task":burst_task()})).unwrap();
+        call(
+            &path,
+            json!({"operation":"synchronize_source","source":"host","epoch":"new"}),
+        )
+        .unwrap();
+        let mut incoming = buffered("one", 0);
+        incoming["source_epoch"] = json!("old");
+        assert!(call(&path, incoming.clone()).is_err());
+        incoming["source_epoch"] = json!("new");
+        call(&path, incoming).unwrap();
+        assert!(call(
+            &path,
+            json!({"operation":"flush_events","source":"host","source_epoch":"old","now_ms":5000})
+        )
+        .is_err());
+        assert_eq!(call(&path,json!({"operation":"flush_events","source":"host","source_epoch":"new","now_ms":5000})).unwrap()["admissions"].as_array().unwrap().len(),1);
+    }
+    #[test]
+    fn source_epoch_changes_discard_only_unadmitted_context() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("tasks.sqlite");
+        call(&path, json!({"operation":"create","task":burst_task()})).unwrap();
+        let sync = json!({"operation":"synchronize_source","source":"host","epoch":"one"});
+        assert_eq!(call(&path, sync.clone()).unwrap()["changed"], true);
+        call(&path, buffered("one", 0)).unwrap();
+        assert_eq!(call(&path, sync).unwrap()["changed"], false);
+        call(&path, json!({"operation":"flush_events","now_ms":5000})).unwrap();
+        call(&path, buffered("two", 6000)).unwrap();
+        call(
+            &path,
+            json!({"operation":"synchronize_source","source":"host","epoch":"two"}),
+        )
+        .unwrap();
+        assert!(
+            call(&path, json!({"operation":"flush_events","now_ms":12000})).unwrap()["admissions"]
+                .as_array()
+                .unwrap()
+                .is_empty()
+        );
+        assert_eq!(
+            call(&path, json!({"operation":"list"})).unwrap()["events"]
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
+    }
+    #[test]
+    fn buffered_events_reopen_and_admit_once_without_execution() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("tasks.sqlite");
+        call(&path, json!({"operation":"create","task":burst_task()})).unwrap();
+        assert_eq!(call(&path, buffered("one", 100)).unwrap()["buffered"], true);
+        assert_eq!(
+            call(&path, buffered("one", 100)).unwrap()["buffered"],
+            false
+        );
+        assert!(
+            call(&path, json!({"operation":"flush_events","now_ms":5099})).unwrap()["admissions"]
+                .as_array()
+                .unwrap()
+                .is_empty()
+        );
+        let r = call(&path, json!({"operation":"flush_events","now_ms":5100})).unwrap();
+        assert_eq!(r["executionStarted"], false);
+        let job = &r["admissions"][0]["jobs"][0];
+        assert_eq!(job["steps"][0]["state"], "Pending");
+        assert_eq!(
+            job["steps"][0]["input"]["sample"][0]["payload"]["value"],
+            42
+        );
+        assert_eq!(
+            call(&path, json!({"operation":"job","id":job["id"]})).unwrap()["id"],
+            job["id"]
+        );
+        assert!(
+            call(&path, json!({"operation":"flush_events","now_ms":6000})).unwrap()["admissions"]
+                .as_array()
+                .unwrap()
+                .is_empty()
+        );
+    }
+    #[test]
+    fn unaccepted_and_stopped_rules_cannot_admit_buffered_work() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("tasks.sqlite");
+        call(&path, json!({"operation":"propose","task":burst_task()})).unwrap();
+        assert_eq!(
+            call(&path, buffered("one", 0)).unwrap()["status"],
+            "ignored"
+        );
+        call(
+            &path,
+            json!({"operation":"accept","id":"task1","contracts":{"host_inspect":"SafeToRepeat"}}),
+        )
+        .unwrap();
+        call(&path, buffered("two", 100)).unwrap();
+        call(&path, json!({"operation":"stop","id":"task1"})).unwrap();
+        let r = call(&path, json!({"operation":"flush_events","now_ms":5100})).unwrap();
+        assert_eq!(r["admissions"][0]["status"], "ignored");
+        assert!(call(&path, json!({"operation":"list"})).unwrap()["events"]
+            .as_array()
+            .unwrap()
+            .is_empty());
+    }
+    #[test]
+    fn failed_admission_preserves_buffer_for_recovery() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("tasks.sqlite");
+        let mut t = burst_task();
+        t["plan"][0]["bindings"]["sample"] = json!("/payload/missing");
+        call(&path, json!({"operation":"create","task":t})).unwrap();
+        call(&path, buffered("one", 0)).unwrap();
+        let before = call(&path, json!({"operation":"list"})).unwrap();
+        assert!(call(&path, json!({"operation":"flush_events","now_ms":5000})).is_err());
+        assert_eq!(call(&path, json!({"operation":"list"})).unwrap(), before);
+        call(&path, json!({"operation":"discard_events","source":"host"})).unwrap();
+        assert!(
+            call(&path, json!({"operation":"flush_events","now_ms":5000})).unwrap()["admissions"]
+                .as_array()
+                .unwrap()
+                .is_empty()
+        );
+    }
     #[test]
     fn manual_and_source_events_cannot_alias_the_same_durable_job() {
         for manual_first in [false, true] {

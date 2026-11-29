@@ -1,0 +1,39 @@
+[package]
+name = "omnix-dart"
+version = "0.1.0-dev.3"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+name = "omnix_dart"
+crate-type = ["cdylib", "staticlib"]
+
+[features]
+default = []
+core-litertlm = ["runtime", "engine/core-litertlm"]
+core-llamacpp = ["runtime", "engine/core-llamacpp"]
+knowledge-local = ["core-litertlm", "engine/knowledge-local"]
+runtime = []
+agent = ["engine/agent"]
+workflow-local = ["agent", "engine/workflow-local", "dep:tokio"]
+# Older Flutter Android apps also embed a Kotlin host. Both transports must
+# use the same in-process handle registry when delivered together.
+android-jni = ["dep:jni", "dep:sha2", "engine/core-model-installation"]
+
+[dependencies]
+engine = { package = "omnix-system", path = "../rust", features = ["host-api"] }
+flutter_rust_bridge = "=2.13.0"
+log = "0.4"
+serde_json = "1"
+jni = { version = "=0.21.1", optional = true, default-features = false }
+sha2 = { version = "0.10", optional = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+tokio = { version = "1", features = ["rt-multi-thread"], optional = true }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)', 'cfg(feature, values("nexus-android-jni", "storage-rusqlite", "storage-qdrant"))'] }

@@ -219,11 +219,29 @@ impl LoadedModel for SharedModel {
         &self.provider
     }
     #[cfg(feature = "tools")]
+    fn start_tool_conversation_for_restore(
+        &self,
+        options: ConversationOptions,
+        tools: Vec<crate::tools::ToolDefinition>,
+    ) -> Result<Box<dyn crate::tools::ToolConversation>, CoreError> {
+        let _permit = self.admit(&AtomicBool::new(false))?;
+        let conversation = self
+            .engine
+            .lock()
+            .map_err(|_| unavailable())?
+            .start_tool_conversation_for_restore(options, tools)?;
+        Ok(Box::new(RetainedToolConversation {
+            conversation,
+            _owner: self.clone(),
+        }))
+    }
+    #[cfg(feature = "tools")]
     fn start_tool_conversation(
         &self,
         options: ConversationOptions,
         tools: Vec<crate::tools::ToolDefinition>,
     ) -> Result<Box<dyn crate::tools::ToolConversation>, CoreError> {
+        let _permit = self.admit(&AtomicBool::new(false))?;
         let conversation = self
             .engine
             .lock()
@@ -238,6 +256,7 @@ impl LoadedModel for SharedModel {
         &self,
         options: ConversationOptions,
     ) -> Result<Box<dyn Conversation>, CoreError> {
+        let _permit = self.admit(&AtomicBool::new(false))?;
         let conversation = self
             .engine
             .lock()
@@ -256,11 +275,22 @@ struct RetainedToolConversation {
 }
 #[cfg(feature = "tools")]
 impl crate::tools::ToolConversation for RetainedToolConversation {
+    fn try_rewind_interrupted_turn(
+        &mut self,
+        checkpoint: &str,
+        message: &CoreMessage,
+        partial: &str,
+    ) -> Result<bool, CoreError> {
+        let _permit = self._owner.admit(&AtomicBool::new(false))?;
+        self.conversation
+            .try_rewind_interrupted_turn(checkpoint, message, partial)
+    }
     #[cfg(feature = "history")]
     fn import_portable_history(
         &mut self,
         history: Vec<crate::history::HistoryTurn>,
     ) -> Result<(), CoreError> {
+        let _permit = self._owner.admit(&AtomicBool::new(false))?;
         self.conversation.import_portable_history(history)
     }
     fn restore_checkpoint_with_thinking(
@@ -268,10 +298,12 @@ impl crate::tools::ToolConversation for RetainedToolConversation {
         checkpoint: &str,
         enabled: bool,
     ) -> Result<(), CoreError> {
+        let _permit = self._owner.admit(&AtomicBool::new(false))?;
         self.conversation
             .restore_checkpoint_with_thinking(checkpoint, enabled)
     }
     fn set_thinking(&mut self, enabled: bool) -> Result<(), CoreError> {
+        let _permit = self._owner.admit(&AtomicBool::new(false))?;
         self.conversation.set_thinking(enabled)
     }
     fn send_message_events(
@@ -299,15 +331,20 @@ impl crate::tools::ToolConversation for RetainedToolConversation {
         message: &CoreMessage,
         partial: &str,
     ) -> Result<(), CoreError> {
+        let _permit = self._owner.admit(&AtomicBool::new(false))?;
         self.conversation
             .restore_interrupted_turn(checkpoint, message, partial)
     }
     fn restart(&mut self) -> Result<Box<dyn crate::tools::ToolConversation>, CoreError> {
+        let _permit = self._owner.admit(&AtomicBool::new(false))?;
         let conversation = self.conversation.restart()?;
         Ok(Box::new(Self {
             conversation,
             _owner: self._owner.clone(),
         }))
+    }
+    fn configure_compaction(&mut self, enabled: bool) -> Result<(), CoreError> {
+        self.conversation.configure_compaction(enabled)
     }
     fn configure_context(
         &mut self,
@@ -319,9 +356,11 @@ impl crate::tools::ToolConversation for RetainedToolConversation {
         self.conversation.context_usage()
     }
     fn import_chat_history(&mut self, history: Vec<(String, String)>) -> Result<(), CoreError> {
+        let _permit = self._owner.admit(&AtomicBool::new(false))?;
         self.conversation.import_chat_history(history)
     }
     fn import_chat_checkpoint(&mut self, context: &str) -> Result<(), CoreError> {
+        let _permit = self._owner.admit(&AtomicBool::new(false))?;
         self.conversation.import_chat_checkpoint(context)
     }
     fn set_tools_enabled(&mut self, enabled: bool) -> Result<(), CoreError> {
@@ -332,12 +371,14 @@ impl crate::tools::ToolConversation for RetainedToolConversation {
         tokens: u32,
         sampling: Option<crate::SamplingOptions>,
     ) -> Result<(), CoreError> {
+        let _permit = self._owner.admit(&AtomicBool::new(false))?;
         self.conversation.reconfigure(tokens, sampling)
     }
     fn export_checkpoint(&mut self) -> Result<String, CoreError> {
         self.conversation.export_checkpoint()
     }
     fn restore_checkpoint(&mut self, checkpoint: &str) -> Result<(), CoreError> {
+        let _permit = self._owner.admit(&AtomicBool::new(false))?;
         self.conversation.restore_checkpoint(checkpoint)
     }
     fn send_message(&mut self, message: &CoreMessage) -> Result<crate::tools::ToolTurn, CoreError> {
@@ -395,6 +436,7 @@ impl Conversation for RetainedConversation {
         &mut self,
         history: Vec<crate::history::HistoryTurn>,
     ) -> Result<(), CoreError> {
+        let _permit = self._owner.admit(&AtomicBool::new(false))?;
         self.conversation.import_portable_history(history)
     }
     fn restore_checkpoint_with_thinking(
@@ -402,6 +444,7 @@ impl Conversation for RetainedConversation {
         checkpoint: &str,
         enabled: bool,
     ) -> Result<(), CoreError> {
+        let _permit = self._owner.admit(&AtomicBool::new(false))?;
         self.conversation
             .restore_checkpoint_with_thinking(checkpoint, enabled)
     }
@@ -410,10 +453,12 @@ impl Conversation for RetainedConversation {
         messages: Vec<(String, String)>,
         enabled: bool,
     ) -> Result<(), CoreError> {
+        let _permit = self._owner.admit(&AtomicBool::new(false))?;
         self.conversation
             .restore_history_with_thinking(messages, enabled)
     }
     fn set_thinking(&mut self, enabled: bool) -> Result<(), CoreError> {
+        let _permit = self._owner.admit(&AtomicBool::new(false))?;
         self.conversation.set_thinking(enabled)
     }
     fn send_message_events(
@@ -425,6 +470,9 @@ impl Conversation for RetainedConversation {
         let _permit = self._owner.admit(&cancel)?;
         self.conversation
             .send_message_events(message, consumer, cancel)
+    }
+    fn configure_compaction(&mut self, enabled: bool) -> Result<(), CoreError> {
+        self.conversation.configure_compaction(enabled)
     }
     fn configure_context(
         &mut self,
@@ -440,6 +488,7 @@ impl Conversation for RetainedConversation {
         tokens: u32,
         sampling: Option<crate::SamplingOptions>,
     ) -> Result<(), CoreError> {
+        let _permit = self._owner.admit(&AtomicBool::new(false))?;
         self.conversation.reconfigure(tokens, sampling)
     }
     fn send(&mut self, text: &str) -> Result<String, CoreError> {
@@ -457,9 +506,11 @@ impl Conversation for RetainedConversation {
         self.conversation.export_checkpoint()
     }
     fn restore_checkpoint(&mut self, checkpoint: &str) -> Result<(), CoreError> {
+        let _permit = self._owner.admit(&AtomicBool::new(false))?;
         self.conversation.restore_checkpoint(checkpoint)
     }
     fn restore_history(&mut self, history: Vec<(String, String)>) -> Result<(), CoreError> {
+        let _permit = self._owner.admit(&AtomicBool::new(false))?;
         self.conversation.restore_history(history)
     }
     fn send_stream(
@@ -550,6 +601,20 @@ mod tests {
         use std::time::Duration;
         struct ToolChat;
         impl ToolConversation for ToolChat {
+            fn try_rewind_interrupted_turn(
+                &mut self,
+                checkpoint: &str,
+                message: &CoreMessage,
+                partial: &str,
+            ) -> Result<bool, CoreError> {
+                assert_eq!(checkpoint, "checkpoint");
+                assert_eq!(message, &CoreMessage::text("hello"));
+                match partial {
+                    "retained" => Ok(true),
+                    "unsupported" => Ok(false),
+                    _ => Err(CoreError::BackendFailure("rewind-failed".into())),
+                }
+            }
             fn send(&mut self, _: &str) -> Result<ToolTurn, CoreError> {
                 Ok(ToolTurn {
                     text: "ready".into(),
@@ -610,6 +675,39 @@ mod tests {
         let flag = Arc::new(AtomicBool::new(false));
         let busy = CoreError::BackendFailure("execution-busy".into());
         let active = gate.acquire(&flag, Duration::ZERO).unwrap();
+        assert!(matches!(model.start_conversation(options()),
+            Err(CoreError::BackendFailure(code)) if code == "execution-busy"));
+        assert!(matches!(model.start_tool_conversation(options(), vec![]),
+            Err(CoreError::BackendFailure(code)) if code == "execution-busy"));
+        assert!(
+            matches!(model.start_tool_conversation_for_restore(options(), vec![]),
+            Err(CoreError::BackendFailure(code)) if code == "execution-busy")
+        );
+        for operation in [
+            ordinary.restore_history(vec![]),
+            ordinary.restore_checkpoint("checkpoint"),
+            ordinary.restore_checkpoint_with_thinking("checkpoint", false),
+            ordinary.restore_history_with_thinking(vec![], false),
+            ordinary.set_thinking(false),
+            ordinary.reconfigure(1024, None),
+            tools.import_chat_history(vec![]),
+            tools.import_chat_checkpoint("checkpoint"),
+            tools.restore_checkpoint("checkpoint"),
+            tools.restore_checkpoint_with_thinking("checkpoint", false),
+            tools.restore_interrupted_turn("checkpoint", &message, ""),
+            tools.set_thinking(false),
+            tools.reconfigure(1024, None),
+        ] {
+            assert!(
+                matches!(operation, Err(CoreError::BackendFailure(code)) if code == "execution-busy")
+            );
+        }
+        assert!(matches!(tools.restart(),
+            Err(CoreError::BackendFailure(code)) if code == "execution-busy"));
+        assert_eq!(
+            tools.try_rewind_interrupted_turn("checkpoint", &message, "retained"),
+            Err(busy.clone())
+        );
         assert_eq!(ordinary.send("hello").unwrap_err(), busy);
         assert_eq!(ordinary.send_message(&message).unwrap_err(), busy);
         assert_eq!(
@@ -646,6 +744,18 @@ mod tests {
             busy
         );
         drop(active);
+        assert_eq!(
+            tools.try_rewind_interrupted_turn("checkpoint", &message, "retained"),
+            Ok(true)
+        );
+        assert_eq!(
+            tools.try_rewind_interrupted_turn("checkpoint", &message, "unsupported"),
+            Ok(false)
+        );
+        assert_eq!(
+            tools.try_rewind_interrupted_turn("checkpoint", &message, "failed"),
+            Err(CoreError::BackendFailure("rewind-failed".into()))
+        );
         assert_eq!(ordinary.send("hello").unwrap(), "hello");
         tools.send("hello").unwrap();
         tools.send_message(&message).unwrap();

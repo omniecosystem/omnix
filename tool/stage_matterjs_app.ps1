@@ -24,6 +24,9 @@ Copy-Item -LiteralPath $node -Destination (Join-Path $stage 'node.exe')
 foreach ($name in @('package.json', 'pnpm-lock.yaml', 'controller.mjs', 'windows_interfaces.mjs', 'host_controller.mjs')) {
   Copy-Item -LiteralPath (Join-Path $source $name) -Destination (Join-Path $stage $name)
 }
+foreach ($name in @('live_controller.mjs', 'controller_session.mjs', 'inventory_session.mjs')) {
+  Copy-Item -LiteralPath (Join-Path $root "modules\omnix_nexus\native\matterjs\$name") -Destination (Join-Path $stage $name)
+}
 Push-Location $stage
 try {
   # A hoisted physical dependency tree avoids links to the developer's pnpm store.

@@ -17,7 +17,7 @@ From the repository root, after following
 
 ```powershell
 $bundle = (Resolve-Path .local-native/matterjs-app).Path
-cd example
+cd dart-api/example
 flutter run -d windows "--dart-define=OMNIX_MATTER_BUNDLE=$bundle"
 ```
 
@@ -37,7 +37,7 @@ explicitly configured artifact URL. No default public release URL is supplied.
 Build without deploying:
 
 ```powershell
-cd example
+cd dart-api/example
 flutter build apk --debug --target-platform android-arm64
 ```
 

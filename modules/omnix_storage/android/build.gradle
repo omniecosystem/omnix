@@ -1,0 +1,26 @@
+group = "xyz.omniecosystem.omnix.storage"
+version = "0.1.0-dev.3"
+
+apply plugin: "com.android.library"
+
+def storageAndroid = findProperty("omnixStorageAndroidDirectory") ?: projectDir
+
+android {
+    namespace = "xyz.omniecosystem.omnix.storage"
+    compileSdk = 35
+
+    defaultConfig {
+        minSdk = 21
+        consumerProguardFiles new File(storageAndroid, "consumer-rules.pro")
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    sourceSets.main.java.setSrcDirs([new File(storageAndroid, "src/main/java")])
+}
+
+// Native hosts build android/native; Flutter hosts get the same JNI entry point
+// from the Native Assets build in dart-api/.

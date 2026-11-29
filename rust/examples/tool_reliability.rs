@@ -3,6 +3,7 @@ use omnix::{
     agent::{registry::ToolRegistry, AgentError, ToolExecutor},
     core::*,
 };
+use omnix_system as omnix;
 use serde_json::{json, Value};
 use std::{
     path::Path,

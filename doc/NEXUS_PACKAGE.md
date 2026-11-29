@@ -1,8 +1,8 @@
 # Independent Nexus package
 
-`modules/omnix_nexus` contains the Dart API, build hooks, Rust bridge and
-independent `omnix-nexus` backend. Rust consumers can use the backend without
-Dart or Flutter.
+`modules/omnix_nexus/dart-api/` contains the Dart package, build hooks and its
+FRB bridge. Rust consumers can use `modules/omnix_nexus/rust/backend/`
+independently. Android Matter SDK integration is in `modules/omnix_nexus/android/`.
 
 Nexus does not require inference or embedding execution.
 Hosts supply application answers after their own authoritative access checks.

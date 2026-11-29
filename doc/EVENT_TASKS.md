@@ -36,7 +36,7 @@ carried in string arguments because host tools currently use a bounded scalar
 schema dialect. Rust resolves the host metadata and validates the decoded task
 before saving a proposal. The selected `workflow-planning` skill provides exact
 arguments and failure semantics; its `examples/` fixture is tested against the
-adapter and the documented example. See `example/assets/skills/README.md` for
+adapter and the documented example. See `dart-api/example/assets/skills/README.md` for
 the consumer skill layout. Recovery metadata is code, not skill instructions.
 
 Invalid proposals return `invalid_arguments` with `TASK_PROPOSAL_INVALID` and
@@ -139,9 +139,25 @@ remain admission receipts, never evidence of completion.
 - The example explicitly marks the clock safe to repeat because it is read-only.
   Rust supplies no default retry contract.
   Do not use that contract for sending/effects.
-- Maximum 64 proposals, 64 tasks, 128 accepted events, 1 MiB total catalogue and
+- Maximum 64 proposals, 64 tasks, 128 active accepted events, 1 MiB total catalogue and
   bounded field sizes. Full inbox fails explicitly; no silent eviction/replay.
-  Retention/acknowledgement policies are not implemented yet.
+  Before admission, receipts whose jobs contain only Succeeded/Failed steps move
+  into a separate immutable archive. Pending, Running and NeedsReconciliation
+  steps retain their inbox slots. Receipt/definition archival and inbox removal
+  share one SQLite transaction; execution checkpoints remain unchanged. This is
+  also available explicitly as `archive_completed` after closing job owners.
+  Archived identities still deduplicate exact redelivery and reject conflicting
+  content or job-ID aliases. `job` still returns the original admitted definition.
+  `list` includes active `events`, newest-first `archivedEvents` (16 receipts) and
+  `archiveNextBefore`. Request `history` with `before` and optional `limit` (1–32)
+  to page backward; `nextBefore: null` marks the end. Cursors are stable under
+  concurrent insertions. `inspect` identifies its job-count scope as `activeInbox`;
+  archived results are available through `history`. `archivedSuccessfulEvents`
+  includes up to 16 recent receipts with successful jobs even if newer failed
+  receipts fill the normal first page. `archiveSuccessfulNextBefore` pages this
+  index; `history` accepts `successfulOnly: true`
+  to page that index. Archive expiration and
+  deletion/retention policies remain separate work.
 - Exact sender matching assumes trusted host identifiers, not display-name
   guesses or identities inferred by a model. UI simulation strings are not a
   real messaging identity integration.

@@ -10,6 +10,11 @@ void main() {
     (tester) async {
       const address = String.fromEnvironment('MATTER_LIGHT_ADDRESS');
       const commission = bool.fromEnvironment('MATTER_COMMISSION');
+      const port = int.fromEnvironment('MATTER_LIGHT_PORT', defaultValue: 5542);
+      const discriminator = int.fromEnvironment(
+        'MATTER_LIGHT_DISCRIMINATOR',
+        defaultValue: 3840,
+      );
       expect(address, isNotEmpty, reason: 'Provide the software light LAN IP');
       app.main();
       await tester.pumpAndSettle();
@@ -18,6 +23,8 @@ void main() {
           .invokeMapMethod<String, dynamic>('qualifyControl', {
             'address': address,
             'commission': commission,
+            'port': port,
+            'discriminator': discriminator,
           })
           .timeout(const Duration(minutes: 5));
       expect(result?['onOffVerified'], isTrue);

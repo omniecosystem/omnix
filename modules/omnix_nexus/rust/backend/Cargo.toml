@@ -9,6 +9,7 @@ publish = false
 [features]
 default = []
 matter-host = []
+matter-pairing-sqlite = ["matter-host", "dep:omnix-storage", "dep:serde_json"]
 matter-process = ["matter-host", "dep:serde", "dep:serde_json"]
 matter = ["experimental-matter"]
 matter-cpp = ["dep:libloading"]
@@ -16,6 +17,7 @@ a2a = ["dep:tokio", "dep:futures", "dep:axum", "dep:a2a", "dep:a2a-server", "dep
 experimental-matter = ["dep:serde", "dep:serde_json", "dep:tokio", "dep:rs-matter", "dep:async-io", "dep:async-channel", "dep:socket2", "dep:if-addrs", "dep:futures-lite", "dep:embassy-time", "dep:rand-matter", "dep:log", "dep:embassy-time-queue-utils"]
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+omnix-storage = { path = "../../../omnix_storage/rust/backend", default-features = false, features = ["rusqlite"], optional = true }
 libloading = { version = "=0.8.9", optional = true }
 tokio = { version = "1", features = ["net", "rt", "sync", "time"], optional = true }
 futures = { version = "0.3", optional = true }

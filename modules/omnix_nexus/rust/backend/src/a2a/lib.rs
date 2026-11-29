@@ -5,18 +5,20 @@
 //! to the host. The host supplies secure transport and resource-level access
 //! policy. Use public or synthetic data for the demo authorization adapters.
 
-use a2a::event::StreamResponse;
+use a2a::event::{StreamResponse, TaskArtifactUpdateEvent};
 use a2a::{new_artifact_id, A2AError, Artifact, Part, PartContent, Task, TaskState, TaskStatus};
 use a2a_server::{AgentExecutor, ExecutorContext, ServiceParams};
 use futures::{
     future::BoxFuture,
     stream::{self, BoxStream},
+    StreamExt, TryStreamExt,
 };
 use std::sync::Arc;
 
 pub mod demo_auth;
 pub mod node;
 pub mod paired_auth;
+pub mod pairing;
 
 /// Caller identity produced by a verifier, not by the A2A message itself.
 pub struct VerifiedCaller {
@@ -51,11 +53,24 @@ pub trait KnowledgeSource: Send + Sync + 'static {
 /// Authentication is not authorization: the host remains responsible for
 /// request-specific access checks and must not treat prose as action consent.
 pub trait AsyncTextSource: Send + Sync + 'static {
+    fn supports_streaming(&self) -> bool {
+        false
+    }
+
     fn respond(
         &self,
         caller_id: String,
         text: String,
     ) -> BoxFuture<'static, Result<String, String>>;
+
+    fn respond_with_updates(
+        &self,
+        caller_id: String,
+        text: String,
+        _updates: Arc<dyn Fn(String) + Send + Sync>,
+    ) -> BoxFuture<'static, Result<String, String>> {
+        self.respond(caller_id, text)
+    }
 }
 
 /// Compatibility contract for the public Knowledge demo.
@@ -111,21 +126,28 @@ impl<S: AsyncTextSource> AgentExecutor for AsyncTextAgent<S> {
             })
         });
         let source = Arc::clone(&self.source);
-        Box::pin(stream::once(async move {
-            let caller = caller?;
-            let question = question.ok_or_else(A2AError::content_type_not_supported)?;
-            if question.len() > 512 {
-                return Err(A2AError::invalid_request("question too long"));
-            }
-            let answer = source
-                .respond(caller, question)
-                .await
-                .map_err(A2AError::invalid_request)?;
-            if answer.trim().is_empty() || answer.len() > 16_384 {
-                return Err(A2AError::invalid_request("response unavailable"));
-            }
-            Ok(completed_task(ctx.task_id, ctx.context_id, answer))
-        }))
+        Box::pin(
+            stream::once(async move {
+                let caller = caller?;
+                let question = question.ok_or_else(A2AError::content_type_not_supported)?;
+                if question.len() > 512 {
+                    return Err(A2AError::invalid_request("question too long"));
+                }
+                if source.supports_streaming() {
+                    return Ok(text_events(
+                        source,
+                        ctx.task_id,
+                        ctx.context_id,
+                        caller,
+                        question,
+                    ));
+                }
+                let answer = source.respond(caller, question).await;
+                let result = finish_text_task(ctx.task_id, ctx.context_id, answer);
+                Ok(stream::once(async move { result }).boxed())
+            })
+            .try_flatten(),
+        )
     }
 
     fn cancel(&self, ctx: ExecutorContext) -> BoxStream<'static, Result<StreamResponse, A2AError>> {
@@ -144,6 +166,77 @@ impl<S: AsyncTextSource> AgentExecutor for AsyncTextAgent<S> {
             }))
         }))
     }
+}
+
+fn finish_text_task(
+    task: String,
+    context: String,
+    answer: Result<String, String>,
+) -> Result<StreamResponse, A2AError> {
+    let answer = answer.map_err(A2AError::invalid_request)?;
+    if answer.trim().is_empty() || answer.len() > 16_384 {
+        return Err(A2AError::invalid_request("response unavailable"));
+    }
+    Ok(completed_task(task, context, answer))
+}
+
+fn text_events<S: AsyncTextSource>(
+    source: Arc<S>,
+    task: String,
+    context: String,
+    caller: String,
+    question: String,
+) -> BoxStream<'static, Result<StreamResponse, A2AError>> {
+    let (send, receive) = futures::channel::mpsc::unbounded();
+    let started = StreamResponse::Task(Task {
+        id: task.clone(),
+        context_id: context.clone(),
+        status: TaskStatus {
+            state: TaskState::Working,
+            message: None,
+            timestamp: None,
+        },
+        artifacts: None,
+        history: None,
+        metadata: None,
+    });
+    let updates = {
+        let send = send.clone();
+        let task = task.clone();
+        let context = context.clone();
+        let artifact_id = new_artifact_id();
+        let offset = std::sync::atomic::AtomicUsize::new(0);
+        Arc::new(move |text: String| {
+            use std::sync::atomic::Ordering::Relaxed;
+            let before = offset.fetch_add(text.len(), Relaxed);
+            if !text.is_empty() && before.saturating_add(text.len()) <= 16_384 {
+                let _ = send.unbounded_send(Ok(StreamResponse::ArtifactUpdate(
+                    TaskArtifactUpdateEvent {
+                        task_id: task.clone(),
+                        context_id: context.clone(),
+                        artifact: Artifact {
+                            artifact_id: artifact_id.clone(),
+                            name: Some("Text response".into()),
+                            description: None,
+                            parts: vec![Part::text(text)],
+                            metadata: None,
+                            extensions: None,
+                        },
+                        append: Some(before != 0),
+                        last_chunk: None,
+                        metadata: None,
+                    },
+                )));
+            }
+        })
+    };
+    tokio::spawn(async move {
+        let answer = source.respond_with_updates(caller, question, updates).await;
+        let _ = send.unbounded_send(finish_text_task(task, context, answer));
+    });
+    stream::once(async move { Ok(started) })
+        .chain(receive)
+        .boxed()
 }
 
 fn completed_task(task_id: String, context_id: String, answer: String) -> StreamResponse {

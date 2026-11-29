@@ -9,6 +9,7 @@ package catalog. Public API similarity is not proof of behavioral compatibility.
 | Storage | SQLite records/checkpoints and Qdrant vectors | Atomic writes, profile compatibility, reopen and ownership |
 | Knowledge | Attributed indexing and retrieval | Stable source IDs, visibility, profile checks and durable updates |
 | Workflow | Durable sequential execution and recovery | Saved results, retry safety, reconciliation and cancellation |
+| Agent | Independent Rust loop and integrated root Dart API | Tool outcomes, skill guidance, approvals, cancellation and history |
 | Nexus | A2A and experimental Matter adapters | Authentication, grants, callback ownership and device interoperability |
 | Root Omnix | Sessions and agent coordination | Shared resources, structured outcomes and cross-module ownership |
 

@@ -1,4 +1,26 @@
 //! Facade features expose original module types, not duplicated wrapper types.
+#[cfg(any(
+    feature = "core",
+    feature = "storage-qdrant",
+    feature = "storage",
+    feature = "storage-rusqlite",
+    feature = "nexus",
+    feature = "nexus-a2a"
+))]
+use omnix_system as omnix;
+
+#[cfg(feature = "agent")]
+#[test]
+fn agent_preserves_independent_session_and_registry_types() {
+    assert_eq!(
+        std::any::TypeId::of::<omnix::agent::AgentSession>(),
+        std::any::TypeId::of::<omnix_agent::AgentSession>()
+    );
+    assert_eq!(
+        std::any::TypeId::of::<omnix::agent::registry::ToolRegistry>(),
+        std::any::TypeId::of::<omnix_agent::registry::ToolRegistry>()
+    );
+}
 
 #[cfg(all(feature = "storage-qdrant", not(target_arch = "wasm32")))]
 #[test]

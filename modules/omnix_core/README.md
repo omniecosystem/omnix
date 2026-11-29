@@ -5,9 +5,11 @@ Core owns model execution, runtime resources, streaming, cancellation, embedding
 execution and optional model installation. It does not require root Omnix,
 Knowledge, Storage or Nexus.
 
-The backend crate is in `rust/backend`; `rust` contains the separate native
-bridge. The current Dart package requires the Flutter SDK and builds its bridge
-through Native Assets.
+The backend crate is in `rust/backend`. The [Dart package](dart-api/) and its FRB
+bridge live together and build through Flutter Native Assets.
+
+Native C and C++ hosts can use the [Core C API preview](c-api/README.md) from a
+source checkout. It builds against the independent Rust backend with Cargo.
 
 ## Select runtimes
 
@@ -73,11 +75,51 @@ native context from owned history while retaining model weights. Root Omnix
 adds session lifecycle and persistence above Core. GGUF conversations share
 weights while keeping separate text histories.
 
+The Rust tool-conversation `restart` operation allocates fresh logical state on
+the same loaded LiteRT-LM model without warming an empty native conversation.
+Restoring the incoming history prepares its actual native context once; direct
+use without a restore prepares it on send. Normal conversation starts retain
+their configured initialization policy. A rejected replacement checkpoint does
+not evict the current native context merely by allocating the replacement.
+
+Opt-in input-overflow recovery checks native admission again after summarizing.
+If a pending tool result still does not fit, one stronger recovery may summarize
+completed tool exchanges within the current turn. The original user request,
+pending assistant call and incoming result stay verbatim. Recovery never
+dispatches a host tool again and remains bounded; an oversized irreducible input
+still returns an error. Runtime/model limits and available memory are distinct.
+
 Text `exportHistory` and `restoreHistory` snapshots support application-owned
 persistence. They are versioned history records, not portable KV caches.
 Restore requires a fresh conversation and compatible settings. Unsupported
 history formats and context overflow return errors rather than silently
 discarding content.
+
+LiteRT-LM checks the native KV-cache count after generation so reaching context
+capacity is not silently accepted as a finished answer. Optional compaction can
+summarize older text context and make up to two tool-free text continuations,
+preserving the partial answer without replaying host actions. Compaction remains
+disabled by default. Unrecoverable capacity limits are explicit errors. This
+does not provide a general EOS/output-limit finish-reason API or estimate token
+usage for arbitrary incoming media.
+
+With compaction enabled, explicit LiteRT-LM history restoration attempts eager
+prefill. A measured native count within `min(512, capacity / 8)` tokens of the
+window triggers bounded summarization of older text exchanges while retaining
+the latest complete exchange. The candidate replaces working context only after
+native admission with a lower token count. Older unsupported media, insufficient
+history or failed preparation keep the original transcript. If eager admission
+fails, restoration retains the streaming recovery path for the next input;
+it does not claim that deferred work is complete. This policy can increase
+restoration time and does not reserve enough space for every possible next input.
+No tool executor runs during preparation. Compaction remains disabled by default.
+
+Structured event streams also carry `Progress(RecoveryPhase)` separately from
+text and reasoning. The JSON bindings expose `kind: "progress"` with a phase in
+`text`: `summarizingContext`, `restoringContext` or `resumingResponse`. Hosts can
+display localized status while retaining cancellation. Text-only stream helpers
+ignore these non-answer events. Recovery remains serialized on the native owner
+thread; progress reporting does not make the runtime support concurrent decode.
 
 ## Media, embeddings and runtime settings
 
@@ -135,14 +177,16 @@ adapter's capabilities before offering a feature in your application.
 
 ## Development
 
-From this package directory:
+From `modules/omnix_core/`:
 
 ```sh
-flutter pub get
 cargo test --manifest-path rust/Cargo.toml --workspace --features litertlm,llamacpp
+cd dart-api
+flutter pub get
+cargo test --manifest-path rust/Cargo.toml --features litertlm,llamacpp
 ```
 
-The standalone Flutter application is in `example/`. Real-model tests require
+The standalone Flutter application is in `dart-api/example/`. Real-model tests require
 compatible local model and runtime inputs; tests without those inputs may skip.
 Model files are not included.
 

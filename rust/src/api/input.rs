@@ -11,9 +11,7 @@ pub struct InteractionInputPart {
     pub bytes: Vec<u8>,
 }
 #[cfg(feature = "core")]
-pub(crate) fn message(
-    parts: Vec<InteractionInputPart>,
-) -> Result<crate::core::CoreMessage, String> {
+pub fn message(parts: Vec<InteractionInputPart>) -> Result<crate::core::CoreMessage, String> {
     use crate::core::{CoreMessage, InputModality, MessagePart};
     let parts = parts
         .into_iter()

@@ -1,0 +1,17 @@
+[package]
+name = "omnix-storage-android"
+version = "0.1.0-dev.3"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+name = "omnix_storage_bridge"
+crate-type = ["cdylib"]
+
+[features]
+sqlite = ["omnix-storage/rusqlite"]
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = { version = "=0.21.1", default-features = false }
+omnix-storage = { path = "../../rust/backend", default-features = false }

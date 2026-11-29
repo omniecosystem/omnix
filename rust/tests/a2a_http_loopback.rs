@@ -4,7 +4,7 @@
 use std::{
     collections::HashMap,
     sync::{
-        atomic::{AtomicUsize, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
         Arc,
     },
 };
@@ -21,11 +21,14 @@ use omnix::nexus::a2a::{
     demo_auth::DemoBearerAuthorizer,
     node::{
         paired_public_router, paired_public_router_async, paired_public_router_async_with_access,
-        paired_text_router_async_with_access, query_public_knowledge, send_text, TextAgentInfo,
+        paired_text_router_async_with_access, query_public_knowledge, send_text,
+        send_text_with_trusted_ca, TextAgentInfo,
     },
     paired_auth::{PairedNodeAuthorizer, PeerRegistry, SigningIdentity},
+    pairing::PairingInvite,
     AsyncKnowledgeSource, AsyncTextSource, KnowledgeAgent, KnowledgeSource, VerifiedCaller,
 };
+use omnix_system as omnix;
 
 struct PublicKnowledge(Arc<AtomicUsize>);
 
@@ -58,6 +61,80 @@ impl AsyncKnowledgeSource for AsyncPairedKnowledge {
 }
 
 struct HostText;
+
+#[tokio::test]
+async fn invitation_requires_the_matching_phone_and_explicit_approval() {
+    let server = tempfile::tempdir().unwrap();
+    let phone = tempfile::tempdir().unwrap();
+    let stranger = tempfile::tempdir().unwrap();
+    SigningIdentity::create_in(server.path()).unwrap();
+    let identity = SigningIdentity::create_in(phone.path()).unwrap();
+    let unknown = SigningIdentity::create_in(stranger.path()).unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    let invite = "1b".repeat(32);
+    let pairing = Arc::new(PairingInvite::new(origin.clone(), &invite, |_| {}).unwrap());
+    let grants = Arc::clone(&pairing);
+    let calls = Arc::new(AtomicUsize::new(0));
+    let router = paired_public_router_async_with_access(
+        server.path(),
+        &origin,
+        AsyncPairedKnowledge(Arc::clone(&calls)),
+        move |key| grants.permits(key),
+    )
+    .unwrap()
+    .merge(Arc::clone(&pairing).router());
+    let host = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+    let http = reqwest::Client::new();
+    let pair = |sender: &SigningIdentity, token: &str| {
+        http.post(format!("{origin}/nexus/pair"))
+            .bearer_auth(sender.bearer_for(&origin).unwrap())
+            .json(&serde_json::json!({"invite":token}))
+    };
+    assert_eq!(
+        pair(&unknown, &"2c".repeat(32))
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        401
+    );
+    let status: serde_json::Value = pair(&identity, &invite)
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(status["approved"], false);
+    assert_eq!(
+        status["code"],
+        identity.public_key_hex()[58..].to_ascii_uppercase()
+    );
+    assert_eq!(pair(&unknown, &invite).send().await.unwrap().status(), 409);
+    assert!(send_text(phone.path(), &origin, "What is Nexus?")
+        .await
+        .is_err());
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    assert!(!pairing.approve(&unknown.public_key_hex()));
+    assert!(pairing.approve(&identity.public_key_hex()));
+    let status: serde_json::Value = pair(&identity, &invite)
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(status["approved"], true);
+    assert!(send_text(phone.path(), &origin, "What is Nexus?")
+        .await
+        .is_ok());
+    assert!(send_text(stranger.path(), &origin, "What is Nexus?")
+        .await
+        .is_err());
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    host.abort();
+}
 
 impl AsyncTextSource for HostText {
     fn respond(
@@ -156,7 +233,7 @@ async fn asynchronous_node_invokes_host_only_after_peer_verification() {
 }
 
 #[tokio::test]
-async fn host_policy_can_allow_a_verified_peer_without_omnixus_grants() {
+async fn host_policy_can_revoke_a_verified_peer_without_restarting() {
     let server_dir = tempfile::tempdir().expect("server directory");
     let client_dir = tempfile::tempdir().expect("client directory");
     SigningIdentity::create_in(server_dir.path()).expect("server identity");
@@ -167,11 +244,13 @@ async fn host_policy_can_allow_a_verified_peer_without_omnixus_grants() {
         .expect("listener");
     let origin = format!("http://{}", listener.local_addr().expect("address"));
     let calls = Arc::new(AtomicUsize::new(0));
+    let granted = Arc::new(AtomicBool::new(true));
+    let grant = Arc::clone(&granted);
     let router = paired_public_router_async_with_access(
         server_dir.path(),
         &origin,
         AsyncPairedKnowledge(Arc::clone(&calls)),
-        move |key| key == allowed_key,
+        move |key| key == allowed_key && grant.load(Ordering::SeqCst),
     )
     .expect("router without demo grants");
     let server = tokio::spawn(async move { axum::serve(listener, router).await.expect("server") });
@@ -179,8 +258,33 @@ async fn host_policy_can_allow_a_verified_peer_without_omnixus_grants() {
         .await
         .expect("host-authorized reply");
     assert_eq!(reply.texts, vec!["Async public: What is Omnixus?"]);
+    granted.store(false, Ordering::SeqCst);
+    assert!(
+        query_public_knowledge(client_dir.path(), &origin, "What is Omnixus?")
+            .await
+            .is_err()
+    );
     assert_eq!(calls.load(Ordering::SeqCst), 1);
     server.abort();
+}
+
+#[tokio::test]
+async fn paired_certificate_requires_https_and_a_valid_trust_anchor() {
+    let dir = tempfile::tempdir().expect("node directory");
+    let question = "What is Omnixus?";
+    let invalid_ca = b"not a certificate";
+    assert_eq!(
+        send_text_with_trusted_ca(dir.path(), "http://127.0.0.1:46137", question, invalid_ca)
+            .await
+            .unwrap_err(),
+        "a paired certificate requires HTTPS"
+    );
+    assert_eq!(
+        send_text_with_trusted_ca(dir.path(), "https://127.0.0.1:46137", question, invalid_ca)
+            .await
+            .unwrap_err(),
+        "invalid paired certificate authority"
+    );
 }
 
 fn agent_card(endpoint: String) -> AgentCard {

@@ -65,8 +65,9 @@ From the repository root, in PowerShell:
 
 ```powershell
 $env:OMNIX_CORE_LITERTLM_HOST_PACKAGING = '1'
-cargo build --manifest-path rust/Cargo.toml --no-default-features --features core-litertlm,workflow-local,flutter-bridge
-$env:OMNIX_WORKFLOW_NATIVE_TEST_DLL = (Resolve-Path rust/target/debug/omnix.dll).Path
+cargo build --manifest-path dart-api/Cargo.toml --no-default-features --features core-litertlm,workflow-local
+$env:OMNIX_WORKFLOW_NATIVE_TEST_DLL = (Resolve-Path dart-api/target/debug/omnix_dart.dll).Path
+Set-Location dart-api
 dart test test/workflow_test.dart test/workflow_native_test.dart test/agent_extensions_test.dart
 ```
 
@@ -100,7 +101,7 @@ The consumer repository supplies these three simulation tools. The panel only
 renders native snapshots; Rust owns execution, grants and checkpoint transitions.
 Missing saved journals fail instead of silently recreating and replaying work.
 
-`example/integration_test/workflow_restart_native_test.dart` is a two-launch
+`dart-api/example/integration_test/workflow_restart_native_test.dart` is a two-launch
 qualification entry point. Build with a unique `WORKFLOW_QUALIFICATION_ID`, install
 using `adb install -r`, launch until `PREPARED`, force-stop only the Omnix example,
 then launch again and require `PASSED`. It uses a separate app-private directory.

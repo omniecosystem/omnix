@@ -3,10 +3,19 @@
 
 //! EmbeddingGemma 2 through the official LiteRT-LM v0.18 C API.
 //! The bundle owns tokenization, pooling and normalization. All native handles
-//! and the library stay on one worker. No model or runtime is downloaded here.
+//! stay on one worker. Android keeps library code resident for native TLS
+//! destructors; engines and model weights are still released on close.
+//! No model or runtime is downloaded here.
 use crate::{embedding::*, litertlm_embedding_bindings as ffi, CoreError};
 use sha2::{Digest, Sha256};
-use std::{ffi::CString, io::Read, path::Path, ptr, sync::mpsc, thread};
+use std::{
+    ffi::CString,
+    io::Read,
+    path::Path,
+    ptr,
+    sync::{mpsc, Arc},
+    thread,
+};
 
 fn failure(message: impl Into<String>) -> CoreError {
     CoreError::BackendFailure(message.into())
@@ -42,6 +51,22 @@ fn retrieval_input(text: &str, task: EmbeddingTask) -> Result<String, CoreError>
         EmbeddingTask::RetrievalQuery => format!("task: search result | query: {text}"),
         EmbeddingTask::RetrievalDocument => format!("title: none | text: {text}"),
     })
+}
+
+fn retrieval_parts(
+    parts: &[EmbeddingInput],
+    task: EmbeddingTask,
+) -> Result<Vec<EmbeddingInput>, CoreError> {
+    let mut ordered = parts.to_vec();
+    // Prefix the first text slot, without moving it across media. Pure media
+    // has no task-prefix text; preserve the host's interleaving exactly.
+    if let Some(EmbeddingInput::Text(text)) = ordered
+        .iter_mut()
+        .find(|p| matches!(p, EmbeddingInput::Text(_)))
+    {
+        *text = retrieval_input(text, task)?;
+    }
+    Ok(ordered)
 }
 
 enum Command {
@@ -97,7 +122,7 @@ impl LiteRtLmEmbeddingModel {
         let mut digest = Sha256::new();
         digest.update(b"omnix-embeddinggemma2-text-v1:litertlm-0.18:cpu-f32:search:768:normalized:overflow-error\0");
         if multimodal {
-            digest.update(b"multimodal-v1:ordered-text-image-audio:cpu-encoders\0");
+            digest.update(b"multimodal-v2:prefix-first-text-slot:cpu-encoders\0");
         }
         let mut file = std::fs::File::open(model).map_err(|_| failure("embedding-bundle-read"))?;
         let mut buffer = [0u8; 65536];
@@ -200,23 +225,52 @@ impl Drop for LiteRtLmEmbeddingModel {
 }
 
 struct Worker {
-    // Drop handles before the dynamic library containing their destructors.
+    // Handles are thread-confined; Android TLS destructors can run after these
+    // fields are dropped, so the API's code also needs process residency.
     engine: Resource<ffi::LiteRtLmEmbeddingEngine>,
     options: Resource<ffi::LiteRtLmEmbeddingOptions>,
-    api: ffi::LiteRtLmEmbeddingApi,
+    api: Arc<ffi::LiteRtLmEmbeddingApi>,
 }
+
+unsafe fn load_embedding_api(library: &Path) -> Result<ffi::LiteRtLmEmbeddingApi, CoreError> {
+    #[cfg(windows)]
+    let library: libloading::Library =
+        libloading::os::windows::Library::load_with_flags(library, 0x00000100 | 0x00001000)
+            .map_err(|e| failure(format!("embedding-engine-library:{e}")))?
+            .into();
+    #[cfg(not(windows))]
+    let library = libloading::Library::new(library)
+        .map_err(|e| failure(format!("embedding-engine-library:{e}")))?;
+    ffi::LiteRtLmEmbeddingApi::from_library(library)
+        .map_err(|e| failure(format!("embedding-engine-requires-litertlm-0.18:{e}")))
+}
+
+unsafe fn embedding_api(library: &Path) -> Result<Arc<ffi::LiteRtLmEmbeddingApi>, CoreError> {
+    #[cfg(target_os = "android")]
+    {
+        static APIS: std::sync::OnceLock<
+            std::sync::Mutex<
+                std::collections::BTreeMap<std::path::PathBuf, Arc<ffi::LiteRtLmEmbeddingApi>>,
+            >,
+        > = std::sync::OnceLock::new();
+        let path = library
+            .canonicalize()
+            .map_err(|_| CoreError::InvalidModelPath)?;
+        crate::litertlm::resident_library(APIS.get_or_init(Default::default), &path, || {
+            let api = load_embedding_api(&path)?;
+            log::info!("[Omnix][lifecycle] embedding-library-resident=true");
+            Ok(api)
+        })
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        Ok(Arc::new(load_embedding_api(library)?))
+    }
+}
+
 impl Worker {
     unsafe fn open(library: &Path, model: &Path, multimodal: bool) -> Result<Self, CoreError> {
-        #[cfg(windows)]
-        let library: libloading::Library =
-            libloading::os::windows::Library::load_with_flags(library, 0x00000100 | 0x00001000)
-                .map_err(|e| failure(format!("embedding-engine-library:{e}")))?
-                .into();
-        #[cfg(not(windows))]
-        let library = libloading::Library::new(library)
-            .map_err(|e| failure(format!("embedding-engine-library:{e}")))?;
-        let api = ffi::LiteRtLmEmbeddingApi::from_library(library)
-            .map_err(|e| failure(format!("embedding-engine-requires-litertlm-0.18:{e}")))?;
+        let api = embedding_api(library)?;
         let path = CString::new(model.to_str().ok_or(CoreError::InvalidModelPath)?)
             .map_err(|_| CoreError::InvalidModelPath)?;
         let settings = Resource::new(
@@ -271,17 +325,9 @@ impl Worker {
         task: EmbeddingTask,
     ) -> Result<Vec<f32>, CoreError> {
         validate_embedding_inputs(parts)?;
-        // Apply a task prefix once, preserving input order. The runtime inserts
-        // BOS/EOS and image/audio special tokens itself.
-        let prefix = match task {
-            EmbeddingTask::RetrievalQuery => "task: search result | query: ",
-            EmbeddingTask::RetrievalDocument => "title: none | text: ",
-        };
-        let mut ordered = vec![EmbeddingInput::Text(prefix.into())];
-        ordered.extend(parts.iter().cloned());
-        if let [EmbeddingInput::Text(text)] = parts {
-            ordered = vec![EmbeddingInput::Text(retrieval_input(text, task)?)];
-        }
+        // The runtime inserts BOS/EOS and media tokens. Do not insert literal
+        // placeholder strings or prepend text to a media-only input.
+        let ordered = retrieval_parts(parts, task)?;
         unsafe {
             let resources: Result<Vec<_>, _> = ordered
                 .iter()
@@ -341,6 +387,34 @@ impl Worker {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn preserves_interleaving_and_prefixes_only_first_text_slot() {
+        let parts = vec![
+            EmbeddingInput::Image(vec![1]),
+            EmbeddingInput::Text("caption".into()),
+            EmbeddingInput::Audio(vec![2]),
+            EmbeddingInput::Text("after audio".into()),
+        ];
+        let result = retrieval_parts(&parts, EmbeddingTask::RetrievalDocument).unwrap();
+        assert_eq!(result[0], parts[0]);
+        assert_eq!(
+            result[1],
+            EmbeddingInput::Text("title: none | text: caption".into())
+        );
+        assert_eq!(result[2], parts[2]);
+        assert_eq!(result[3], parts[3]);
+    }
+    #[test]
+    fn pure_media_has_no_synthetic_task_text() {
+        let parts = vec![
+            EmbeddingInput::Image(vec![1]),
+            EmbeddingInput::Audio(vec![2]),
+        ];
+        assert_eq!(
+            retrieval_parts(&parts, EmbeddingTask::RetrievalQuery).unwrap(),
+            parts
+        );
+    }
     #[test]
     fn model_card_prefixes_and_invalid_input() {
         assert_eq!(
