@@ -37,6 +37,8 @@ fn main() {
             .define("LLAMA_BUILD_APP", "OFF")
             .define("LLAMA_OPENSSL", "OFF")
             .define("GGML_NATIVE", "OFF")
+            // The Native Assets subprocess may omit the host cache directory.
+            .define("GGML_CCACHE", "OFF")
             .define("GGML_OPENMP", "OFF")
             .define("GGML_CUDA", "OFF")
             .define("GGML_METAL", "OFF")
