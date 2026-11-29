@@ -3,7 +3,8 @@
 param(
     [Parameter(Mandatory)][ValidateSet('windows-x64', 'android-arm64')][string]$Platform,
     [Parameter(Mandatory)][string]$Destination,
-    [string]$Archive
+    [string]$Archive,
+    [string]$CacheDirectory
 )
 
 $ErrorActionPreference = 'Stop'
@@ -11,7 +12,7 @@ $ErrorActionPreference = 'Stop'
 if ($Platform -eq 'windows-x64') {
     $digest = 'e505e247b07313c05bbc957b7c33c82f6adb6c6c78eecae03a590319c7d049e2'
     $libraries = @('./LiteRtLm.dll', './libLiteRt.dll', './libGemmaModelConstraintProvider.dll')
-    $downloadUrl = 'https://github.com/DenisovAV/flutter_gemma/releases/download/native-v0.17.1-a/litertlm-windows_x86_64.tar.gz'
+    $downloadUrl = 'https://github.com/DenisovAV/flutter_edge_ai/releases/download/native-v0.17.1-a/litertlm-windows_x86_64.tar.gz'
 } else {
     $digest = '0316b0e6f7d6fa4e9d504568b437584c29b4bf33fe6a791060fa7d0eac898b98'
     $libraries = @(
@@ -24,16 +25,32 @@ if ($Platform -eq 'windows-x64') {
 }
 
 $temporaryArchive = $null
+$cachedArchive = $null
+if (!$Archive -and $CacheDirectory) {
+    $cache = [IO.Path]::GetFullPath($CacheDirectory)
+    New-Item -ItemType Directory -Force -Path $cache | Out-Null
+    $cachedArchive = Join-Path $cache "$Platform-$digest.tar.gz"
+    if ((Test-Path -LiteralPath $cachedArchive -PathType Leaf) -and
+        (Get-FileHash -LiteralPath $cachedArchive -Algorithm SHA256).Hash -eq $digest) {
+        $Archive = $cachedArchive
+    }
+}
 try {
     if ($Archive) {
         $Archive = (Resolve-Path -LiteralPath $Archive).Path
     } else {
-        $temporaryArchive = Join-Path ([IO.Path]::GetTempPath()) ("omnix-runtime-" + [guid]::NewGuid() + ".tar.gz")
-        Invoke-WebRequest -Uri $downloadUrl -OutFile $temporaryArchive
+        $downloadDirectory = if ($cachedArchive) { $cache } else { [IO.Path]::GetTempPath() }
+        $temporaryArchive = Join-Path $downloadDirectory ("omnix-runtime-" + [guid]::NewGuid() + ".tar.gz")
+        Invoke-WebRequest -Uri $downloadUrl -OutFile $temporaryArchive -TimeoutSec 300
         $Archive = $temporaryArchive
     }
     if ((Get-FileHash -LiteralPath $Archive -Algorithm SHA256).Hash -ne $digest) {
         throw "Archive SHA-256 does not match the pinned $Platform runtime."
+    }
+
+    if ($temporaryArchive -and $cachedArchive) {
+        [IO.File]::Move($temporaryArchive, $cachedArchive, $true)
+        $Archive = $cachedArchive
     }
 
     $output = [IO.Path]::GetFullPath($Destination)
