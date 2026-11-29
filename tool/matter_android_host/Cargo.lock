@@ -96,7 +96,7 @@ dependencies = [
 
 [[package]]
 name = "omnix-nexus"
-version = "0.1.0-dev.3"
+version = "0.1.0"
 
 [[package]]
 name = "proc-macro2"

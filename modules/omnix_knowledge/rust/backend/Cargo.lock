@@ -2434,7 +2434,7 @@ dependencies = [
 
 [[package]]
 name = "omnix-core"
-version = "0.1.0-dev.3"
+version = "0.1.0"
 dependencies = [
  "libloading",
  "reqwest",
@@ -2446,7 +2446,7 @@ dependencies = [
 
 [[package]]
 name = "omnix-knowledge"
-version = "0.1.0-dev.3"
+version = "0.1.0"
 dependencies = [
  "omnix-core",
  "omnix-storage",
@@ -2458,7 +2458,7 @@ dependencies = [
 
 [[package]]
 name = "omnix-storage"
-version = "0.1.0-dev.3"
+version = "0.1.0"
 dependencies = [
  "qdrant-edge",
  "serde",

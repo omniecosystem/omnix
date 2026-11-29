@@ -2535,7 +2535,7 @@ dependencies = [
 
 [[package]]
 name = "omnix-storage"
-version = "0.1.0-dev.3"
+version = "0.1.0"
 dependencies = [
  "base64",
  "chrono",
@@ -2547,7 +2547,7 @@ dependencies = [
 
 [[package]]
 name = "omnix_storage_bridge"
-version = "0.1.0-dev.3"
+version = "0.1.0"
 dependencies = [
  "flutter_rust_bridge",
  "jni",

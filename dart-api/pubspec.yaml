@@ -1,6 +1,6 @@
 name: omnix
 description: "A modular, Rust-first Cognitive System with a headless Dart API."
-version: 0.1.0-dev.3
+version: 0.1.0
 # Source-only developer preview; not published to pub.dev.
 publish_to: none
 repository: https://github.com/omniecosystem/omnix

@@ -1,5 +1,5 @@
 group = "xyz.omniecosystem.omnix.storage"
-version = "0.1.0-dev.3"
+version = "0.1.0"
 
 apply plugin: "com.android.library"
 

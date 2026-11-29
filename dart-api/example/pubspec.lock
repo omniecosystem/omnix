@@ -421,35 +421,35 @@ packages:
       path: ".."
       relative: true
     source: path
-    version: "0.1.0-dev.3"
+    version: "0.1.0"
   omnix_core:
     dependency: "direct main"
     description:
       path: "../../modules/omnix_core/dart-api"
       relative: true
     source: path
-    version: "0.1.0-dev.3"
+    version: "0.1.0"
   omnix_knowledge:
     dependency: "direct main"
     description:
       path: "../../modules/omnix_knowledge/dart-api"
       relative: true
     source: path
-    version: "0.1.0-dev.3"
+    version: "0.1.0"
   omnix_nexus:
     dependency: "direct main"
     description:
       path: "../../modules/omnix_nexus/dart-api"
       relative: true
     source: path
-    version: "0.1.0-dev.3"
+    version: "0.1.0"
   omnix_storage:
     dependency: "direct main"
     description:
       path: "../../modules/omnix_storage/dart-api"
       relative: true
     source: path
-    version: "0.1.0-dev.3"
+    version: "0.1.0"
   package_config:
     dependency: transitive
     description:

@@ -1,6 +1,6 @@
 name: omnix_nexus
 description: Rust-owned A2A networking, identity and protocol integration for Flutter.
-version: 0.1.0-dev.3
+version: 0.1.0
 publish_to: none
 environment:
   sdk: ^3.12.2

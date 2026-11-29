@@ -1,6 +1,6 @@
 [package]
 name = "omnix-nexus"
-version = "0.1.0-dev.3"
+version = "0.1.0"
 edition = "2021"
 license = "Apache-2.0"
 description = "Omnix native identity and protocol integrations"

@@ -1,6 +1,6 @@
 [package]
 name = "omnix-agent"
-version = "0.1.0-dev.3"
+version = "0.1.0"
 edition = "2021"
 description = "Host-extensible agent execution, tools, skills and approval contracts for Omnix."
 license = "Apache-2.0"
@@ -16,6 +16,6 @@ litertlm = ["omnix-core/litertlm"]
 llamacpp = ["omnix-core/llamacpp"]
 
 [dependencies]
-omnix-core = { path = "../../../omnix_core/rust/backend", version = "0.1.0-dev.3", default-features = false, features = ["tools", "history"] }
+omnix-core = { path = "../../../omnix_core/rust/backend", version = "0.1.0", default-features = false, features = ["tools", "history"] }
 serde_json = "1"
 log = "0.4"

@@ -3427,7 +3427,7 @@ dependencies = [
 
 [[package]]
 name = "omnix-agent"
-version = "0.1.0-dev.3"
+version = "0.1.0"
 dependencies = [
  "log",
  "omnix-core",
@@ -3436,7 +3436,7 @@ dependencies = [
 
 [[package]]
 name = "omnix-core"
-version = "0.1.0-dev.3"
+version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "cmake",
@@ -3455,7 +3455,7 @@ dependencies = [
 
 [[package]]
 name = "omnix-knowledge"
-version = "0.1.0-dev.3"
+version = "0.1.0"
 dependencies = [
  "omnix-core",
  "omnix-storage",
@@ -3466,7 +3466,7 @@ dependencies = [
 
 [[package]]
 name = "omnix-nexus"
-version = "0.1.0-dev.3"
+version = "0.1.0"
 dependencies = [
  "a2a-client-lf",
  "a2a-lf",
@@ -3497,7 +3497,7 @@ dependencies = [
 
 [[package]]
 name = "omnix-storage"
-version = "0.1.0-dev.3"
+version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -3509,7 +3509,7 @@ dependencies = [
 
 [[package]]
 name = "omnix-system"
-version = "0.1.0-dev.3"
+version = "0.1.0"
 dependencies = [
  "a2a-client-lf",
  "a2a-lf",
@@ -3532,7 +3532,7 @@ dependencies = [
 
 [[package]]
 name = "omnix-workflow"
-version = "0.1.0-dev.3"
+version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",

@@ -368,14 +368,14 @@ packages:
       path: "../../../omnix_core/dart-api"
       relative: true
     source: path
-    version: "0.1.0-dev.3"
+    version: "0.1.0"
   omnix_knowledge:
     dependency: "direct main"
     description:
       path: ".."
       relative: true
     source: path
-    version: "0.1.0-dev.3"
+    version: "0.1.0"
   package_config:
     dependency: transitive
     description:

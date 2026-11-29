@@ -195,5 +195,5 @@ Cargo manifests and toolchain files. Applications need Rust and the target
 platform's compiler tools. Only maintainers changing bridge declarations need
 `flutter_rust_bridge_codegen` version `2.13.0`.
 
-Core is a source-only developer preview. Rust, Dart and native-artifact
+Core has native C and Kotlin SDK releases. Rust, Dart and native-artifact
 publication are separate distribution steps.

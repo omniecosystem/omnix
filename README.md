@@ -13,7 +13,7 @@ permissions and authority to perform external actions.
 
 ## Choose your integration
 
-See the [developer preview SDK guide](tool/sdk/README.md) for Windows x64 and
+See the [SDK guide](tool/sdk/README.md) for Windows x64 and
 Android ARM64 binary integration and external examples.
 
 | Integration | Use it when |
@@ -171,7 +171,8 @@ Some Android profiles currently require a separately built pinned archive.
 
 ## Development status
 
-The APIs and storage formats are a developer preview. Cargo and pub publication
+The Core SDK has a pre-1.0 release. Module APIs and storage formats can still
+evolve. Cargo and pub publication
 are disabled for the extracted packages; integrate from a source checkout.
 OmniAsk uses Omnix, but applications should verify their own models, target
 platforms and lifecycle requirements before deployment.

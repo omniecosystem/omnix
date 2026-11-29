@@ -1,4 +1,4 @@
-# Omnix developer preview SDKs
+# Omnix SDKs
 
 The Windows x64 Core C SDK and Android ARM64 Kotlin AAR are independent of
 Flutter. Each archive records its source revision in `SDK.json`. Verify the
@@ -7,12 +7,13 @@ published `.sha256` files before using the artifacts.
 | Target | Preview contents | Runtime and scope |
 | --- | --- | --- |
 | Windows x64 | Core C header, MSVC import library, DLL and C++ example | LiteRT-LM v0.17.1 CPU, text streaming |
-| Android ARM64, API 31+ | Kotlin API, `libomnix_kotlin.so` and JNI shrinker rules | LiteRT-LM, Core conversation API |
+| Android ARM64, API 31+ | Kotlin API, `libomnix_kotlin.so` and JNI shrinker rules | LiteRT-LM v0.17.1 CPU, Core text conversations |
 
-Supply a compatible LiteRT-LM distribution and model separately. The
+Supply a compatible model separately. The sample builds can fetch and stage
+the pinned LiteRT-LM distributions. The
 [third-party notices](../../modules/omnix_core/THIRD_PARTY_NOTICES.md)
 identify the native runtime provenance and redistribution terms. The Android
-preview keeps the released feature set to Core and uses Java 17 JVM bytecode.
+SDK uses Java 17 JVM bytecode.
 
 ## Install
 
@@ -24,25 +25,35 @@ compatible Kotlin metadata support:
 
 ```kotlin
 dependencies {
-    implementation(files("libs/omnix-kotlin-0.1.0-dev.3-android-arm64.aar"))
+    implementation(files("libs/omnix-kotlin-0.1.0-android-arm64.aar"))
 }
 ```
 
 The [Android example](android-example/) is an isolated Gradle app. It imports
-the binary AAR and can select a local model and stream a text turn. Keep the
-runtime libraries extracted so that the native loader can find its sibling
-dependencies. See the [Android runtime build instructions](../LITERTLM_ANDROID_BUILD.md)
-for obtaining the ARM64 C-API runtime with the pinned source and build profile.
-If you already have the pinned rewind archive, stage it with:
+the binary AAR and can select a local model and stream a text turn. The sample's opt-in Gradle task downloads the pinned CPU runtime and Google's
+corresponding runtime notices. It verifies and caches both archives in its
+build directory.
 
 ```powershell
-pwsh -File tool/sdk/stage-runtime.ps1 -Platform android-arm64 -Archive C:\artifacts\litertlm-android-opencl-0.18.0-rewind.tar.gz -Destination C:\artifacts\android-runtime
-gradle -p tool/sdk/android-example assembleDebug "-PomnixSdkAar=C:\artifacts\omnix-kotlin-0.1.0-dev.3-android-arm64.aar" "-PomnixRuntimeDirectory=C:\artifacts\android-runtime\lib"
+gradle -p tool/sdk/android-example assembleDebug "-PomnixSdkAar=C:\artifacts\omnix-kotlin-0.1.0-android-arm64.aar" -PomnixFetchRuntime=true
 ```
 
-Use the example APK for device qualification. The example verifies JNI
-loading even when built without the optional runtime directory. A model turn
-requires both the external runtime and a model accessible to the app.
+For a build using local runtime libraries, pass
+`-PomnixRuntimeDirectory=<jniLibs directory>` in place of `-PomnixFetchRuntime=true`.
+Keep native libraries extracted. The standard AAR looks for `libLiteRtLm.so`
+beside the JNI bridge. Applications with their own compatible build can provide
+its absolute path explicitly in `RuntimeConfiguration.libraryPath`. LiteRT-LM
+0.20.0 uses a different C ABI and requires a separate binding update.
+
+The standalone instrumentation runner exercises SDK ABI loading, streamed text,
+and a follow-up in the same conversation. Build with `assembleDebugAndroidTest`
+as well as `assembleDebug`. Install the sample and its test APK on an ARM64
+device, stage a compatible Gemma 4 E2B model as `qualification.litertlm` in
+the sample's app-specific external files directory, and run:
+
+```text
+adb shell am instrument -w xyz.omniecosystem.omnix.sdk.example.test/xyz.omniecosystem.omnix.sdk.example.RuntimeSmoke
+```
 
 ## Build the SDK artifacts
 
@@ -52,8 +63,8 @@ and a Java SDK supported by the Android Gradle plugin. Install the Rust
 `aarch64-linux-android` target for the pinned toolchain.
 
 ```powershell
-pwsh -File tool/sdk/build-sdk.ps1 -Platform windows-x64 -Version 0.1.0-dev.3 -OutputDirectory build/sdk/windows
-pwsh -File tool/sdk/build-sdk.ps1 -Platform android-arm64 -Version 0.1.0-dev.3 -OutputDirectory build/sdk/android
+pwsh -File tool/sdk/build-sdk.ps1 -Platform windows-x64 -Version 0.1.0 -OutputDirectory build/sdk/windows
+pwsh -File tool/sdk/build-sdk.ps1 -Platform android-arm64 -Version 0.1.0 -OutputDirectory build/sdk/android
 ```
 
 Each build writes the artifact and its SHA-256 sidecar. Rust and Dart
