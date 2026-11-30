@@ -1,5 +1,5 @@
 diff --git a/src/controller/java/AndroidDeviceControllerWrapper.cpp b/src/controller/java/AndroidDeviceControllerWrapper.cpp
-index 26d2685add0..790db355c3e 100644
+index 26d2685add0..52422d8855a 100644
 --- a/src/controller/java/AndroidDeviceControllerWrapper.cpp
 +++ b/src/controller/java/AndroidDeviceControllerWrapper.cpp
 @@ -241,7 +241,6 @@ AndroidDeviceControllerWrapper * AndroidDeviceControllerWrapper::AllocateNew(
@@ -40,6 +40,18 @@ index 26d2685add0..790db355c3e 100644
      if (*errInfoOnFailure != CHIP_NO_ERROR)
      {
          return nullptr;
+@@ -705,7 +716,10 @@ CHIP_ERROR AndroidDeviceControllerWrapper::UpdateAttestationTrustStoreBridge(job
+ 
+     deviceAttestationVerifier = new Credentials::DefaultDACVerifier(attestationTrustStoreBridge);
+     VerifyOrExit(deviceAttestationVerifier != nullptr, err = CHIP_ERROR_NO_MEMORY);
+-    deviceAttestationVerifier->EnableVerboseLogs(true);
++    // Explicit CD trust selects the production verification policy.
++    // Isolated fixture callers omit CD overrides and retain SDK test support.
++    deviceAttestationVerifier->EnableCdTestKeySupport(cdTrustKeys == nullptr);
++    deviceAttestationVerifier->EnableVerboseLogs(cdTrustKeys == nullptr);
+ 
+     if (mAttestationTrustStoreBridge != nullptr)
+     {
 diff --git a/src/controller/java/AndroidOperationalCredentialsIssuer.cpp b/src/controller/java/AndroidOperationalCredentialsIssuer.cpp
 index cd7c78ee142..aa16c50b19f 100644
 --- a/src/controller/java/AndroidOperationalCredentialsIssuer.cpp

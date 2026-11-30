@@ -35,7 +35,9 @@ also changes the SDK's device-attestation verification path.
 Set `OMNIX_MATTER_PROFILE=private-fabric` to apply the reviewed
 `private-fabric-ipk.patch` in an isolated SDK checkout. It forwards the same
 caller-supplied IPK to the controller and built-in issuer while leaving the
-attestation path intact. The build emits a separately named
+attestation path intact. Supplying Certification Declaration trust explicitly
+also disables SDK test signers and verbose attestation logs. Isolated fixture
+consumers omit that override. The build emits a separately named
 `omnix-matter-android-private-fabric-arm64.aar` and records the exact patch hash.
 Checkout verification rejects any other tracked SDK changes apart from the
 generated Android dependency file. Use a clean checkout for the fixture profile.
