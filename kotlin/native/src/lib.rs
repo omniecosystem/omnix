@@ -2,6 +2,12 @@
 
 mod android_jni;
 
+#[cfg(all(feature = "matter-android-journal", target_os = "android"))]
+use omnix_nexus::matter::pairing_store::PairingStore;
+#[cfg(all(feature = "matter-android-journal", target_os = "android"))]
+#[path = "../../../modules/omnix_nexus/android/native/android_pairing_store.rs"]
+mod android_pairing_store;
+
 #[cfg(feature = "agent")]
 use engine::agent_hosting;
 #[cfg(feature = "nexus-android-jni")]

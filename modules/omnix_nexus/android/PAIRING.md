@@ -6,6 +6,16 @@ QR scanning, a Matter certification claim or a consumer-ready setup screen.
 
 ## Build selection
 
+Native Android apps can apply the [Gradle host helper](README.md) and build
+the Omnix Kotlin JNI crate for Android with the `matter-android-journal`
+feature. Package `libomnix_kotlin.so` and call
+`OmnixNexus.hasMatterPairingStore()` before opening the Java
+`MatterPairingStore`. This loads the JNI library and checks its journal
+capability. Kotlin/Java callers use the controller directly and need no FRB
+bridge or Rust frontend registration. A2A and LiteRT-LM remain optional.
+
+Flutter apps can select the same journal through the Dart hook:
+
 ```yaml
 hooks:
   user_defines:
@@ -22,7 +32,7 @@ rusqlite. It is not included by default, and does not include Qdrant, Core or a
 model. The current hook rejects this setting on other backends/platforms.
 Rust consumers can select the storage adapter independently.
 
-Include the Android sources and `consumer-rules.pro` as described in
+For Flutter, include the Android sources and `consumer-rules.pro` as described in
 [HOST.md](HOST.md). Load the same Nexus bridge for FRB and JNI. No separate JNI
 library or external database service is required.
 

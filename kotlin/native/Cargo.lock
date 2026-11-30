@@ -2795,6 +2795,7 @@ name = "omnix-kotlin"
 version = "0.1.0"
 dependencies = [
  "jni",
+ "omnix-nexus",
  "omnix-system",
  "serde_json",
  "sha2 0.10.9",
@@ -2813,6 +2814,7 @@ dependencies = [
  "ed25519-dalek",
  "futures",
  "hex",
+ "omnix-storage",
  "rand 0.8.8",
  "reqwest",
  "serde",

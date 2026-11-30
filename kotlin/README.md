@@ -23,6 +23,8 @@ A source build can select this feature on its own without LiteRT-LM. Add
 LiteRT-LM only for inference. The v0.1.0 prebuilt Android SDK targets inference
 and must be rebuilt to enable A2A. For Android Matter, use the separate
 [Nexus Matter host helper](../modules/omnix_nexus/android/README.md).
+Add `matter-android-journal` for the optional
+[durable pairing catalogue](../modules/omnix_nexus/android/PAIRING.md).
 Create an identity once in an app-private absolute directory, and give the
 receiver only `publicKey()`. After authenticating the receiver's CA out of
 band, call `sendText` on a worker thread with the paired HTTPS origin and CA

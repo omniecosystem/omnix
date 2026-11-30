@@ -14,6 +14,7 @@ class MatterQualification(context: Context) {
     )
     private val nodeId = 0x12344321L
     internal val fixtureNodeId: String get() = nodeId.toString()
+    internal val fixtureController: ChipDeviceController get() = controller
     private val roots = TestAttestationRoots(context)
     private var trustLookups = 0
     private var hostBlocked = false

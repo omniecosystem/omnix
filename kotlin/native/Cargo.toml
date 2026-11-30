@@ -18,6 +18,10 @@ knowledge-local = ["core-litertlm", "engine/knowledge-local", "storage-qdrant"]
 storage-rusqlite = ["engine/storage-rusqlite"]
 storage-qdrant = ["engine/storage-qdrant", "dep:sha2"]
 nexus-android-jni = ["engine/nexus-a2a", "dep:tokio"]
+matter-android-journal = ["dep:omnix-nexus"]
+
+[target.'cfg(target_os = "android")'.dependencies]
+omnix-nexus = { path = "../../modules/omnix_nexus/rust/backend", default-features = false, features = ["matter-pairing-sqlite"], optional = true }
 
 [dependencies]
 engine = { package = "omnix-system", path = "../../rust", features = ["native-host", "core-model-installation"] }
