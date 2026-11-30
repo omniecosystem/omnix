@@ -55,6 +55,8 @@ candidate. Records are encrypted with Android Keystore and stored outside app
 backup. Missing keys or damaged credentials fail closed. Use the returned IPK
 with the private-fabric SDK and clear the Java byte array after SDK setup.
 This storage does not supply production vendor identity or attestation trust.
+`initializeDevelopment(context)` uses a separate Keystore alias and storage
+directory for fixture testing. Select one profile per application process.
 
 For an SDK-managed private fabric, call `MatterLanController.openPrivate` with
 the assigned production vendor ID, a PAA delegate, and the approved DER

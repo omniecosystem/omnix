@@ -19,6 +19,7 @@ import java.util.Arrays;
 public final class MatterAndroidPlatform {
     private static AndroidChipPlatform platform;
     private static MatterPrivateFabricStorage privateStorage;
+    private static boolean developmentStorage;
 
     private MatterAndroidPlatform() {}
 
@@ -34,15 +35,26 @@ public final class MatterAndroidPlatform {
 
     /** Initializes the SDK with protected storage and a durable per-install IPK. */
     public static synchronized MatterPrivateFabricStorage initializePrivate(Context context) throws Exception {
+        return initializeProtected(context, false);
+    }
+
+    /** Local development uses a separate Keystore alias and SDK credential directory. */
+    public static synchronized MatterPrivateFabricStorage initializeDevelopment(Context context) throws Exception {
+        return initializeProtected(context, true);
+    }
+
+    private static MatterPrivateFabricStorage initializeProtected(Context context, boolean development) throws Exception {
         if (platform != null) {
-            if (privateStorage == null) throw new IllegalStateException("Default Matter platform already initialized");
+            if (privateStorage == null || developmentStorage != development)
+                throw new IllegalStateException("A different Matter storage profile already owns the SDK");
             return privateStorage;
         }
         Context app = context.getApplicationContext();
-        var storage = new MatterPrivateFabricStorage(app);
+        var storage = new MatterPrivateFabricStorage(app, development);
         Arrays.fill(storage.identityProtectionKey(), (byte) 0);
         initialize(app, storage);
         privateStorage = storage;
+        developmentStorage = development;
         return storage;
     }
 

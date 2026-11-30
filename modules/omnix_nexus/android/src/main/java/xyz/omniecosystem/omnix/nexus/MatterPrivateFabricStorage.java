@@ -33,17 +33,19 @@ public final class MatterPrivateFabricStorage implements KeyValueStoreManager {
     private final SecretKey key;
     private boolean failed;
 
-    MatterPrivateFabricStorage(Context context) throws Exception {
-        directory = new File(context.getNoBackupFilesDir(), "omnix-matter-private-fabric-v1");
+    MatterPrivateFabricStorage(Context context, boolean development) throws Exception {
+        String suffix = development ? "-development" : "";
+        String alias = ALIAS + suffix;
+        directory = new File(context.getNoBackupFilesDir(), "omnix-matter-private-fabric-v1" + suffix);
         if (!directory.isDirectory() && !directory.mkdir())
             throw new IllegalStateException("Could not create private Matter storage");
         var keyStore = KeyStore.getInstance("AndroidKeyStore");
         keyStore.load(null);
-        var existing = keyStore.getKey(ALIAS, null);
+        var existing = keyStore.getKey(alias, null);
         if (existing == null) {
             if (hasRecords()) throw new IllegalStateException("Private Matter storage key is unavailable");
             var generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
-            generator.init(new KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+            generator.init(new KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                 .setKeySize(256).build());
             key = generator.generateKey();
