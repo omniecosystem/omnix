@@ -23,6 +23,16 @@ Use `[matter]` or `[a2a, matter]` for the experimental Matter surface.
 Selecting A2A does not include Matter, and selecting Matter does not include A2A.
 Rust consumers select backend Cargo features explicitly with empty defaults.
 
+| Host | A2A opt-in | Matter opt-in |
+| --- | --- | --- |
+| Native Android | Build [Omnix Kotlin JNI](../../kotlin/README.md) with `nexus-android-jni` for paired requests, including streaming. | Apply the [Gradle host helper](android/README.md) and supply the pinned Android SDK. Kotlin and Java call the host directly. |
+| Rust, including native Windows hosts | Enable `a2a` on the [Nexus backend](rust/backend/README.md) for client and receiver APIs. | Select a supported [Matter backend](#matter) and stage its native dependencies. |
+| Flutter | Select `a2a` in the Nexus build hook. | Select `matter` and configure the specific host backend. |
+
+OmniAsk supplies its own Nexus screen, QR pairing UX, route selection and
+app-specific permissions. Omnix exposes the protocol and host APIs for other
+applications to compose into their own experience.
+
 The Dart build hook compiles the simulator backend in debug mode to limit build
 cost. A2A and platform-host-only selections use a release native build. The
 simulator profile is for development tests, not production device onboarding.
@@ -53,7 +63,7 @@ Matter integrations are experimental and have distinct execution paths:
 | Integration | Configuration and requirements |
 | --- | --- |
 | Rust Matter adapter | The `matter` feature selects the experimental rs-matter path for simulator use. |
-| Android SDK host | Select `matter_backend: android_host`, register the retained Java SDK owner in the app, then attach through `OmnixMatterHost.openAndroid`. |
+| Android SDK host | Use the Java host directly, or select `matter_backend: android_host` in Dart, register the retained Java SDK owner and attach through `OmnixMatterHost.openAndroid`. |
 | Windows software-device host | Select `matter_backend: windows_qualification` and supply the separately staged Node/Matter.js bundle. This path is for disposable software-device tests. |
 | Windows reconnect host | Select `matter_backend: windows_controller` and call `OmnixMatterHost.openWindows` with a verified portable bundle, an existing private controller fabric, and an authorized node/endpoint. This path never commissions or creates a software device. |
 | Native C++ backend | The Rust `matter-cpp` feature loads the Omnix C wrapper around the official Matter SDK; native SDK/wrapper builds are separate prerequisites. |

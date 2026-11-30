@@ -13,6 +13,7 @@ class MatterQualification(context: Context) {
             .setUdpListenPort(0).setSkipAttestationCertificateValidation(false).build()
     )
     private val nodeId = 0x12344321L
+    internal val fixtureNodeId: String get() = nodeId.toString()
     private val roots = TestAttestationRoots(context)
     private var trustLookups = 0
     private var hostBlocked = false
@@ -87,10 +88,12 @@ class MatterQualification(context: Context) {
             "trustLookups" to synchronized(this) { trustLookups })
     }
 
-    fun control(address: String, commission: Boolean, port: Int = 5542, discriminator: Int = 3840): Map<String, Any> {
+    internal fun pairFixture(address: String, port: Int, discriminator: Int) {
         require(address.matches(Regex("[0-9a-fA-F:.%]+"))) { "Use a literal LAN IP address" }
         require(port in 1..65535 && discriminator in 0..4095) { "Invalid fixture port or discriminator" }
-        if (commission) {
+        check(!hostBlocked) { "Restart the controller after a native failure" }
+        try {
+            val earlierLookups = synchronized(this) { trustLookups }
             val paired = CompletableFuture<Unit>()
             controller.setCompletionListener(object : ChipDeviceController.CompletionListener {
                 override fun onCommissioningComplete(id: Long, code: Long) {
@@ -119,8 +122,15 @@ class MatterQualification(context: Context) {
                 controller.stopDevicePairing(nodeId)
                 throw error
             }
-            check(synchronized(this) { trustLookups > 0 }) { "Test PAA was never consulted" }
+            check(synchronized(this) { trustLookups > earlierLookups }) { "Test PAA was never consulted" }
+        } catch (error: Throwable) {
+            hostBlocked = true
+            throw error
         }
+    }
+
+    fun control(address: String, commission: Boolean, port: Int = 5542, discriminator: Int = 3840): Map<String, Any> {
+        if (commission) pairFixture(address, port, discriminator)
         val connected = CompletableFuture<Long>()
         controller.getConnectedDevicePointer(nodeId,
             object : GetConnectedDeviceCallbackJni.GetConnectedDeviceCallback {

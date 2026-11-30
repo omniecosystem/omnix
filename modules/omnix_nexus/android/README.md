@@ -1,4 +1,27 @@
-# Android Matter SDK artifact resolver
+# Android Matter host and SDK resolver
+
+## Native Android app
+
+From an Android application module's `build.gradle.kts`, apply the host
+explicitly. Point this at an Omnix checkout and set Java 17, minSdk 26 or
+higher, and the `arm64-v8a` ABI in your app's Android configuration. Set
+`android.useAndroidX=true` in the app project's `gradle.properties`.
+
+```kotlin
+val matterDir = rootProject.file("../omnix/modules/omnix_nexus/android")
+extra["omnixMatterAndroidDir"] = matterDir
+apply(from = matterDir.resolve("matter_host.gradle"))
+```
+
+Set `OMNIX_MATTER_ANDROID_AAR` to the pinned source-built AAR if it is not
+staged in the checkout or user cache. The helper adds the reusable Java host,
+verified SDK AAR, pinned runtime dependencies and Omnix shrinking rules to the
+app. It includes no fixture sources or trust roots. Use the Java host directly
+from Kotlin or Java without Flutter, A2A, inference or an Omnix JNI build.
+Controller initialization, trust and verified pairing persistence stay with
+the app. See [HOST.md](HOST.md) for the native and Dart entry points.
+
+## SDK resolution
 
 This is an opt-in build helper, not an Android plugin or a cross-platform
 controller implementation. Applying `matter_sdk.gradle` alone does not download
@@ -26,10 +49,9 @@ Downloads are size/time bounded and protected by a cache lock; a temporary file
 is checksum-verified before atomic promotion. Existing invalid artifacts fail
 instead of being overwritten. Remote fetching still requires qualification.
 
-The Dart example's Kotlin Gradle script demonstrates applying the helper and
-calling `omnixResolveMatterSdk` with `manifest` and `localAar`, then using
-`omnixMatterRuntimeDependencies` for Java dependencies. Module consumers still
-provide their own Android host integration; this helper does not install it.
+The Dart example's Kotlin Gradle script applies only the resolver and calls
+`omnixResolveMatterSdk` with `manifest` and `localAar`, then uses
+`omnixMatterRuntimeDependencies` for Java dependencies.
 
 Run local/offline admission checks from `example/android`:
 

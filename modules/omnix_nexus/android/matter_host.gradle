@@ -1,0 +1,27 @@
+// Copyright 2026 The Omnix Authors
+// SPDX-License-Identifier: Apache-2.0
+
+// Apply from an Android application that explicitly opts into the Matter host.
+if (!plugins.hasPlugin('com.android.application')) {
+    throw new GradleException('Apply the Android application plugin before the Omnix Matter host.')
+}
+if (!extensions.extraProperties.has('omnixMatterAndroidDir')) {
+    throw new GradleException('Set omnixMatterAndroidDir to the Omnix Nexus android directory.')
+}
+
+def matterDir = file(extensions.extraProperties.get('omnixMatterAndroidDir'))
+def manifest = new File(matterDir, 'matter-sdk.json')
+apply from: new File(matterDir, 'matter_sdk.gradle')
+
+def sdk = ext.omnixResolveMatterSdk(
+    manifest: manifest,
+    localAar: new File(matterDir, '../../../.local-native/matter/android-arm64/omnix-matter-android-arm64.aar')
+)
+android.sourceSets.main.java.srcDir(new File(matterDir, 'src/main/java'))
+android.buildTypes.configureEach {
+    proguardFile(new File(matterDir, 'consumer-rules.pro'))
+}
+dependencies.add('implementation', files(sdk))
+ext.omnixMatterRuntimeDependencies(manifest).each { dependency ->
+    dependencies.add('implementation', dependency)
+}
