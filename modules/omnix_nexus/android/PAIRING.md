@@ -49,6 +49,13 @@ vendor identity are host prerequisites. This adapter does not fetch unauthentica
 roots or substitute test certificates. The single-device test harness remains a
 separate qualification path, not a release configuration.
 
+`MatterAndroidPlatform.initializePrivate(context)` provides an opt-in protected
+CHIP key/value store and a persistent 16-byte IPK for the private-fabric SDK
+candidate. Records are encrypted with Android Keystore and stored outside app
+backup. Missing keys or damaged credentials fail closed. Use the returned IPK
+with the private-fabric SDK and clear the Java byte array after SDK setup.
+This storage does not supply production vendor identity or attestation trust.
+
 On a background worker, a native Android app initializes the platform and
 retains one controller per process. Use a private, non-backed-up catalogue
 path whose parent already exists. The adapter assigns operational node IDs and
