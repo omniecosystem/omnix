@@ -5,6 +5,7 @@
 set -eo pipefail
 sdk_revision=0fa0eb338e20dad90b269149581c693a970a03cc
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+profile=${OMNIX_MATTER_PROFILE:-fixture}
 : "${OMNIX_MATTER_SOURCE:?Set OMNIX_MATTER_SOURCE to an isolated official SDK checkout}"
 : "${ANDROID_HOME:?Set ANDROID_HOME to a SDK containing platforms/android-34/android.jar}"
 : "${ANDROID_NDK_HOME:?Set ANDROID_NDK_HOME to Linux NDK 28.2.13676358}"
@@ -14,6 +15,16 @@ export PATH="$JAVA_HOME/bin:$PATH"
 java -version 2>&1 | grep -q 'version "17\.'
 cd "$OMNIX_MATTER_SOURCE"
 [[ $(git rev-parse HEAD) == "$sdk_revision" ]] || { echo 'SDK revision mismatch' >&2; exit 1; }
+case "$profile" in
+    fixture) ;;
+    private-fabric)
+        patch="$script_dir/private-fabric-ipk.patch"
+        if ! git apply --reverse --check "$patch" 2>/dev/null; then
+            git apply "$patch"
+        fi
+        ;;
+    *) echo 'Unknown Android Matter SDK profile' >&2; exit 1 ;;
+esac
 grep -q 'Pkg.Revision = 28.2.13676358' "$ANDROID_NDK_HOME/source.properties"
 test -f "$ANDROID_HOME/platforms/android-34/android.jar"
 command -v kotlinc
@@ -37,4 +48,4 @@ ninja -C "$out" -j "${OMNIX_BUILD_JOBS:-4}" \
     src/controller/java:onboarding_payload src/controller/java:tlv \
     src/platform/android:java
 python3 "$script_dir/package.py" --sdk "$PWD" --build "$PWD/$out" \
-    --destination "$OMNIX_MATTER_OUTPUT"
+    --destination "$OMNIX_MATTER_OUTPUT" --profile "$profile"
