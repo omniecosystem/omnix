@@ -49,7 +49,21 @@ vendor identity are host prerequisites. This adapter does not fetch unauthentica
 roots or substitute test certificates. The single-device test harness remains a
 separate qualification path, not a release configuration.
 
-On a background host worker:
+On a background worker, a native Android app initializes the platform and
+retains one controller per process. Use a private, non-backed-up catalogue
+path whose parent already exists. The adapter assigns operational node IDs and
+only lists devices admitted by the verified journal.
+
+```java
+MatterAndroidPlatform.initialize(context);
+// Load Omnix JNI and check the journal capability before opening.
+MatterLanController controller = MatterLanController.open(params, trust, database);
+String node = controller.addDevice(address, port, discriminator, setupPin);
+int[] endpoints = controller.onOffEndpoints(node);
+// On reopening the same fabric, use controller.pairedNodes() to restore the list.
+```
+
+The lower-level API remains available for a custom host or Dart registration:
 
 ```java
 ChipMatterSdkAccess sdk = ChipMatterSdkAccess.createForCommissioning(params, trust);

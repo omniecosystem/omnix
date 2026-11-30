@@ -29,7 +29,7 @@ public final class ChipMatterSdkAccess implements MatterSdkAccess {
         this(controller, null);
     }
 
-    private ChipMatterSdkAccess(ChipDeviceController controller, String scope) {
+    ChipMatterSdkAccess(ChipDeviceController controller, String scope) {
         this.controller = java.util.Objects.requireNonNull(controller);
         fabricScope = scope;
     }
