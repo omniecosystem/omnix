@@ -25,6 +25,7 @@ import javax.crypto.spec.GCMParameterSpec;
 public final class MatterPrivateFabricStorage implements KeyValueStoreManager {
     private static final String ALIAS = "xyz.omniecosystem.omnix.matter.private-fabric.v1";
     private static final String IPK = "host/fabric-ipk";
+    private static final String CONTROLLER_ID = "host/controller-identity";
     private static final int IV_BYTES = 12;
     private static final int TAG_BYTES = 16;
     private static final byte VERSION = 1;
@@ -65,6 +66,14 @@ public final class MatterPrivateFabricStorage implements KeyValueStoreManager {
         new SecureRandom().nextBytes(fresh);
         write(IPK, fresh);
         return fresh;
+    }
+
+    synchronized void bindControllerIdentity(byte[] identity) throws Exception {
+        requireHealthy();
+        byte[] previous = read(CONTROLLER_ID);
+        if (previous == null) write(CONTROLLER_ID, identity);
+        else if (!MessageDigest.isEqual(previous, identity))
+            throw new IllegalStateException("Stored Matter controller identity changed");
     }
 
     @Override public synchronized String get(String name) {

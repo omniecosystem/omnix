@@ -56,6 +56,15 @@ backup. Missing keys or damaged credentials fail closed. Use the returned IPK
 with the private-fabric SDK and clear the Java byte array after SDK setup.
 This storage does not supply production vendor identity or attestation trust.
 
+For an SDK-managed private fabric, call `MatterLanController.openPrivate` with
+the assigned production vendor ID, a PAA delegate, and the approved DER
+certificates that carry the Certification Declaration signing keys. Load the
+Omnix journal JNI first, and validate the private-fabric SDK artifact at build
+time. The controller binds its SDK identity to the protected store and fails
+if that identity changes on reopen. Retain the controller for the application
+process and call it from a worker. The checkout's fixture AAR does not support
+this path.
+
 On a background worker, a native Android app initializes the platform and
 retains one controller per process. Use a private, non-backed-up catalogue
 path whose parent already exists. The adapter assigns operational node IDs and
