@@ -24,6 +24,29 @@ export OMNIX_MATTER_OUTPUT=/path/to/omnix/.local-native/matter/android-arm64
 bash /path/to/omnix/tool/matter_android_sdk/build.sh
 ```
 
+## Private-fabric SDK candidate
+
+The pinned SDK's built-in Android issuer uses the public test identity
+protection key (IPK) when issuing an accessory's operational certificates, even
+if the Java controller supplies its own IPK. This prevents using the fixture
+artifact as a private-fabric controller. Using the Java NOC issuer callback
+also changes the SDK's device-attestation verification path.
+
+Set `OMNIX_MATTER_PROFILE=private-fabric` to apply the reviewed
+`private-fabric-ipk.patch` in an isolated SDK checkout. It forwards the same
+caller-supplied IPK to the controller and built-in issuer while leaving the
+attestation path intact. Supplying Certification Declaration trust explicitly
+also disables SDK test signers and verbose attestation logs. Isolated fixture
+consumers omit that override. The build emits a separately named
+`omnix-matter-android-private-fabric-arm64.aar` and records the exact patch hash.
+Checkout verification rejects any other tracked SDK changes apart from the
+generated Android dependency file. Use a clean checkout for the fixture profile.
+
+This artifact remains a qualification candidate. A production host must supply
+a unique persistent IPK, protect the SDK's persisted signing key, and supply
+production attestation trust. Verify fresh commissioning and reconnect on the
+same saved fabric before publishing a production pin.
+
 ## Packaging
 
 `package.py` checks the source revision, tracked modifications, submodule

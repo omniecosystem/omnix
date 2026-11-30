@@ -96,6 +96,14 @@ pub extern "system" fn Java_xyz_omniecosystem_omnix_NativeBindings_capabilities(
         } else {
             0
         }
+        | if cfg!(all(
+            feature = "matter-android-journal",
+            target_os = "android"
+        )) {
+            16
+        } else {
+            0
+        }
 }
 
 #[no_mangle]

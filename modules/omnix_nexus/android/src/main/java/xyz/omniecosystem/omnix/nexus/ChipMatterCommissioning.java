@@ -57,6 +57,7 @@ final class ChipMatterCommissioning implements ChipDeviceController.CompletionLi
     @Override public void onPairingDeleted(long result) {}
     @Override public void onReadCommissioningInfo(int a, int b, int c, int d) {}
     @Override public void onCommissioningStatusUpdate(long node, String stage, long result) {}
+    @Override public void onCommissioningStageStart(long node, String stage) {}
     @Override public void onNotifyChipConnectionClosed() {}
     @Override public void onCloseBleComplete() {}
     @Override public void onOpCSRGenerationComplete(byte[] csr) {}

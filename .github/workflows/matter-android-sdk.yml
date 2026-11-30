@@ -3,6 +3,14 @@
 name: Matter Android source artifact (qualification)
 on:
   workflow_dispatch:
+    inputs:
+      profile:
+        description: Android controller SDK build profile
+        type: choice
+        default: fixture
+        options:
+          - fixture
+          - private-fabric
 permissions:
   contents: read
 jobs:
@@ -29,6 +37,8 @@ jobs:
         working-directory: tool/matter_android_sdk
         run: python3 -m unittest -v test_package
       - name: Build official libraries and package AAR
+        env:
+          OMNIX_MATTER_PROFILE: ${{ inputs.profile }}
         run: |
           export OMNIX_MATTER_SOURCE="$RUNNER_TEMP/matter-sdk"
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
@@ -39,6 +49,6 @@ jobs:
       # CI artifact only, not a public SDK release. No publishing credentials.
       - uses: actions/upload-artifact@v4
         with:
-          name: unqualified-matter-android-arm64
+          name: unqualified-matter-android-arm64-${{ inputs.profile }}
           path: build/matter-android-sdk/
           if-no-files-found: error

@@ -6,6 +6,16 @@ QR scanning, a Matter certification claim or a consumer-ready setup screen.
 
 ## Build selection
 
+Native Android apps can apply the [Gradle host helper](README.md) and build
+the Omnix Kotlin JNI crate for Android with the `matter-android-journal`
+feature. Package `libomnix_kotlin.so` and call
+`OmnixNexus.hasMatterPairingStore()` before opening the Java
+`MatterPairingStore`. This loads the JNI library and checks its journal
+capability. Kotlin/Java callers use the controller directly and need no FRB
+bridge or Rust frontend registration. A2A and LiteRT-LM remain optional.
+
+Flutter apps can select the same journal through the Dart hook:
+
 ```yaml
 hooks:
   user_defines:
@@ -22,7 +32,7 @@ rusqlite. It is not included by default, and does not include Qdrant, Core or a
 model. The current hook rejects this setting on other backends/platforms.
 Rust consumers can select the storage adapter independently.
 
-Include the Android sources and `consumer-rules.pro` as described in
+For Flutter, include the Android sources and `consumer-rules.pro` as described in
 [HOST.md](HOST.md). Load the same Nexus bridge for FRB and JNI. No separate JNI
 library or external database service is required.
 
@@ -39,7 +49,39 @@ vendor identity are host prerequisites. This adapter does not fetch unauthentica
 roots or substitute test certificates. The single-device test harness remains a
 separate qualification path, not a release configuration.
 
-On a background host worker:
+`MatterAndroidPlatform.initializePrivate(context)` provides an opt-in protected
+CHIP key/value store and a persistent 16-byte IPK for the private-fabric SDK
+candidate. Records are encrypted with Android Keystore and stored outside app
+backup. Missing keys or damaged credentials fail closed. Use the returned IPK
+with the private-fabric SDK and clear the Java byte array after SDK setup.
+This storage does not supply production vendor identity or attestation trust.
+`initializeDevelopment(context)` uses a separate Keystore alias and storage
+directory for fixture testing. Select one profile per application process.
+
+For an SDK-managed private fabric, call `MatterLanController.openPrivate` with
+the assigned production vendor ID, a PAA delegate, and the approved DER
+certificates that carry the Certification Declaration signing keys. Load the
+Omnix journal JNI first, and validate the private-fabric SDK artifact at build
+time. The controller binds its SDK identity to the protected store and fails
+if that identity changes on reopen. Retain the controller for the application
+process and call it from a worker. The checkout's fixture AAR does not support
+this path.
+
+On a background worker, a native Android app initializes the platform and
+retains one controller per process. Use a private, non-backed-up catalogue
+path whose parent already exists. The adapter assigns operational node IDs and
+only lists devices admitted by the verified journal.
+
+```java
+MatterAndroidPlatform.initialize(context);
+// Load Omnix JNI and check the journal capability before opening.
+MatterLanController controller = MatterLanController.open(params, trust, database);
+String node = controller.addDevice(address, port, discriminator, setupPin);
+int[] endpoints = controller.onOffEndpoints(node);
+// On reopening the same fabric, use controller.pairedNodes() to restore the list.
+```
+
+The lower-level API remains available for a custom host or Dart registration:
 
 ```java
 ChipMatterSdkAccess sdk = ChipMatterSdkAccess.createForCommissioning(params, trust);

@@ -19,18 +19,26 @@ The Flutter adapter can embed the JNI transport when both APIs need to share a
 native handle registry in the same process.
 
 Select `nexus-android-jni` to call a paired A2A receiver with `OmnixNexus`.
+A source build can select this feature on its own without LiteRT-LM. Add
+LiteRT-LM only for inference. The v0.1.0 prebuilt Android SDK targets inference
+and must be rebuilt to enable A2A. For Android Matter, use the separate
+[Nexus Matter host helper](../modules/omnix_nexus/android/README.md).
+Add `matter-android-journal` for the optional
+[durable pairing catalogue](../modules/omnix_nexus/android/PAIRING.md).
 Create an identity once in an app-private absolute directory, and give the
 receiver only `publicKey()`. After authenticating the receiver's CA out of
 band, call `sendText` on a worker thread with the paired HTTPS origin and CA
 PEM. The result includes the task ID when available and the returned text
-parts. Pairing UX, connection discovery and the receiver's access decisions
+parts. Use `streamText` for incremental updates. Pairing UX, connection
+discovery and the receiver's access decisions
 belong to the host. Check `OmnixNexus.isAvailable()` when the feature is optional.
 For a short-lived invitation, `requestPairing` sends a signed enrollment request
 to the same trusted HTTPS origin and returns the matching display code and
 approval status. Approval is made by the receiver host before a task can run.
 
-The application must supply its Android NDK toolchain and package the qualified
-LiteRT-LM runtime and dependencies alongside `libomnix_kotlin.so`. The existing
+The application must supply its Android NDK toolchain and package
+`libomnix_kotlin.so`. When using inference, also package the qualified LiteRT-LM
+runtime and its dependencies. The existing
 Omnix Dart native-assets hook includes these JNI entrypoints in
 `libomnix_dart.so` when a root runtime is selected for a Flutter Android host.
 Android build systems that consume this SDK directly must

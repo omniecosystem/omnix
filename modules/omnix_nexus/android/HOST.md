@@ -11,12 +11,12 @@ onboarding and physical-device qualification gates.
 
 ## Ownership and setup
 
-1. Bundle the pinned SDK and runtime dependencies using
-   [the resolver](README.md). Include this directory's `src/main/java` in the
-   app's Java source set. Use Java 17 and minSdk 26.
-   Add `consumer-rules.pro` explicitly to the app's release shrinking rules;
-   source inclusion alone does not apply these JNI keep rules or the SDK's rules.
-2. Initialize the platform once with application-scoped ownership. Configure
+1. Apply [the Android app build helper](README.md), or add the Java sources,
+   SDK AAR, runtime dependencies and `consumer-rules.pro` manually. Use Java 17
+   and minSdk 26.
+2. Declare `android.permission.INTERNET` for LAN traffic and handle any
+   additional permissions for your Android target. Initialize the platform
+   once with application-scoped ownership. Configure
    the controller's real vendor identity, persistent fabric and verified trust
    roots. These classes never select a test identity or bypass attestation.
 3. Supply `MatterPairingCatalogue` backed by persisted, fabric-scoped verified
@@ -24,13 +24,16 @@ onboarding and physical-device qualification gates.
    entries before admitting more actions. Advertisements, arbitrary node IDs
    and model output are not proof of pairing. The adapter creates no second
    preferences database.
-4. Construct `MatterSdkHost(new ChipMatterSdkAccess(controller), catalogue)`.
-   Register it through `MatterHostRegistration.register` after loading the
+4. Construct `MatterSdkHost(new ChipMatterSdkAccess(controller), catalogue)`
+   for an existing controller. From Kotlin or Java, call the host directly
+   on a worker thread. Use `ChipMatterSdkAccess.createForCommissioning` for a
+   new controller and [supply a fabric-scoped journal](PAIRING.md).
+5. For Dart, register the host through `MatterHostRegistration.register` after loading the
    **same** Nexus bridge selected by FRB. The Android example shows the native
    registration declaration; do not load a second independent Rust owner.
    The Android JNI sources are in `native/` and are compiled into that bridge
    by the Nexus Dart package's `matter-android` feature.
-5. Select `matter_backend: android_host` in the consuming app's Nexus hook
+6. For Dart, select `matter_backend: android_host` in the consuming app's Nexus hook
    configuration. Keep inventory and actions subject to local authorization.
 
 The existing JVM command signatures are unchanged. New optional queries are:

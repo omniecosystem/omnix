@@ -9,6 +9,7 @@ import os
 import struct
 from pathlib import Path
 import subprocess
+import tempfile
 import zipfile
 
 REVISION = "0fa0eb338e20dad90b269149581c693a970a03cc"
@@ -81,13 +82,27 @@ def validate_elf(data):
         raise ValueError("Missing ELF LOAD segments")
 
 
-def package(sdk, build, destination):
+def validate_source(sdk, profile):
+    """Compare the checkout to the pinned revision plus the exact reviewed patch."""
+    git = ["git", "-C", str(sdk)]
+    tracked = ["--", ".", ":(exclude)third_party/android_deps/BUILD.gn"]
+    if profile == "fixture":
+        subprocess.run([*git, "diff", "--quiet", "HEAD", *tracked], check=True)
+        return None
+    patch = Path(__file__).with_name("private-fabric-ipk.patch")
+    with tempfile.TemporaryDirectory() as folder:
+        env = dict(os.environ, GIT_INDEX_FILE=str(Path(folder) / "index"))
+        subprocess.run([*git, "read-tree", "HEAD"], env=env, check=True)
+        subprocess.run([*git, "apply", "--cached", str(patch)], env=env, check=True)
+        subprocess.run([*git, "diff", "--quiet", *tracked], env=env, check=True)
+    return sha(patch.read_bytes())
+
+
+def package(sdk, build, destination, profile="fixture"):
     revision = subprocess.check_output(["git", "-C", str(sdk), "rev-parse", "HEAD"], text=True).strip()
     if revision != REVISION:
         raise ValueError("Unexpected official SDK revision")
-    # Prevent packaging modified tracked SDK sources as an upstream build.
-    subprocess.run(["git", "-C", str(sdk), "diff", "--quiet", "HEAD", "--", ".",
-                    ":(exclude)third_party/android_deps/BUILD.gn"], check=True)
+    patch_hash = validate_source(sdk, profile)
     inputs = [build / "lib" / directory / name for name, directory in JARS.items()]
     binaries = [build / "lib/jni/arm64-v8a" / name
                 for name in ("libCHIPController.so", "libc++_shared.so")]
@@ -116,6 +131,7 @@ def package(sdk, build, destination):
     provenance = {
         "schema": 1, "upstream": "https://github.com/project-chip/connectedhomeip",
         "revision": revision, "abi": "arm64-v8a", "qualified": False,
+        "profile": profile, "private_fabric_patch_sha256": patch_hash,
         "gn_args": (build / "args.gn").read_text(),
         "android_deps_generated_diff": subprocess.check_output(
             ["git", "-C", str(sdk), "diff", "HEAD", "--", "third_party/android_deps/BUILD.gn"], text=True),
@@ -137,12 +153,15 @@ def package(sdk, build, destination):
     entries["META-INF/omnix-matter-provenance.json"] = json.dumps(provenance, sort_keys=True, indent=2).encode()
     data = archive(entries)
     destination.mkdir(parents=True, exist_ok=True)
-    artifact = destination / "omnix-matter-android-arm64.aar"
+    artifact_name = ("omnix-matter-android-private-fabric-arm64.aar"
+                     if profile == "private-fabric" else "omnix-matter-android-arm64.aar")
+    artifact = destination / artifact_name
     pending = artifact.with_suffix(".aar.part")
     pending.write_bytes(data)
     pending.replace(artifact)
     provenance["aar_sha256"] = sha(data)
-    (destination / "provenance.json").write_text(json.dumps(provenance, indent=2, sort_keys=True))
+    provenance_name = "private-fabric-provenance.json" if profile == "private-fabric" else "provenance.json"
+    (destination / provenance_name).write_text(json.dumps(provenance, indent=2, sort_keys=True))
     print(f"Source-built artifact (not yet qualified): {artifact}\nSHA256: {sha(data)}")
 
 
@@ -151,5 +170,6 @@ if __name__ == "__main__":
     parser.add_argument("--sdk", required=True, type=Path)
     parser.add_argument("--build", required=True, type=Path)
     parser.add_argument("--destination", required=True, type=Path)
+    parser.add_argument("--profile", choices=("fixture", "private-fabric"), default="fixture")
     args = parser.parse_args()
-    package(args.sdk.resolve(), args.build.resolve(), args.destination.resolve())
+    package(args.sdk.resolve(), args.build.resolve(), args.destination.resolve(), args.profile)

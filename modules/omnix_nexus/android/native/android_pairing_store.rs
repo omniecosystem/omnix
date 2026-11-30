@@ -1,7 +1,7 @@
 // Copyright 2026 The Omnix Authors
 // SPDX-License-Identifier: Apache-2.0
 //! Process-local Android journal handles over the selected Storage adapter.
-use crate::nexus::matter::pairing_store::PairingStore;
+use crate::PairingStore;
 use jni::{
     objects::{JClass, JObject, JString},
     sys::{jboolean, jlong, jobjectArray, jstring, JNI_TRUE},

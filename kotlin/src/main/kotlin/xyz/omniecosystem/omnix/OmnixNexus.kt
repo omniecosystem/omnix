@@ -40,5 +40,8 @@ class OmnixNexus(private val identityDirectory: File) {
 
     companion object {
         fun isAvailable(): Boolean = NativeBindings.capabilities() and 8 != 0
+
+        /** Loads the native host and checks whether it supports the durable Matter journal. */
+        fun hasMatterPairingStore(): Boolean = NativeBindings.capabilities() and 16 != 0
     }
 }
