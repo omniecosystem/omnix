@@ -7,7 +7,7 @@ const modules = [
   { index: "02", title: "Agents + capabilities", description: "Rust-owned streaming model/tool loops with host-supplied tools, skills and execution policies. Optional composition in Omnix, not a separate inference runtime.", state: "Preview" },
   { index: "03", title: "Workflow", description: "Durable execution state, step results, retry rules and recovery. Hosts provide triggers and OS scheduling; Android has an example scheduling adapter.", state: "Preview" },
   { index: "04", title: "Knowledge", description: "Index local sources, select embedding profiles and retrieve relevant context with source attribution for your model.", state: "Preview" },
-  { index: "05", title: "Nexus", description: "Paired A2A communication and authority checks; Matter controller integration remains experimental.", state: "Experimental" },
+  { index: "05", title: "Nexus", description: "Paired A2A exchange with host-defined access rules. OmniAsk uses Nexus for local and cross-network connections. Matter adapters are in preview.", state: "Preview" },
   { index: "06", title: "Storage", description: "Persist structured records with SQLite and embedding vectors with Qdrant. Choose either backend independently or use both.", state: "Preview" },
 ];
 
@@ -17,8 +17,8 @@ export default function Home() {
       <section className="hero shell">
         <div className="hero-copy-block">
           <p className="eyebrow"><span className="pulse" /> OPEN ON-DEVICE COGNITIVE SYSTEM</p>
-          <h1>Give your device<br /><span>a cognitive foundation.</span></h1>
-          <p className="hero-copy">Build local AI applications with a Rust-owned foundation for model execution, conversations, tools, knowledge and workflows. Integrate Core on Windows or Android, or compose Omnix modules from Rust and Dart.</p>
+          <h1>Build AI that runs<br /><span>on your devices.</span></h1>
+          <p className="hero-copy">Embed local inference in your application. Start with the Core SDK for Android or Windows, then explore the Rust modules for knowledge, tools, workflows and networking.</p>
           <div className="hero-actions">
             <Link className="button" href="/docs#getting-started">Start building <span aria-hidden="true">&#8594;</span></Link>
             <a className="button quiet" href="https://github.com/omniecosystem/omnix" target="_blank" rel="noopener noreferrer" title="Opens in a new tab">Explore the source</a>
@@ -31,6 +31,16 @@ export default function Home() {
 
       <section className="signal-strip" aria-label="Omnix principles">
         <div className="shell signals"><span>LOCAL-FIRST</span><i /><span>PROVIDER-NEUTRAL</span><i /><span>HEADLESS BY DESIGN</span><i /><span>OPEN SOURCE</span></div>
+      </section>
+
+      <section className="section shell quickstart-section">
+        <div className="quickstart-copy">
+          <h2>Run your first local model.</h2>
+          <p>Choose your API to preview the integration. Use a compatible model and the runtime listed in the setup guide.</p>
+          <Link className="button" href="/docs#getting-started">Read the quick start <span aria-hidden="true">&#8594;</span></Link>
+          <p><a href="https://github.com/omniecosystem/omnix/tree/main/examples">Browse runnable examples on GitHub ↗</a></p>
+        </div>
+        <ApiQuickstart />
       </section>
 
       <section className="section shell" id="architecture">
@@ -60,15 +70,6 @@ export default function Home() {
             </article>
           ))}
         </div>
-      </section>
-
-      <section className="section shell quickstart-section">
-        <div className="quickstart-copy">
-          <span className="kicker">START SMALL</span><h2>One runtime. One conversation. Your interface.</h2>
-          <p>Omnix stays headless. Bring your own presentation and adopt only the capabilities you need. This native Core example requires a configured build and trusted local model.</p>
-          <Link className="button" href="/docs#getting-started">Read the quick start <span aria-hidden="true">&#8594;</span></Link>
-        </div>
-        <ApiQuickstart />
       </section>
 
       <section className="section ecosystem-section">
