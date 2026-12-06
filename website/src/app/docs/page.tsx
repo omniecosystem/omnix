@@ -90,6 +90,7 @@ export default function DocsPage() {
           <p>Linux and browsers are future OmniAsk targets. Planned browser integrations include JavaScript or WebAssembly model runtimes, with LiteRT-LM and llama.cpp as candidate paths, plus browser-compatible storage and networking.</p>
           <p>A browser app is the first web milestone; an extension for browser automation is a later direction. iOS, macOS and Safari are also on the roadmap. These integrations are not yet available as supported end-to-end targets.</p>
           <p>Nexus can run independently of Omnix Core. A2A handles the exchange of requests and results. The host configures endpoint exposure, identity and permissions. OmniAsk uses Nexus for paired local connections and Iroh for away access. <a href="https://omnixus.omniecosystem.xyz/protocol">Read the interoperability guide</a>.</p>
+          <p>The public repository contains the Nexus A2A integration and runnable examples. The Iroh transport used by OmniAsk is pending publication in Omnix.</p>
         </section>
 
         <section className="docs-section" id="status">
