@@ -1,6 +1,9 @@
 # Omnix Knowledge C API
 
-The preview Windows x64 SDK provides local semantic search over UTF-8 text.
+The Windows x64 SDK provides local semantic search over UTF-8 text.
+Get the [published archive](https://github.com/omniecosystem/omnix/releases/tag/knowledge-v0.1.0)
+and follow the [Windows quickstart](../../../tool/sdk/KNOWLEDGE-WINDOWS.md)
+to run the example without a Rust toolchain.
 It composes the Omnix Core LiteRT-LM embedding engine, Omnix Knowledge
 chunking and retrieval, and Omnix Storage's embedded Qdrant index.
 
@@ -21,6 +24,9 @@ and model, then open an index by its absolute storage directory. Pass text,
 stable IDs, and source metadata to `omnix_knowledge_index_add` and flush after
 successful writes. Reopen the same index with the same embedding profile
 and call `omnix_knowledge_index_search` to receive attributed matches.
+Use `omnix_knowledge_index_replace_document` and
+`omnix_knowledge_index_remove_document` for recoverable document-wide changes.
+These calls flush their changes before returning success.
 The host owns document extraction, library membership, and authorization to
 search private records. Read the header for lifetime and cancellation rules.
 

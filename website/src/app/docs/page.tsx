@@ -20,7 +20,7 @@ const moduleRows = [
   ["Storage", "SQLite records and Qdrant vectors", "Native preview"],
   ["Agents", "Optional root composition: model/tool loop, skills and host callbacks", "Native preview"],
   ["Workflow", "Durable steps, retry rules, results and recovery; host-owned triggers", "Native preview"],
-  ["Knowledge", "Profile-bound indexes, attributed retrieval", "Native preview"],
+  ["Knowledge", "Profile-bound indexes, attributed retrieval", "Rust and Windows C SDKs"],
   ["Nexus", "Public and paired A2A exchange; experimental Matter", "A2A SDK available"],
 ];
 
@@ -101,6 +101,7 @@ export default function DocsPage() {
             <div><strong>Windows</strong><span>Try native examples for LiteRT-LM and llama.cpp text generation, persistence and retrieval. Model and accelerator compatibility varies.</span><em>Core C SDK</em></div>
             <div><strong>CPU / GPU</strong><span>Select a backend where your runtime supports it. GPU availability and performance depend on your device. General NPU support is not yet available.</span><em>Device-dependent</em></div>
             <div><strong>Other targets</strong><span>iOS, macOS, Linux, web and embedded integrations are not currently supported end to end. Follow the platform roadmap for future availability.</span><em>Future integrations</em></div>
+            <div><strong>Knowledge</strong><span><a href="https://github.com/omniecosystem/omnix/releases/tag/knowledge-v0.1.0">Install the Knowledge SDK</a> for local text indexing and retrieval with source attribution.</span><em>Rust and Windows x64 C</em></div>
             <div><strong>Nexus</strong><span><a href="/nexus">Install the Rust A2A SDK</a> to host a public agent. Matter controller adapters remain in preview.</span><em>A2A SDK available</em></div>
           </div>
           <div className="notice"><strong>Plan your integration</strong><p>Find build prerequisites, runtime compatibility notes and tested configurations in the repository. <a href="https://github.com/omniecosystem/omnix/tree/main/doc" target="_blank" rel="noopener noreferrer" title="Opens in a new tab">Explore the technical documentation</a>.</p></div>

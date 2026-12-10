@@ -9,8 +9,8 @@ use qdrant_edge::{
     Condition, Distance, EdgeConfigBuilder, EdgeShard, EdgeVectorParamsBuilder, FieldCondition,
     Filter, NamedQuery, Payload, PointId, PointInsertOperations, PointOperations,
     PointStructPersisted, QueryEnum, QueryRequestBuilder, RetrieveRequestBuilder, ScoringQuery,
-    UpdateOperation, VectorInternal, VectorStructInternal, VectorStructPersisted,
-    WithPayloadInterface,
+    ScrollRequestBuilder, UpdateOperation, VectorInternal, VectorStructInternal,
+    VectorStructPersisted, WithPayloadInterface,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -286,6 +286,45 @@ impl QdrantStore {
             .into_iter()
             .next()
             .map(|point| point.payload.unwrap_or_default().0))
+    }
+
+    /// Visit metadata matching a string payload path, without running a vector search.
+    pub fn for_each_matching_metadata(
+        &self,
+        path: &str,
+        value: &str,
+        mut visit: impl FnMut(u64, Map<String, Value>) -> Result<(), String>,
+    ) -> Result<(), String> {
+        let field = path.parse().map_err(|_| "Invalid metadata path")?;
+        let filter = Filter {
+            must: Some(vec![Condition::Field(FieldCondition::new_match(
+                field,
+                value.to_owned().into(),
+            ))]),
+            ..Default::default()
+        };
+        let mut offset = None;
+        loop {
+            let request = ScrollRequestBuilder::new()
+                .limit(128)
+                .filter(filter.clone())
+                .with_payload(WithPayloadInterface::Bool(true));
+            let request = match offset {
+                Some(id) => request.offset(id),
+                None => request,
+            };
+            let (points, next) = self.shard.scroll(request.build()).map_err(error)?;
+            for point in points {
+                let PointId::NumId(id) = point.id else {
+                    return Err("Unexpected external point ID".into());
+                };
+                visit(id, point.payload.unwrap_or_default().0)?;
+            }
+            let Some(next) = next else {
+                return Ok(());
+            };
+            offset = Some(next);
+        }
     }
 
     pub fn delete(&self, id: u64) -> Result<(), String> {

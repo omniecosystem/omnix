@@ -103,6 +103,26 @@ unsafe fn text<'a>(input: *const c_char) -> Result<&'a str, Failure> {
     Ok(unsafe { CStr::from_ptr(input) }.to_str()?)
 }
 
+unsafe fn owned_record(record: *const OmnixKnowledgeRecord) -> Result<Record, Failure> {
+    let record = unsafe { record.as_ref() }.ok_or("Missing record.")?;
+    unsafe {
+        Ok(Record {
+            id: text(record.id)?.into(),
+            document_id: text(record.document_id)?.into(),
+            content: text(record.content)?.into(),
+            source: Source {
+                title: text(record.title)?.into(),
+                location: if record.location.is_null() {
+                    None
+                } else {
+                    Some(text(record.location)?.into())
+                },
+            },
+            public: record.public,
+        })
+    }
+}
+
 fn result<T>(error: *mut *mut c_char, fallback: T, run: impl FnOnce() -> Result<T, Failure>) -> T {
     let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run))
         .unwrap_or_else(|_| Err("Knowledge binding panicked.".into()));
@@ -156,26 +176,52 @@ pub unsafe extern "C" fn omnix_knowledge_index_add(
     result(error, -1, || {
         let index = unsafe { index.as_mut() }.ok_or("Missing index.")?;
         let encoder = unsafe { encoder.as_mut() }.ok_or("Missing encoder.")?;
-        let record = unsafe { record.as_ref() }.ok_or("Missing record.")?;
-        let record = unsafe {
-            Record {
-                id: text(record.id)?.into(),
-                document_id: text(record.document_id)?.into(),
-                content: text(record.content)?.into(),
-                source: Source {
-                    title: text(record.title)?.into(),
-                    location: if record.location.is_null() {
-                        None
-                    } else {
-                        Some(text(record.location)?.into())
-                    },
-                },
-                public: record.public,
-            }
-        };
+        let record = unsafe { owned_record(record)? };
         let completed =
             index.add_text(encoder, record, || stop.is_some_and(|f| unsafe { f(user) }))?;
         Ok(if completed { 0 } else { 1 })
+    })
+}
+
+/// # Safety
+/// Handles must be valid and exclusively borrowed, and inputs and callbacks
+/// must obey the lifetime and non-reentrancy contract in the public header.
+#[no_mangle]
+pub unsafe extern "C" fn omnix_knowledge_index_replace_document(
+    index: *mut OmnixKnowledgeIndex,
+    encoder: *mut OmnixKnowledgeEncoder,
+    document: *const OmnixKnowledgeRecord,
+    stop: Option<StopCallback>,
+    user: *mut c_void,
+    error: *mut *mut c_char,
+) -> i32 {
+    result(error, -1, || {
+        let index = unsafe { index.as_mut() }.ok_or("Missing index.")?;
+        let encoder = unsafe { encoder.as_mut() }.ok_or("Missing encoder.")?;
+        let document = unsafe { owned_record(document)? };
+        let completed = index.0.replace_text_document(
+            document,
+            &CoreEmbedder::new(&mut encoder.0),
+            TextChunkOptions::default(),
+            || stop.is_some_and(|callback| unsafe { callback(user) }),
+        )?;
+        Ok(if completed { 0 } else { 1 })
+    })
+}
+
+/// # Safety
+/// The index must be valid and exclusively borrowed. The document ID and
+/// optional error pointer must be valid for the duration of the call.
+#[no_mangle]
+pub unsafe extern "C" fn omnix_knowledge_index_remove_document(
+    index: *mut OmnixKnowledgeIndex,
+    document_id: *const c_char,
+    error: *mut *mut c_char,
+) -> i32 {
+    result(error, -1, || {
+        let index = unsafe { index.as_mut() }.ok_or("Missing index.")?;
+        index.0.remove_document(unsafe { text(document_id)? })?;
+        Ok(0)
     })
 }
 

@@ -10,6 +10,8 @@ published `.sha256` files before using the artifacts.
 | Android ARM64, API 31+ | Kotlin API, `libomnix_kotlin.so` and JNI shrinker rules | LiteRT-LM v0.17.1 CPU, Core text conversations |
 
 Download the [Core SDKs](https://github.com/omniecosystem/omnix/releases/latest).
+For local retrieval, follow the [Knowledge Windows quickstart](KNOWLEDGE-WINDOWS.md)
+or the [Rust Knowledge example](../../examples/knowledge-rust/).
 For a first text turn, use
 [`gemma-4-E2B-it.litertlm`](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/blob/main/gemma-4-E2B-it.litertlm)
 (2.59 GB), the CPU artifact used to qualify these SDKs. The sample builds can fetch and stage
