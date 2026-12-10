@@ -1,0 +1,12 @@
+[package]
+name = "omnix-public-a2a-agent"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+omnix-nexus = { path = "../../modules/omnix_nexus/rust/backend", default-features = false, features = ["a2a"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+tokio = { version = "1", features = ["macros", "net", "rt"] }

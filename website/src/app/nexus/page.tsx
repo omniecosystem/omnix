@@ -31,6 +31,7 @@ export default function Nexus() {
         <h2>Build with Nexus</h2>
         <p>The receiving application determines which requests it will accept and what data or tools it exposes. Compatible clients can also communicate through a reachable A2A endpoint, subject to the receiver’s authentication and access policy.</p>
         <ul>
+          <li><a href="https://github.com/omniecosystem/omnix/tree/main/examples/public-a2a-agent">Build and deploy a public A2A agent</a></li>
           <li><a href="https://github.com/omniecosystem/omnix/tree/main/modules/omnix_nexus/rust/transport">Run the two-peer Iroh walkthrough</a></li>
           <li><a href="https://a2a-protocol.org/latest/">Read the A2A specification</a></li>
         </ul>

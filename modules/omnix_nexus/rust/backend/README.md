@@ -11,7 +11,7 @@ needs:
 
 | Cargo feature | Purpose |
 | --- | --- |
-| `a2a` | Paired A2A text endpoints, client requests and public-knowledge compatibility helpers |
+| `a2a` | Public and paired A2A text endpoints and paired client requests |
 | `matter-host` | Typed contract for a host-owned Matter controller |
 | `matter-process` | Windows Node/Matter.js disposable-fixture adapter; includes `matter-host` |
 | `matter-cpp` | Loader for the Omnix C shim over the official C++ SDK |
@@ -26,7 +26,13 @@ Root Omnix can compose Nexus with other modules, but native consumers can use
 this crate directly. The separate bridge in the parent `rust` directory is not
 a dependency of this backend.
 
-## Identity and A2A
+## Host a public A2A agent
+
+The [public agent quickstart](../../../../examples/public-a2a-agent/) uses
+`a2a::public::public_text_router` for a standalone public skill and an Agent Card.
+It covers local testing, HTTPS deployment, and submission to Omnixus.
+
+## Identity and paired A2A
 
 `SigningIdentity` creates or restores a local signing key.
 `PeerProofVerifier` verifies short-lived audience-bound proofs and can consume

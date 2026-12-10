@@ -29,6 +29,9 @@ simulator profile is for development tests, not production device onboarding.
 
 ## A2A
 
+For a standalone public agent, follow the [Rust public A2A quickstart](../../examples/public-a2a-agent/).
+It covers the Agent Card, HTTPS deployment, and Omnixus Console submission.
+
 The current A2A interface supports paired public-knowledge requests. Your host
 supplies an asynchronous answer callback and controls retrieval, document
 visibility and presentation. Nexus validates peer proofs and public grants

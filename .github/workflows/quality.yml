@@ -46,6 +46,12 @@ jobs:
           toolchain: 1.98.1
           components: rustfmt, clippy
       - run: cargo fmt --manifest-path rust/Cargo.toml --all -- --check
+      - name: Verify the standalone public A2A agent
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/rust/target
+        run: |
+          cargo test --locked --manifest-path modules/omnix_nexus/rust/Cargo.toml -p omnix-nexus --features a2a --test public_a2a_http
+          cargo check --locked --manifest-path examples/public-a2a-agent/Cargo.toml
       - name: Check independent Knowledge contracts (no model or database downloads)
         run: |
           cargo fmt --manifest-path modules/omnix_knowledge/rust/backend/Cargo.toml -- --check
