@@ -51,7 +51,12 @@ int main(int argc, char **argv) {
     if (!index) goto done;
 
     char previous[860] = "The old Copper Dock handover is due on 23 February. ";
-    while (strlen(previous) < 760) strcat(previous, "The old handover policy lists the February due date. ");
+    const char filler[] = "The old handover policy lists the February due date. ";
+    size_t previous_length = strlen(previous);
+    while (previous_length < 760) {
+        memcpy(previous + previous_length, filler, sizeof filler);
+        previous_length += sizeof filler - 1;
+    }
     const OmnixKnowledgeRecord old = {
         "handover", "handover", "Copper Dock", "page 1", previous, true
     };
