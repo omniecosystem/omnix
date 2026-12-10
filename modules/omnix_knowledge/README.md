@@ -4,7 +4,11 @@ Index attributed document chunks and retrieve relevant context using an explicit
 embedding profile. Knowledge coordinates records, embedding providers and stores;
 model execution belongs to Core and durable vector storage belongs to Storage.
 
-The independent `omnix-knowledge` Rust crate is in `rust/backend`.
+Install the [Knowledge 0.1.0 SDK](https://github.com/omniecosystem/omnix/releases/tag/knowledge-v0.1.0)
+using Cargo or the Windows x64 C archive. Start with the
+[Rust quickstart](../../examples/knowledge-rust/) or
+[Windows quickstart](../../tool/sdk/KNOWLEDGE-WINDOWS.md). The independent
+`omnix-knowledge` Rust crate is in `rust/backend`.
 The [Dart package](dart-api/) owns its FRB bridge and requires the Flutter SDK.
 
 C and C-compatible Windows hosts can use the standalone
@@ -30,6 +34,12 @@ and embedding implementation explicitly.
 Rust operations include `add_text`, `add_text_document`, `add_vector`,
 `search_text`, `search_vector`, `remove` and `flush`. Text-document chunking
 uses explicit character limits, not estimated model-token counts.
+
+For a persistent Qdrant index, use `replace_text_document` and `remove_document`
+with a stable document ID. Replacement removes obsolete chunks, including
+chunks written by older callers to the same index. Cancellation before the
+journal commits leaves the prior document intact. Reopening after a process
+interruption completes a committed change before accepting searches.
 
 Records retain stable chunk and document IDs, content, source titles, optional
 locations and public visibility. Profile identity and vector dimension must both

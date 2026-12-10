@@ -14,6 +14,10 @@ and follow the instructions for your API.
 The Windows and Android examples can fetch and verify the pinned LiteRT-LM CPU
 runtime. For exact SDK downloads and model setup, see the [installation guide](../tool/sdk/README.md).
 
+To index and search local text, use the [Knowledge Rust quickstart](knowledge-rust/)
+or the [Windows x64 C SDK sample](../tool/sdk/KNOWLEDGE-WINDOWS.md).
+The Rust example also shows how to serve an explicitly public corpus through Nexus.
+
 To host a public A2A agent, start with the [Nexus public agent example](public-a2a-agent/).
 
 To try Nexus networking without downloading a model, run the

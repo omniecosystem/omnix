@@ -4,15 +4,16 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$target = 'x86_64-pc-windows-msvc'
 $previousPackaging = $env:OMNIX_CORE_LITERTLM_HOST_PACKAGING
 try {
     $env:OMNIX_CORE_LITERTLM_HOST_PACKAGING = '1'
-    & cargo build --locked --release --manifest-path (Join-Path $PSScriptRoot 'Cargo.toml') --target-dir $TargetDirectory
+    & cargo +1.98.1 build --locked --release --manifest-path (Join-Path $PSScriptRoot 'Cargo.toml') --target $target --target-dir $TargetDirectory
     if ($LASTEXITCODE -ne 0) { throw 'Omnix Knowledge C API build failed.' }
 } finally {
     $env:OMNIX_CORE_LITERTLM_HOST_PACKAGING = $previousPackaging
 }
-$release = Join-Path $TargetDirectory 'release'
+$release = Join-Path $TargetDirectory "$target/release"
 $cache = Join-Path $TargetDirectory 'embedding-runtime'
 $embedding = & (Join-Path $PSScriptRoot 'resolve-windows-runtime.ps1') -RuntimeDirectory $release -CacheDirectory $cache
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null

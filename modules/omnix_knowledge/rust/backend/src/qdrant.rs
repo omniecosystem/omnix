@@ -6,11 +6,15 @@ use crate::{AccessScope, EmbeddingProfile, KnowledgeError, Match, Record, Search
 use omnix_storage::{QdrantStore, VectorProfile};
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+mod documents;
 
 pub struct QdrantKnowledgeStore {
     store: QdrantStore,
     profile: EmbeddingProfile,
+    path: PathBuf,
+    recovery_required: bool,
 }
 
 impl QdrantKnowledgeStore {
@@ -29,7 +33,14 @@ impl QdrantKnowledgeStore {
             },
         )
         .map_err(KnowledgeError::Backend)?;
-        Ok(Self { store, profile })
+        let mut opened = Self {
+            store,
+            profile,
+            path: path.to_owned(),
+            recovery_required: false,
+        };
+        opened.recover_document_change()?;
+        Ok(opened)
     }
 
     fn checked_id(&self, id: &str) -> Result<u64, KnowledgeError> {
@@ -51,6 +62,15 @@ impl QdrantKnowledgeStore {
         }
         Ok(point_id)
     }
+
+    fn require_recovered(&self) -> Result<(), KnowledgeError> {
+        if self.recovery_required {
+            return Err(KnowledgeError::Backend(
+                "a document update needs recovery; close and reopen the index".into(),
+            ));
+        }
+        Ok(())
+    }
 }
 
 impl Store for QdrantKnowledgeStore {
@@ -59,6 +79,28 @@ impl Store for QdrantKnowledgeStore {
     }
 
     fn upsert(&mut self, record: Record, vector: Vec<f32>) -> Result<(), KnowledgeError> {
+        self.require_recovered()?;
+        self.upsert_record(record, vector)
+    }
+
+    fn search(&self, vector: &[f32], options: SearchOptions) -> Result<Vec<Match>, KnowledgeError> {
+        self.require_recovered()?;
+        self.search_records(vector, options)
+    }
+
+    fn remove(&mut self, id: &str) -> Result<(), KnowledgeError> {
+        self.require_recovered()?;
+        self.remove_record(id)
+    }
+
+    fn flush(&mut self) -> Result<(), KnowledgeError> {
+        self.require_recovered()?;
+        self.store.flush().map_err(KnowledgeError::Backend)
+    }
+}
+
+impl QdrantKnowledgeStore {
+    fn upsert_record(&self, record: Record, vector: Vec<f32>) -> Result<(), KnowledgeError> {
         crate::validate_record(&record)?;
         let id = self.checked_id(&record.id)?;
         let mut payload = Map::new();
@@ -77,7 +119,11 @@ impl Store for QdrantKnowledgeStore {
             .map_err(KnowledgeError::Backend)
     }
 
-    fn search(&self, vector: &[f32], options: SearchOptions) -> Result<Vec<Match>, KnowledgeError> {
+    fn search_records(
+        &self,
+        vector: &[f32],
+        options: SearchOptions,
+    ) -> Result<Vec<Match>, KnowledgeError> {
         crate::validate_options(options)?;
         let filter = if options.scope == AccessScope::PublicOnly {
             Some(("visibility", "public"))
@@ -106,12 +152,9 @@ impl Store for QdrantKnowledgeStore {
             .collect()
     }
 
-    fn remove(&mut self, id: &str) -> Result<(), KnowledgeError> {
+    fn remove_record(&self, id: &str) -> Result<(), KnowledgeError> {
         let id = self.checked_id(id)?;
         self.store.delete(id).map_err(KnowledgeError::Backend)
-    }
-    fn flush(&mut self) -> Result<(), KnowledgeError> {
-        self.store.flush().map_err(KnowledgeError::Backend)
     }
 }
 

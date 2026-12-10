@@ -36,6 +36,71 @@ fn open(path: &std::path::Path) -> KnowledgeIndex<QdrantKnowledgeStore> {
 }
 
 #[test]
+fn shorter_replacement_removes_legacy_chunks_and_cancel_keeps_previous_document() {
+    struct TestEmbedder;
+    impl Embedder for TestEmbedder {
+        fn profile(&self) -> Result<EmbeddingProfile, KnowledgeError> {
+            Ok(profile())
+        }
+        fn embed_document(&self, _: &str) -> Result<Vec<f32>, KnowledgeError> {
+            Ok(vec![1.0, 0.0, 0.0])
+        }
+        fn embed_query(&self, text: &str) -> Result<Vec<f32>, KnowledgeError> {
+            self.embed_document(text)
+        }
+    }
+    let directory = tempfile::tempdir().unwrap();
+    let mut index = open(directory.path());
+    let mut old = record("stable", true);
+    old.content = "old words ".repeat(120);
+    let options = text::TextChunkOptions::default();
+    assert!(
+        index
+            .add_text_document(old.clone(), &TestEmbedder, options)
+            .unwrap()
+            > 1
+    );
+    let search = |index: &KnowledgeIndex<QdrantKnowledgeStore>| {
+        index
+            .search_vector(
+                &[1.0, 0.0, 0.0],
+                SearchOptions {
+                    top_k: 10,
+                    threshold: -1.0,
+                    scope: AccessScope::LocalAll,
+                },
+            )
+            .unwrap()
+    };
+    let previous = search(&index);
+    let attempts = std::cell::Cell::new(0);
+    assert!(!index
+        .replace_text_document(old, &TestEmbedder, options, || {
+            attempts.set(attempts.get() + 1);
+            attempts.get() == 2
+        })
+        .unwrap());
+    assert_eq!(search(&index), previous);
+
+    let replacement = record("stable", false);
+    assert!(index
+        .replace_text_document(replacement.clone(), &TestEmbedder, options, || false)
+        .unwrap());
+    drop(index);
+    let mut index = open(directory.path());
+    assert_eq!(
+        search(&index)
+            .into_iter()
+            .map(|hit| hit.record)
+            .collect::<Vec<_>>(),
+        [replacement]
+    );
+    index.remove_document("document-A").unwrap();
+    drop(index);
+    assert!(search(&open(directory.path())).is_empty());
+}
+
+#[test]
 fn real_storage_reopens_attributed_string_ids_filters_before_ranking_and_deletes() {
     let directory = tempfile::tempdir().unwrap();
     let mut index = open(directory.path());

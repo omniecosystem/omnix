@@ -38,7 +38,7 @@ predates this implementation.
 | --- | --- |
 | [Core](modules/omnix_core/README.md) | Model loading, conversations, streaming, cancellation, and embeddings. Select LiteRT-LM or llama.cpp for supported configurations. |
 | [Agent](modules/omnix_agent/README.md) | Model and tool rounds, skills, events, and approval contracts. The host supplies tools and permissions. |
-| [Knowledge](modules/omnix_knowledge/README.md) | Indexing and retrieval with source attribution. |
+| [Knowledge](modules/omnix_knowledge/README.md) | [Rust and Windows x64 C SDKs](https://github.com/omniecosystem/omnix/releases/tag/knowledge-v0.1.0) for local indexing and attributed retrieval. |
 | [Storage](modules/omnix_storage/README.md) | SQLite records and Qdrant Edge vectors. |
 | [Workflow](modules/omnix_workflow/README.md) | Durable execution, saved results, retry, and recovery. |
 | [Nexus](modules/omnix_nexus/README.md) | [Rust A2A SDK](https://github.com/omniecosystem/omnix/releases/tag/nexus-v0.1.0) for public agents, plus paired exchanges and experimental Matter. |

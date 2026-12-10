@@ -27,7 +27,7 @@ enum {
     OMNIX_KNOWLEDGE_ERROR = -1
 };
 
-/* Preview ABI. Strings are NUL-terminated UTF-8. location may be NULL.
+/* ABI 0.1. Strings are NUL-terminated UTF-8. location may be NULL.
  * Use exclusive access to each handle and to the on-disk index. All operations
  * block on the calling thread. Callbacks run on that same thread and must not
  * reenter the handles. Search result pointers are valid only during the callback.
@@ -47,6 +47,13 @@ OmnixKnowledgeIndex *omnix_knowledge_index_open(OmnixKnowledgeEncoder *encoder, 
 int32_t omnix_knowledge_index_add(OmnixKnowledgeIndex *index, OmnixKnowledgeEncoder *encoder,
                                   const OmnixKnowledgeRecord *record, OmnixKnowledgeStop stop,
                                   void *user, char **error);
+/* Replaces every chunk with the same document_id and commits before returning.
+ * Cancellation before commit leaves existing records intact. If interrupted
+ * after commit, reopen to replay the update before searching again. */
+int32_t omnix_knowledge_index_replace_document(OmnixKnowledgeIndex *index, OmnixKnowledgeEncoder *encoder,
+                                                const OmnixKnowledgeRecord *document, OmnixKnowledgeStop stop,
+                                                void *user, char **error);
+int32_t omnix_knowledge_index_remove_document(OmnixKnowledgeIndex *index, const char *document_id, char **error);
 /* false from the hit callback stops result delivery. Set public_only at the host
  * trust boundary. The threshold is cosine similarity, from -1 to 1. */
 int32_t omnix_knowledge_index_search(const OmnixKnowledgeIndex *index, OmnixKnowledgeEncoder *encoder,

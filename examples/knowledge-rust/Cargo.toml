@@ -1,0 +1,49 @@
+[package]
+name = "omnix-knowledge-example"
+version = "0.1.0"
+edition = "2021"
+publish = false
+default-run = "omnix-knowledge-example"
+
+[workspace]
+
+[dependencies]
+omnix-knowledge = { path = "../../modules/omnix_knowledge/rust/backend", features = ["qdrant"] }
+[features]
+public-agent = [
+    "dep:omnix-core",
+    "dep:omnix-nexus",
+    "dep:axum",
+    "dep:tokio",
+    "dep:tempfile",
+    "omnix-knowledge/core-litertlm-embedding-engine",
+]
+
+[[bin]]
+name = "public_documents"
+required-features = ["public-agent"]
+
+[dependencies.omnix-core]
+path = "../../modules/omnix_core/rust/backend"
+default-features = false
+features = ["litertlm-embedding-engine"]
+optional = true
+
+[dependencies.omnix-nexus]
+path = "../../modules/omnix_nexus/rust/backend"
+default-features = false
+features = ["a2a"]
+optional = true
+
+[dependencies.axum]
+version = "0.8"
+optional = true
+
+[dependencies.tokio]
+version = "1"
+features = ["macros", "rt", "net"]
+optional = true
+
+[dependencies.tempfile]
+version = "3"
+optional = true
