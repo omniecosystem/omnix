@@ -46,6 +46,11 @@ internet reachability, NAT traversal or background-service availability.
 Independent systems can use Nexus without the rest of Omnix or implement A2A
 directly.
 
+For paired peers on different networks, the optional
+[Iroh transport crate](rust/transport/) carries A2A over direct or relayed
+connections. Hosts own enrollment, HTTPS listeners, grants and relay
+configuration. The transport builds separately from the Core SDKs.
+
 ## Matter
 
 Matter integrations are experimental and have distinct execution paths:

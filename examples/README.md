@@ -14,6 +14,9 @@ and follow the instructions for your API.
 The Windows and Android examples can fetch and verify the pinned LiteRT-LM CPU
 runtime. For exact SDK downloads and model setup, see the [installation guide](../tool/sdk/README.md).
 
+To try Nexus networking without downloading a model, run the
+[two-peer A2A walkthrough](../modules/omnix_nexus/rust/transport/README.md).
+
 For larger Rust integrations, see [agent composition](../rust/examples/),
 [knowledge and storage](../modules/omnix_knowledge/), and
 [durable workflow checkpoints](../modules/omnix_workflow/rust/backend/examples/checkpoint.rs).
