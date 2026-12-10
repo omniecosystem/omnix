@@ -19,6 +19,7 @@ pub mod demo_auth;
 pub mod node;
 pub mod paired_auth;
 pub mod pairing;
+pub mod public;
 
 /// Caller identity produced by a verifier, not by the A2A message itself.
 pub struct VerifiedCaller {

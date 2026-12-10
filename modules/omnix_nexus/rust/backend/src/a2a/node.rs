@@ -36,7 +36,7 @@ pub struct TextReply {
 /// Compatibility name for the public Knowledge demo.
 pub type KnowledgeReply = TextReply;
 
-fn origin(input: &str) -> Result<Url, String> {
+pub(super) fn origin(input: &str) -> Result<Url, String> {
     let url = Url::parse(input).map_err(|_| "invalid A2A origin")?;
     let local = url.scheme() == "http" && url.host_str() == Some("127.0.0.1");
     if (url.scheme() != "https" && !local)

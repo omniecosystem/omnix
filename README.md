@@ -41,7 +41,7 @@ predates this implementation.
 | [Knowledge](modules/omnix_knowledge/README.md) | Indexing and retrieval with source attribution. |
 | [Storage](modules/omnix_storage/README.md) | SQLite records and Qdrant Edge vectors. |
 | [Workflow](modules/omnix_workflow/README.md) | Durable execution, saved results, retry, and recovery. |
-| [Nexus](modules/omnix_nexus/README.md) | Authenticated A2A exchanges and experimental Matter integration. |
+| [Nexus](modules/omnix_nexus/README.md) | [Rust A2A SDK](https://github.com/omniecosystem/omnix/releases/tag/nexus-v0.1.0) for public agents, plus paired exchanges and experimental Matter. |
 
 See the [module guide](doc/MODULES.md) for scope and the
 [composition guide](doc/MODULE_COMPOSITION.md) for how modules work together.

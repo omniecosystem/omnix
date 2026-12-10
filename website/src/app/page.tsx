@@ -7,7 +7,7 @@ const modules = [
   { index: "02", title: "Agents + capabilities", description: "Rust-owned streaming model/tool loops with host-supplied tools, skills and execution policies. Optional composition in Omnix, not a separate inference runtime.", state: "Preview" },
   { index: "03", title: "Workflow", description: "Durable execution state, step results, retry rules and recovery. Hosts provide triggers and OS scheduling; Android has an example scheduling adapter.", state: "Preview" },
   { index: "04", title: "Knowledge", description: "Index local sources, select embedding profiles and retrieve relevant context with source attribution for your model.", state: "Preview" },
-  { index: "05", title: "Nexus", description: "Paired A2A exchange with host-defined access rules. OmniAsk uses Nexus for local and cross-network connections. Matter adapters are in preview.", state: "Preview" },
+  { index: "05", title: "Nexus", description: "Build and host a public A2A agent with the Rust SDK. Nexus also powers paired OmniAsk connections. Matter adapters are in preview.", state: "A2A SDK available" },
   { index: "06", title: "Storage", description: "Persist structured records with SQLite and embedding vectors with Qdrant. Choose either backend independently or use both.", state: "Preview" },
 ];
 
