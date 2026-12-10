@@ -4,7 +4,7 @@
 //! discover the remote Agent Card; this module does not discover nearby peers
 //! or infer remote action authority from incoming text.
 
-use std::{collections::HashMap, path::Path, sync::Arc, time::Duration};
+use std::{collections::HashMap, net::SocketAddrV4, path::Path, sync::Arc, time::Duration};
 
 use a2a::event::StreamResponse;
 use a2a::{
@@ -262,6 +262,31 @@ pub async fn stream_text_with_trusted_ca(
     send_text_with_http(node_dir, endpoint, text, Some(ca), Some(update)).await
 }
 
+/// Sends a paired A2A request through a host-owned loopback tunnel.
+/// The URL, TLS server name and signed audience remain the paired HTTPS origin.
+/// The tunnel only supplies a socket address, and receives encrypted TLS bytes.
+pub async fn stream_text_via_local_tunnel(
+    node_dir: &Path,
+    remote_origin: &str,
+    tunnel: SocketAddrV4,
+    text: &str,
+    ca_pem: &[u8],
+    update: impl FnMut(&str) -> bool,
+) -> Result<TextReply, String> {
+    let (endpoint, ca) = paired_endpoint(remote_origin, ca_pem)?;
+    let Some(url::Host::Domain(name)) = endpoint.host() else {
+        return Err("Nexus tunnel requires a DNS name for the paired HTTPS origin".into());
+    };
+    if !tunnel.ip().is_loopback() || tunnel.port() == 0 || endpoint.port().is_some() {
+        return Err("Nexus tunnel requires loopback and a default-port HTTPS origin".into());
+    }
+    let http = http_builder(Some(ca), Duration::from_secs(110))
+        .resolve(name, tunnel.into())
+        .build()
+        .map_err(|_| "A2A tunnel client unavailable")?;
+    send_text_on_client(node_dir, endpoint, text, http, Some(update)).await
+}
+
 fn paired_endpoint(
     remote_origin: &str,
     ca_pem: &[u8],
@@ -282,17 +307,23 @@ fn http_client(
     trusted_ca: Option<reqwest::Certificate>,
     timeout: Duration,
 ) -> Result<reqwest::Client, String> {
+    http_builder(trusted_ca, timeout)
+        .build()
+        .map_err(|_| "A2A HTTP client unavailable".into())
+}
+
+fn http_builder(
+    trusted_ca: Option<reqwest::Certificate>,
+    timeout: Duration,
+) -> reqwest::ClientBuilder {
     let builder = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .connect_timeout(Duration::from_secs(5))
         .timeout(timeout);
-    let builder = match trusted_ca {
+    match trusted_ca {
         Some(ca) => builder.no_proxy().tls_certs_only([ca]),
         None => builder,
-    };
-    builder
-        .build()
-        .map_err(|_| "A2A HTTP client unavailable".into())
+    }
 }
 
 /// Requests or checks enrollment for this identity over the QR-authenticated HTTPS route.
@@ -350,11 +381,21 @@ async fn send_text_with_http(
     trusted_ca: Option<reqwest::Certificate>,
     update: Option<impl FnMut(&str) -> bool>,
 ) -> Result<TextReply, String> {
+    let timeout = Duration::from_secs(if trusted_ca.is_some() { 110 } else { 20 });
+    let http = http_client(trusted_ca, timeout)?;
+    send_text_on_client(node_dir, endpoint, text, http, update).await
+}
+
+async fn send_text_on_client(
+    node_dir: &Path,
+    endpoint: Url,
+    text: &str,
+    http: reqwest::Client,
+    update: Option<impl FnMut(&str) -> bool>,
+) -> Result<TextReply, String> {
     if text.trim().is_empty() || text.len() > 512 {
         return Err("text must contain 1 to 512 UTF-8 bytes".into());
     }
-    let timeout = Duration::from_secs(if trusted_ca.is_some() { 110 } else { 20 });
-    let http = http_client(trusted_ca, timeout)?;
     let card = AgentCardResolver::new(Some(http.clone()))
         .resolve(endpoint.as_str())
         .await
