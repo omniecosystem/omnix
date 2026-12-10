@@ -30,6 +30,7 @@ export default function Nexus() {
       <section className="docs-section">
         <h2>Build with Nexus</h2>
         <p>The receiving application determines which requests it will accept and what data or tools it exposes. Compatible clients can also communicate through a reachable A2A endpoint, subject to the receiver’s authentication and access policy.</p>
+        <p>Install the Rust server starter with Cargo, or download the editable project from the <a href="https://github.com/omniecosystem/omnix/releases/tag/nexus-v0.1.0">Nexus A2A SDK release</a>.</p>
         <ul>
           <li><a href="https://github.com/omniecosystem/omnix/tree/main/examples/public-a2a-agent">Build and deploy a public A2A agent</a></li>
           <li><a href="https://github.com/omniecosystem/omnix/tree/main/modules/omnix_nexus/rust/transport">Run the two-peer Iroh walkthrough</a></li>

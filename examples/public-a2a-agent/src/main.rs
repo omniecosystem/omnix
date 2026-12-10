@@ -34,7 +34,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         skill_name: "Shipping and returns".into(),
         skill_description: "Looks up the store's public shipping and returns policies.".into(),
     };
-    let router = public_text_router(&advertised_origin, info, answer)?;
+    let router = public_text_router(&advertised_origin, env!("CARGO_PKG_VERSION"), info, answer)?;
     println!("Listening on {local_address}");
     println!(
         "Agent Card: {}/.well-known/agent-card.json",

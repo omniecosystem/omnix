@@ -6,7 +6,19 @@ your own public information. The sample needs Rust 1.98.1 or newer and a native
 linker. It uses a deterministic reply so you can test hosting without a model,
 API key, or database.
 
-## Run locally
+## Install the published starter
+
+```sh
+cargo install --git https://github.com/omniecosystem/omnix --tag nexus-v0.1.0 --locked omnix-public-a2a-agent
+omnix-public-a2a-agent
+```
+
+This installs the reference server. To change its skill and deploy your own
+agent, download the editable starter from the
+[Nexus A2A SDK release](https://github.com/omniecosystem/omnix/releases/tag/nexus-v0.1.0)
+or use this example from the release tag. Build the starter with Cargo.
+
+## Run from the repository
 
 From the Omnix repository root:
 
@@ -35,6 +47,10 @@ same JSON with `Invoke-RestMethod -Method Post -ContentType application/json`,
 or pass a JSON file to `curl.exe` with `--data-binary '@request.json'`.
 
 ## Deploy behind HTTPS
+
+The commands below use the Omnix checkout. From the extracted starter ZIP, run
+`cargo build --release --locked` in the starter directory and use the
+executable in `target/release`.
 
 1. Build on a Linux hosting machine or in your build pipeline with
    `cargo build --release --locked --manifest-path examples/public-a2a-agent/Cargo.toml`.
@@ -78,16 +94,15 @@ The deployed agent can also be contacted directly by any compatible A2A client.
 
 ## Integrate into another Rust project
 
-Use the source SDK by pinning the Git revision you tested. Replace
-`<tested-omnix-revision>` with the commit SHA containing this example.
+Use the versioned Rust SDK through the release tag.
 
 ```toml
 [dependencies]
-omnix-nexus = { git = "https://github.com/omniecosystem/omnix", rev = "<tested-omnix-revision>", default-features = false, features = ["a2a"] }
+omnix-nexus = { git = "https://github.com/omniecosystem/omnix", tag = "nexus-v0.1.0", default-features = false, features = ["a2a"] }
 ```
 
 Nexus exposes `a2a::public::public_text_router`. You supply the Agent Card
-metadata and an async function from question text to answer text. Mount the
+metadata, the version of your agent, and an async function from question text to answer text. Mount the
 router at the root of your Axum application. This public profile handles one
 text part per `SendMessage` and returns a standalone message without storing
 tasks or history. A host that needs streaming, authentication, or durable

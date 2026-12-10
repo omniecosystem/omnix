@@ -46,8 +46,10 @@ struct PublicText<F> {
 /// `advertised_origin` is the browser-visible HTTPS origin on port 443, or an
 /// IPv4 loopback HTTP origin for local development. Handler errors are kept
 /// private and returned to the caller as a generic failure.
+/// The `agent_version` identifies the published agent independently of A2A 1.0.
 pub fn public_text_router<F, Fut>(
     advertised_origin: &str,
+    agent_version: &str,
     info: TextAgentInfo,
     reply: F,
 ) -> Result<Router, String>
@@ -61,6 +63,9 @@ where
             || origin.port_or_known_default() != Some(443))
     {
         return Err("a public agent requires an HTTPS hostname on port 443".into());
+    }
+    if agent_version.trim().is_empty() || agent_version.len() > 80 {
+        return Err("public Agent Card version must contain 1–80 bytes".into());
     }
     for (value, limit) in [
         (&info.name, 120),
@@ -83,7 +88,7 @@ where
     let card = AgentCard {
         name: info.name,
         description: info.description,
-        version: "0.1.0".into(),
+        version: agent_version.into(),
         provider: None,
         capabilities: AgentCapabilities {
             streaming: Some(false),
@@ -189,6 +194,11 @@ where
         || request.message.message_id.trim().is_empty()
         || request.message.task_id.is_some()
         || request.message.context_id.is_some()
+        || request
+            .message
+            .reference_task_ids
+            .as_ref()
+            .is_some_and(|ids| !ids.is_empty())
         || request
             .metadata
             .as_ref()

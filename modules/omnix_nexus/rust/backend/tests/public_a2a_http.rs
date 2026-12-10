@@ -16,7 +16,7 @@ async fn public_agent_card_and_message_work_over_http() {
         skill_name: "Store policies".into(),
         skill_description: "Read the store's public policies".into(),
     };
-    let router = public_text_router(&origin, info, |question| async move {
+    let router = public_text_router(&origin, "2.3.4", info, |question| async move {
         if question == "fail" {
             return Err("internal credential or diagnostic".into());
         }
@@ -44,6 +44,7 @@ async fn public_agent_card_and_message_work_over_http() {
     assert_eq!(interface["protocolBinding"], "JSONRPC");
     assert_eq!(interface["protocolVersion"], "1.0");
     assert_eq!(card["skills"][0]["id"], "policies");
+    assert_eq!(card["version"], "2.3.4");
     assert!(card.get("securityRequirements").is_none());
 
     let send = |method, text: String| {
