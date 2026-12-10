@@ -36,6 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <Link href="/docs">Docs</Link>
               <Link href="/#architecture">Architecture</Link>
               <Link href="/#modules">Modules</Link>
+              <Link href="/nexus">Nexus</Link>
               <a href="https://github.com/omniecosystem/omnix" target="_blank" rel="noopener noreferrer" title="Opens in a new tab">GitHub</a>
             </nav>
             <a className="header-cta" href="https://github.com/omniecosystem/omnix" target="_blank" rel="noopener noreferrer" title="Opens in a new tab">
