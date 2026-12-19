@@ -21,7 +21,7 @@ pub extern "system" fn Java_xyz_omniecosystem_omnix_NativeBindings_storageOpen(
 ) -> jlong {
     boundary(&mut env, |env| {
         let path = text(env, &path, 32768)?;
-        let store = RelationalStore::open(Path::new(&path))?;
+        let store = RelationalStore::open(Path::new(&path)).map_err(|error| error.to_string())?;
         let id = NEXT
             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
                 n.checked_add(1).filter(|n| *n <= i64::MAX as u64)
