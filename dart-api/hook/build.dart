@@ -8,7 +8,7 @@ import '../../modules/omnix_core/dart-api/hook/android_toolchain.dart';
 import '../../modules/omnix_core/dart-api/hook/android_litertlm_bundle.dart';
 import '../../modules/omnix_core/dart-api/hook/target_support.dart';
 import 'runtime_selection.dart';
-import '../../modules/omnix_storage/dart-api/hook/sqlite_native_assets.dart';
+import '../../modules/omnix_storage/dart-api/tool/src/sqlite_native_assets.dart';
 
 void main(List<String> args) async {
   await build(args, (input, output) async {

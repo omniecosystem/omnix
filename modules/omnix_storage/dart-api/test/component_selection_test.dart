@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:test/test.dart';
-import '../hook/component_selection.dart';
+import '../tool/src/component_selection.dart';
 
 void main() {
   group('optional SQLite adapters', () {
