@@ -1,7 +1,11 @@
 //! Explicit sequential execution, independent of models, Flutter and databases.
-//! Hosts own executors, authorization and durable journal implementation.
+//! Hosts provide a journal or select the optional SQLite implementation.
+#[cfg(feature = "sqlite")]
+mod sqlite;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+#[cfg(feature = "sqlite")]
+pub use sqlite::SqliteJournal;
 use std::sync::atomic::{AtomicBool, Ordering};
 mod bindings;
 pub use bindings::OutputBinding;

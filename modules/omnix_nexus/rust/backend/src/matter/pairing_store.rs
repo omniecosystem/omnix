@@ -62,7 +62,7 @@ impl PairingStore {
         lease
             .try_lock()
             .map_err(|_| "Pairing database already has an owner")?;
-        let database = RelationalStore::open(path)?;
+        let database = RelationalStore::open(path).map_err(|error| error.to_string())?;
         let mut store = Self {
             database,
             scope: scope.into(),

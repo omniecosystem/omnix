@@ -1,7 +1,7 @@
 //! Generic task admission: goals + host-accepted triggers and step plans.
 //! No messaging semantics, provider, effect policy or default retry safety.
 use crate::{
-    storage::WorkflowStore,
+    workflow::SqliteJournal as WorkflowStore,
     workflow::{Progress, RetrySafety, Step},
 };
 use serde_json::{json, Value};

@@ -1,34 +1,16 @@
-//! Composition only: Storage commits snapshots; Workflow owns transitions;
+//! Composition only: Workflow journals transitions;
 //! the same tool registry and approval guard used by agents authorize effects.
 use crate::{
     agent::{registry::ToolRegistry, AgentError, ToolExecutor},
     core::tools::ToolCall,
-    storage::WorkflowStore,
     workflow::*,
 };
 use serde_json::json;
-use std::{collections::BTreeSet, path::Path, sync::atomic::AtomicBool};
+use std::{collections::BTreeSet, sync::atomic::AtomicBool};
 
-pub struct StorageJournal(WorkflowStore);
-impl StorageJournal {
-    pub fn open(path: &Path) -> Result<Self, String> {
-        Ok(Self(WorkflowStore::open(path)?))
-    }
-}
-impl Journal for StorageJournal {
-    fn load(&mut self, id: &str) -> Result<Option<Progress>, String> {
-        self.0
-            .read(id)?
-            .map(|raw| serde_json::from_str(&raw).map_err(|_| "Invalid workflow checkpoint".into()))
-            .transpose()
-    }
-    fn save(&mut self, progress: &Progress) -> Result<(), String> {
-        self.0.write(
-            &progress.id,
-            &serde_json::to_string(progress).map_err(|_| "Workflow encoding failed")?,
-        )
-    }
-}
+/// Compatibility name for applications using the system facade.
+pub use crate::workflow::SqliteJournal as StorageJournal;
+
 /// Fresh host registrations/grants for one exclusive workflow owner.
 /// Unknown or lost execution evidence stays uncertain, never successful.
 /// Skill guidance is not an execution receipt. The host must resolve uncertainty

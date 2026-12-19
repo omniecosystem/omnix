@@ -2,6 +2,9 @@
 
 Thank you for helping build Omnix.
 
+Review the [module standard](MODULE_STANDARD.md) and [versioning policy](VERSIONING.md)
+when changing a public SDK or adding a provider.
+
 Before opening a change:
 
 1. Keep public contracts independent of Flutter UI and generated bridge types.

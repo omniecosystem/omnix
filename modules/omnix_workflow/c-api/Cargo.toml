@@ -10,8 +10,7 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-omnix-workflow = { path = "../rust/backend" }
-omnix-storage = { path = "../../omnix_storage/rust/backend", features = ["sqlite"] }
+omnix-workflow = { path = "../rust/backend", features = ["sqlite"] }
 serde = "1"
 serde_json = "1"
 

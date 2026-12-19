@@ -1,5 +1,15 @@
 # Changelog
 
+## Storage 0.2.0
+
+- Use SQLite and Qdrant Edge independently. Keep snapshot and graph support
+  optional for hosts that only need relational queries and transactions.
+- Enable `snapshots` for `ConversationStore` or `graph` for projections.
+  The compatibility feature `rusqlite` selects both.
+- Migrate from Storage's `WorkflowStore` to Workflow's `SqliteJournal` with
+  the `sqlite` feature. Reuse the existing journal and owner sidecar.
+- Preserve Qdrant metadata traversal for the Knowledge SDK.
+
 ## 0.1.0
 
 - Name the root Cargo package `omnix-system` and its native library

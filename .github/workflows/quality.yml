@@ -83,11 +83,13 @@ jobs:
           components: rustfmt, clippy
       - run: dart pub get
         working-directory: dart-api
-      - run: cargo test --manifest-path modules/omnix_workflow/rust/backend/Cargo.toml
+      - run: cargo test --locked --manifest-path modules/omnix_workflow/rust/backend/Cargo.toml
+      - run: cargo test --locked --manifest-path modules/omnix_workflow/rust/backend/Cargo.toml --features sqlite
       - run: cargo fmt --manifest-path modules/omnix_agent/rust/backend/Cargo.toml -- --check
       - run: cargo clippy --manifest-path modules/omnix_agent/rust/backend/Cargo.toml --all-targets --features litertlm -- -D warnings
       - run: cargo test --manifest-path modules/omnix_agent/rust/backend/Cargo.toml --features litertlm
-      - run: cargo test --manifest-path modules/omnix_storage/rust/backend/Cargo.toml --no-default-features --features sqlite
+      - run: cargo test --locked --manifest-path modules/omnix_storage/rust/backend/Cargo.toml --no-default-features --features sqlite
+      - run: cargo test --locked --manifest-path modules/omnix_storage/rust/backend/Cargo.toml --all-features
       - run: cargo clippy --manifest-path rust/Cargo.toml --lib --no-default-features --features core-litertlm,workflow-local,native-host -- -D warnings
       - run: cargo test --manifest-path rust/Cargo.toml --lib --no-default-features --features core-litertlm,workflow-local,native-host
       - run: cargo test --manifest-path dart-api/Cargo.toml --lib --no-default-features --features core-litertlm,workflow-local
