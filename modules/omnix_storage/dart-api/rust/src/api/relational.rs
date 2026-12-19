@@ -23,8 +23,7 @@ mod native {
     #[flutter_rust_bridge::frb(ignore)]
     pub async fn open(path: String) -> Result<u64, String> {
         tokio::task::spawn_blocking(move || {
-            let store =
-                RelationalStore::open(Path::new(&path)).map_err(|error| error.to_string())?;
+            let store = RelationalStore::open(Path::new(&path)).map_err(|e| e.to_string())?;
             let id = NEXT.fetch_add(1, Ordering::Relaxed);
             stores()
                 .lock()
@@ -67,7 +66,7 @@ mod native {
                     .map_err(|_| "SQLite connection unavailable")?
                     .take()
                 {
-                    connection.close().map_err(|error| error.to_string())?;
+                    connection.close().map_err(|e| e.to_string())?;
                 }
             }
             Ok(())

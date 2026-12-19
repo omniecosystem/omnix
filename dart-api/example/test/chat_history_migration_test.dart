@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'package:omnix_storage/omnix_storage.dart';
+import 'package:omnix_storage/snapshots.dart';
 import 'package:test/test.dart';
 import 'package:omnix_example/features/home/data/services/chat_history_migration.dart';
 

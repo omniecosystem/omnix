@@ -5,8 +5,7 @@ writes a version-1 conversation snapshot into its own temporary SQLite database,
 closes it, reopens it and verifies recovery. It then removes only its own
 temporary directory. No consumer database or account is used.
 
-The example selects both SQLite and Qdrant; independent consumers may select
-either alone. From this directory, with Flutter, Rust 1.98.1 and Windows compiler tools:
+The example selects SQLite with the snapshot adapter and Qdrant. Consumers can select either engine alone. From this directory, with Flutter, Rust 1.98.1 and Windows compiler tools:
 
 ```powershell
 flutter pub get

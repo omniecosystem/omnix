@@ -7,7 +7,7 @@ import 'package:omnix_example/features/core/presentation/controllers/core_contro
 import 'package:omnix_example/features/home/presentation/widgets/home_chat_panel.dart';
 import 'package:omnix_example/features/knowledge/presentation/controllers/knowledge_demo_controller.dart';
 import 'package:omnix_example/features/knowledge/data/services/knowledge_native_backend.dart';
-import 'package:omnix_storage/omnix_storage.dart';
+import 'package:omnix_storage/snapshots.dart';
 import 'package:path/path.dart' as p;
 
 void main() {

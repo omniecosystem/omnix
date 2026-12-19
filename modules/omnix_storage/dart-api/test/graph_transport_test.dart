@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:omnix_storage/omnix_storage.dart';
+import 'package:omnix_storage/graph.dart';
 import 'package:test/test.dart';
 
 class Transport implements OmnixSqliteTransport {
@@ -30,17 +31,25 @@ void main() {
         path: 'unused.sqlite',
         transport: transport,
       );
-      final projection = <String, Object?>{'source_key': 'original'};
-      final pending = db.projectMemory(projection);
-      projection['source_key'] = 'changed';
+      final graph = OmnixGraph(db, namespace: 'test');
+      final nodes = <GraphNode>[(id: 'one', kind: 'note', label: 'original')];
+      final pending = graph.project(
+        sourceKey: 'original',
+        version: '1',
+        observedAt: 1,
+        content: 'one',
+        nodes: nodes,
+        edges: [],
+      );
+      nodes.clear();
       await pending;
-      await db.memoryNeighborhood(
-        namespace: 'test',
+      await graph.neighborhood(
         seeds: ['one'],
         predicates: ['related'],
         since: 0,
       );
-      await db.deleteMemorySource('test', 'original');
+      await graph.deleteSource('original');
+      expect(transport.payloads.first['nodes'], hasLength(1));
       await db.close();
       expect(transport.calls, [
         'memory-project',

@@ -5,7 +5,7 @@ import 'package:omnix/omnix.dart';
 import 'package:test/test.dart';
 import 'package:omnix_example/features/knowledge/data/services/knowledge_native_backend.dart';
 import 'package:path/path.dart' as p;
-import 'package:omnix_storage/omnix_storage.dart';
+import 'package:omnix_storage/snapshots.dart';
 import 'package:omnix_example/features/home/data/repositories/composed_chat_repository.dart';
 
 void main() {

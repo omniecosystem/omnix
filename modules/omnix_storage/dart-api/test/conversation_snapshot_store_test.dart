@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:omnix_storage/omnix_storage.dart';
+import 'package:omnix_storage/snapshots.dart';
 import 'package:test/test.dart';
 
 class _Transport implements OmnixStorageTransport {

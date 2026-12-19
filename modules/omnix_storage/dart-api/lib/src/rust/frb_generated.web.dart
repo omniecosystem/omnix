@@ -7,7 +7,6 @@
 // ignore_for_file: argument_type_not_assignable
 
 import 'api/relational.dart';
-import 'api/simple.dart';
 import 'api/storage.dart';
 import 'api/vector.dart';
 import 'dart:async';

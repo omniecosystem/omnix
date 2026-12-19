@@ -6,7 +6,7 @@ import 'package:omnix_example/features/home/domain/agent_activity.dart';
 import 'package:omnix/omnix.dart';
 import 'package:omnix_example/features/home/data/repositories/composed_chat_repository.dart';
 import 'package:omnix_example/features/core/presentation/controllers/core_controller.dart';
-import 'package:omnix_storage/omnix_storage.dart';
+import 'package:omnix_storage/snapshots.dart';
 import 'package:test/test.dart';
 import 'package:flutter_test/flutter_test.dart' show TestWidgetsFlutterBinding;
 import 'chat_instructions_test.dart' show InstructionStore;

@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:omnix_example/features/knowledge/presentation/controllers/knowledge_demo_controller.dart';
 import 'package:omnix_example/features/knowledge/data/services/knowledge_native_backend.dart';
-import 'package:omnix_storage/omnix_storage.dart';
+import 'package:omnix_storage/snapshots.dart';
 import 'package:omnix_nexus/omnix_nexus.dart';
 import 'package:path/path.dart' as p;
 
