@@ -8,6 +8,9 @@
 
 ## Dart
 
-The Rust release tag predates the standalone Dart package. For this release the
-Dart binding needs a separate review. Its bridge pins the published crate to
-`=0.2.0`. Record the binding commit and pub.dev archive checksum after publication.
+- [Published package](https://pub.dev/packages/omnix_storage/versions/0.2.0)
+- Source commit `d8a21488b015333443942b4041b3748549576c3f` ([#13](https://github.com/omniecosystem/omnix/pull/13) and [#14](https://github.com/omniecosystem/omnix/pull/14))
+- Archive SHA-256 `eebc547a3b7032fe6f15a435a30139e4e462ca0878dbdb49d9848aa6fefed8a9`
+
+The Rust tag predates the standalone Dart package. Use the Dart commit above
+to reproduce the binding. Its bridge pins the published Rust crate to `=0.2.0`.
