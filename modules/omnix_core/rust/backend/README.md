@@ -106,7 +106,7 @@ target or for another model. Real-model integration tests require explicit local
 artifacts; inspect each test's environment variables and ignored-test annotation
 before running it.
 
-The [binding generator](tool/bindings-generator/README.md) verifies pinned headers
+The [binding generator](https://github.com/omniecosystem/omnix/blob/main/modules/omnix_core/rust/backend/tool/bindings-generator/README.md) verifies pinned headers
 before regeneration. Generated declarations do not replace adapter tests.
 
 See the [module guide](https://github.com/omniecosystem/omnix/blob/main/modules/omnix_core/README.md) for the Dart API, platform packaging
