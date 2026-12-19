@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
-import '../hook/sqlite_build_cache.dart';
+import '../tool/src/sqlite_build_cache.dart';
 
 void main() {
   late Directory sandbox;

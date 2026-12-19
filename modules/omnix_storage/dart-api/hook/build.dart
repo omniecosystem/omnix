@@ -1,8 +1,8 @@
 import 'package:flutter_rust_bridge_hooks/flutter_rust_bridge_hooks.dart';
 import 'package:code_assets/code_assets.dart';
-import 'component_selection.dart';
-import 'android_toolchain.dart';
-import 'sqlite_native_assets.dart';
+import '../tool/src/component_selection.dart';
+import '../tool/src/android_toolchain.dart';
+import '../tool/src/sqlite_native_assets.dart';
 
 void main(List<String> args) async {
   await build(args, (input, output) async {
