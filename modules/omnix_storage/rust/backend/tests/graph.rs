@@ -1,4 +1,4 @@
-#![cfg(feature = "rusqlite")]
+#![cfg(feature = "graph")]
 use omnix_storage::RelationalStore;
 use serde_json::{json, Value};
 

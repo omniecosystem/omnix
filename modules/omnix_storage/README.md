@@ -1,6 +1,6 @@
 # Omnix Storage
 
-Persist conversation snapshots, workflow checkpoints and embedding vectors
+Persist relational data, conversation snapshots and embedding vectors
 without an inference runtime. The independent `omnix-storage` Rust crate is in
 `rust/backend`. Its [Dart package](dart-api/) owns the FRB bridge. The standalone
 Android SQLite adapter builds from `android/native/`.
@@ -20,8 +20,8 @@ hooks:
 ```
 
 Rust applications select `sqlite`, `qdrant` or both Cargo features with
-`default-features = false`. The backend also accepts `rusqlite` as a SQLite
-feature name. The Dart package currently requires the Flutter SDK and builds
+`default-features = false`. The compatibility feature `rusqlite` enables both the
+snapshot and graph adapters on top of SQLite. The Dart package currently requires the Flutter SDK and builds
 native code through Native Assets.
 
 ## Relational SQLite
@@ -147,15 +147,11 @@ Use Core for embedding execution and Knowledge for document-level indexing and
 attributed retrieval. Flush accepted vector changes before relying on their
 durability; closing the Dart vector store also flushes the shard.
 
-## Workflow checkpoints
+## Migrating to Storage 0.2.0
 
-The Rust SQLite backend exposes `WorkflowStore` for dedicated workflow snapshots.
-It uses full-sync checkpoints and an exclusive OS lock. Keep its `.owner`
-sidecar in place: deleting the file while an owner exists can defeat locking.
+Select the Rust feature snapshots for ConversationStore and graph for graph operations. Both include sqlite. Applications using rusqlite keep both adapters. The SQL wire format and on-disk schemas are unchanged.
 
-`WorkflowStore` does not depend on Workflow's execution schema. Root Omnix
-composes it with the Workflow runner and current host authorization. This
-workflow-specific store is not exposed by the standalone Storage Dart API.
+For workflow checkpoints, enable sqlite on [Omnix Workflow](../omnix_workflow/) and replace WorkflowStore with SqliteJournal. Keep the original journal and its .owner sidecar together. See the [Rust API guide](rust/backend/) for more details.
 
 ## Build and test
 

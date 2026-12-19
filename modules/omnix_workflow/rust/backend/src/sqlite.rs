@@ -1,14 +1,27 @@
-//! Dedicated durable workflow snapshots, without depending on Workflow's schema.
+//! Durable workflow journal with exclusive execution ownership.
 use rusqlite::{params, Connection, OpenFlags, OptionalExtension, TransactionBehavior};
 use std::{fs::File, path::Path, time::Duration};
 
 /// A single-owner workflow database. The owner lock is released on drop/crash.
 /// Keep the sidecar lock file: deleting it can allow concurrent owners.
-pub struct WorkflowStore {
+pub struct SqliteJournal {
     connection: Connection,
     _owner: Option<File>,
 }
-impl WorkflowStore {
+impl crate::Journal for SqliteJournal {
+    fn load(&mut self, id: &str) -> Result<Option<crate::Progress>, String> {
+        self.read(id)?
+            .map(|raw| serde_json::from_str(&raw).map_err(|_| "Invalid workflow checkpoint".into()))
+            .transpose()
+    }
+
+    fn save(&mut self, progress: &crate::Progress) -> Result<(), String> {
+        let snapshot = serde_json::to_string(progress).map_err(|_| "Workflow encoding failed")?;
+        self.write(&progress.id, &snapshot)
+    }
+}
+
+impl SqliteJournal {
     /// Reads committed checkpoints without acquiring execution ownership.
     /// All reads share one SQLite snapshot; this connection cannot write.
     pub fn open_read_only(path: &Path) -> Result<Self, String> {
@@ -229,9 +242,9 @@ mod tests {
     fn readers_observe_committed_results_without_preempting_owner() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("jobs.sqlite");
-        let mut owner = WorkflowStore::open(&path).unwrap();
+        let mut owner = SqliteJournal::open(&path).unwrap();
         owner.write("job", r#"{"state":"Running"}"#).unwrap();
-        let mut reader = WorkflowStore::open_read_only(&path).unwrap();
+        let mut reader = SqliteJournal::open_read_only(&path).unwrap();
         assert_eq!(
             reader.read("job").unwrap().unwrap(),
             r#"{"state":"Running"}"#
@@ -242,9 +255,9 @@ mod tests {
             r#"{"state":"Running"}"#
         );
         assert!(reader.write("job", "{}").is_err());
-        assert!(WorkflowStore::open(&path).is_err());
+        assert!(SqliteJournal::open(&path).is_err());
         drop(reader);
-        let next = WorkflowStore::open_read_only(&path).unwrap();
+        let next = SqliteJournal::open_read_only(&path).unwrap();
         assert_eq!(
             next.read("job").unwrap().unwrap(),
             r#"{"state":"Succeeded"}"#
@@ -254,7 +267,7 @@ mod tests {
     fn archive_cursor_does_not_shift_when_new_records_arrive() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("jobs.sqlite");
-        let mut store = WorkflowStore::open(&path).unwrap();
+        let mut store = SqliteJournal::open(&path).unwrap();
         for id in ["one", "two"] {
             store
                 .archive_and_write(
@@ -286,7 +299,7 @@ mod tests {
     fn archive_conflicts_roll_back_snapshot_and_all_records() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("jobs.sqlite");
-        let mut store = WorkflowStore::open(&path).unwrap();
+        let mut store = SqliteJournal::open(&path).unwrap();
         store
             .archive_and_write(
                 "catalogue",
@@ -305,7 +318,7 @@ mod tests {
             )
             .is_err());
         drop(store);
-        let store = WorkflowStore::open(&path).unwrap();
+        let store = SqliteJournal::open(&path).unwrap();
         assert_eq!(store.read("catalogue").unwrap().unwrap(), "{\"active\":1}");
         assert!(store.archived("receipt", "two").unwrap().is_none());
         assert_eq!(store.archive_page("receipt", None, 2).unwrap().len(), 1);
@@ -319,23 +332,23 @@ mod tests {
         db.execute_batch("PRAGMA application_id=1330468682; PRAGMA user_version=1; CREATE TABLE workflow_snapshots(id TEXT PRIMARY KEY NOT NULL,snapshot TEXT NOT NULL); INSERT INTO workflow_snapshots VALUES('keep','{}');").unwrap();
         drop(db);
         assert!(
-            matches!(WorkflowStore::open_read_only(&path), Err(reason) if reason == "Workflow read schema migration required")
+            matches!(SqliteJournal::open_read_only(&path), Err(reason) if reason == "Workflow read schema migration required")
         );
-        let store = WorkflowStore::open(&path).unwrap();
+        let store = SqliteJournal::open(&path).unwrap();
         assert_eq!(store.read("keep").unwrap().as_deref(), Some("{}"));
         drop(store);
-        assert!(WorkflowStore::open(&path).is_ok());
+        assert!(SqliteJournal::open(&path).is_ok());
     }
     #[test]
     fn exclusive_owner_and_durable_reopen() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("jobs.sqlite");
-        let mut store = WorkflowStore::open(&path).unwrap();
+        let mut store = SqliteJournal::open(&path).unwrap();
         store.write("one", "{\"result\":null}").unwrap();
-        assert!(WorkflowStore::open(&path).is_err());
+        assert!(SqliteJournal::open(&path).is_err());
         drop(store);
         assert_eq!(
-            WorkflowStore::open(&path)
+            SqliteJournal::open(&path)
                 .unwrap()
                 .read("one")
                 .unwrap()
@@ -350,7 +363,7 @@ mod tests {
         let db = Connection::open(&path).unwrap();
         db.execute_batch("CREATE TABLE precious(value TEXT); INSERT INTO precious VALUES('keep');")
             .unwrap();
-        assert!(WorkflowStore::open(&path).is_err());
+        assert!(SqliteJournal::open(&path).is_err());
         assert_eq!(
             db.query_row("SELECT value FROM precious", [], |r| r.get::<_, String>(0))
                 .unwrap(),

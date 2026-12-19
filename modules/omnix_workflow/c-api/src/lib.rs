@@ -2,8 +2,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #![allow(clippy::missing_safety_doc)] // Pointer contracts are in the C header.
 
-use omnix_storage::WorkflowStore;
-use omnix_workflow::{Executor, Journal, Outcome, Progress, Step, Workflow};
+use omnix_workflow::{Executor, Outcome, Progress, SqliteJournal, Step, Workflow};
 use serde_json::Value;
 use std::{
     ffi::{c_char, c_void, CStr, CString},
@@ -12,18 +11,6 @@ use std::{
     ptr::null_mut,
     sync::atomic::{AtomicBool, Ordering},
 };
-
-struct SqliteJournal(WorkflowStore);
-
-impl Journal for SqliteJournal {
-    fn load(&mut self, id: &str) -> Result<Option<Progress>, String> {
-        self.0.read(id)?.map(|value| parse(&value)).transpose()
-    }
-
-    fn save(&mut self, progress: &Progress) -> Result<(), String> {
-        self.0.write(&progress.id, &encode(progress)?)
-    }
-}
 
 pub struct WorkflowHandle(Workflow<SqliteJournal>);
 pub struct StopToken(AtomicBool);
@@ -142,8 +129,8 @@ pub unsafe extern "C" fn omnix_workflow_open(
     run(error, null_mut(), || {
         let definition: Progress = parse(unsafe { utf8(definition)? })?;
         definition.validate()?;
-        let store = WorkflowStore::open(Path::new(unsafe { utf8(path)? }))?;
-        Workflow::open(SqliteJournal(store), definition)
+        let store = SqliteJournal::open(Path::new(unsafe { utf8(path)? }))?;
+        Workflow::open(store, definition)
             .map(|workflow| Box::into_raw(Box::new(WorkflowHandle(workflow))))
     })
 }

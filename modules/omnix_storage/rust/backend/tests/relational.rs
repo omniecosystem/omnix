@@ -1,4 +1,4 @@
-#![cfg(feature = "rusqlite")]
+#![cfg(feature = "sqlite")]
 
 use omnix_storage::RelationalStore;
 use serde_json::{json, Value};
@@ -65,7 +65,13 @@ fn backup_captures_wal_and_never_overwrites_existing_destination() {
             "CREATE TABLE data(value TEXT); INSERT INTO data VALUES('committed WAL data');",
         )
         .unwrap();
-    let mut store = RelationalStore::open(&path).unwrap();
+    let mut store = RelationalStore::open_read_only(&path).unwrap();
+    assert!(store
+        .request("batch", &json!([command("DELETE FROM data")]).to_string())
+        .is_err());
+    let missing = directory.path().join("missing.sqlite");
+    assert!(RelationalStore::open_read_only(&missing).is_err());
+    assert!(!missing.exists());
     let payload = json!(backup.to_string_lossy()).to_string();
     store.request("backup", &payload).unwrap();
     assert!(store.request("backup", &payload).is_err());

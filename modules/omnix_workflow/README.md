@@ -2,7 +2,9 @@
 
 Execute sequential jobs with checkpoints, saved step results and explicit
 recovery. The independent `omnix-workflow` Rust crate is in `rust/backend` and
-has no runtime dependency on a model, Flutter or a database library.
+requires no model or Flutter runtime. By default, the host supplies a journal.
+Enable the crate's `sqlite` feature for `SqliteJournal`, which owns the
+checkpoint database, schema migration and exclusive execution lock.
 
 Use it directly with your own storage and executors, or select the `workflow`
 feature in root Omnix. Root Omnix also exposes its integrated Workflow execution
@@ -65,7 +67,7 @@ From the repository root, choose an unused absolute path for the demo database:
 
 ```powershell
 $journal = Join-Path $env:TEMP "omnix-workflow-demo.sqlite"
-cargo run --manifest-path modules/omnix_workflow/rust/backend/Cargo.toml --locked --example checkpoint -- $journal
+cargo run --manifest-path modules/omnix_workflow/rust/backend/Cargo.toml --locked --features sqlite --example checkpoint -- $journal
 ```
 
 The first run completes `inspect` and simulates lost confirmation for `handoff`.
@@ -75,7 +77,7 @@ Run the same command again: `inspect` is skipped, and `handoff` enters
 Confirm the simulated handoff to allow the final step to run:
 
 ```powershell
-cargo run --manifest-path modules/omnix_workflow/rust/backend/Cargo.toml --locked --example checkpoint -- $journal --confirm-demo-handoff
+cargo run --manifest-path modules/omnix_workflow/rust/backend/Cargo.toml --locked --features sqlite --example checkpoint -- $journal --confirm-demo-handoff
 ```
 
 The confirmation flag applies only to this simulation; it does not verify any

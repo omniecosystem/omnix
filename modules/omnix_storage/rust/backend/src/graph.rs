@@ -65,7 +65,7 @@ pub(crate) fn request(
     let tx = db
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(fail)?;
-    tx.execute_batch(include_str!("memory_schema.sql"))
+    tx.execute_batch(include_str!("graph_schema.sql"))
         .map_err(fail)?;
     let output = match operation {
         "memory-index" => indexing::request(&tx, payload)?,

@@ -1,29 +1,27 @@
 // Copyright 2026 The Omnix Authors
 // SPDX-License-Identifier: Apache-2.0
 
-//! Native storage components, selected explicitly by the consuming application.
-//! No database engine is included by default.
+#![cfg_attr(feature = "sqlite", doc = include_str!("../README.md"))]
+#![cfg_attr(
+    not(feature = "sqlite"),
+    doc = "Independent local persistence. Select sqlite or qdrant explicitly."
+)]
 
 #[cfg(all(feature = "qdrant", target_arch = "wasm32"))]
 compile_error!("The native Qdrant Edge component is not available on wasm32");
 
-#[cfg(feature = "rusqlite")]
-mod sqlite;
-#[cfg(feature = "rusqlite")]
-pub use sqlite::*;
+#[cfg(feature = "snapshots")]
+mod snapshots;
+#[cfg(feature = "snapshots")]
+pub use snapshots::ConversationStore;
 
-#[cfg(feature = "rusqlite")]
+#[cfg(feature = "sqlite")]
 mod relational;
-#[cfg(feature = "rusqlite")]
-pub use relational::RelationalStore;
+#[cfg(feature = "sqlite")]
+pub use relational::{RelationalStore, SqlError, SqlResult, SqlStatement, SqlValue};
 
-#[cfg(feature = "rusqlite")]
-mod memory;
-
-#[cfg(feature = "rusqlite")]
-mod workflow;
-#[cfg(feature = "rusqlite")]
-pub use workflow::WorkflowStore;
+#[cfg(feature = "graph")]
+mod graph;
 
 #[cfg(all(feature = "qdrant", not(target_arch = "wasm32")))]
 mod qdrant;
