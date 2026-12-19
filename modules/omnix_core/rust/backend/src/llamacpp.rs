@@ -5,7 +5,6 @@
 //! runtime downloads, generic-template fallback, or implicit context eviction.
 
 use crate::*;
-#[path = "llamacpp_native.rs"]
 mod native;
 use native::{NativeBatch, NativeContext, NativeModel, NativeSampler};
 use std::sync::{

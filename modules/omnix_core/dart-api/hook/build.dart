@@ -7,13 +7,13 @@ import 'dart:convert';
 import 'package:native_toolchain_rust/native_toolchain_rust.dart' as rust;
 import 'package:flutter_rust_bridge_hooks/flutter_rust_bridge_hooks.dart';
 import 'package:code_assets/code_assets.dart';
-import 'litertlm_bundle.dart';
-import 'runtime_selection.dart';
-import 'windows_crt.dart';
-import 'embedding_engine_bundle.dart';
-import 'target_support.dart';
-import 'android_litertlm_bundle.dart';
-import 'android_toolchain.dart';
+import '../tool/src/litertlm_bundle.dart';
+import '../tool/src/runtime_selection.dart';
+import '../tool/src/windows_crt.dart';
+import '../tool/src/embedding_engine_bundle.dart';
+import '../tool/src/target_support.dart';
+import '../tool/src/android_litertlm_bundle.dart';
+import '../tool/src/android_toolchain.dart';
 
 void main(List<String> args) async {
   await build(args, (input, output) async {

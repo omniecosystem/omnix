@@ -5,7 +5,7 @@ import 'dart:io';
 import 'package:code_assets/code_assets.dart';
 import 'package:test/test.dart';
 import 'package:hooks/hooks.dart';
-import '../hook/android_toolchain.dart';
+import '../tool/src/android_toolchain.dart';
 
 Future<void> emptyHook(List<String> arguments) =>
     build(arguments, (_, _) async {});

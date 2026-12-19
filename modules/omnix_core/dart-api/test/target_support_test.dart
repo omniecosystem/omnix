@@ -4,7 +4,7 @@
 import 'package:code_assets/code_assets.dart';
 import 'package:test/test.dart';
 
-import '../hook/target_support.dart';
+import '../tool/src/target_support.dart';
 
 void main() {
   test('rejects a lower application API than the pinned runtime', () {

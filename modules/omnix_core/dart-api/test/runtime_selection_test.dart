@@ -1,5 +1,5 @@
 import 'package:test/test.dart';
-import '../hook/runtime_selection.dart';
+import '../tool/src/runtime_selection.dart';
 
 void main() {
   test('runtime libraries have one explicit owner', () {

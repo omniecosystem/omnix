@@ -1,12 +1,12 @@
 import 'package:flutter_rust_bridge_hooks/flutter_rust_bridge_hooks.dart';
 import 'dart:io';
 import 'package:code_assets/code_assets.dart';
-import '../../modules/omnix_core/dart-api/hook/litertlm_bundle.dart';
-import '../../modules/omnix_core/dart-api/hook/windows_crt.dart';
-import '../../modules/omnix_core/dart-api/hook/embedding_engine_bundle.dart';
-import '../../modules/omnix_core/dart-api/hook/android_toolchain.dart';
-import '../../modules/omnix_core/dart-api/hook/android_litertlm_bundle.dart';
-import '../../modules/omnix_core/dart-api/hook/target_support.dart';
+import '../../modules/omnix_core/dart-api/tool/src/litertlm_bundle.dart';
+import '../../modules/omnix_core/dart-api/tool/src/windows_crt.dart';
+import '../../modules/omnix_core/dart-api/tool/src/embedding_engine_bundle.dart';
+import '../../modules/omnix_core/dart-api/tool/src/android_toolchain.dart';
+import '../../modules/omnix_core/dart-api/tool/src/android_litertlm_bundle.dart';
+import '../../modules/omnix_core/dart-api/tool/src/target_support.dart';
 import 'runtime_selection.dart';
 import '../../modules/omnix_storage/dart-api/tool/src/sqlite_native_assets.dart';
 
