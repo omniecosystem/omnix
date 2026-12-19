@@ -176,14 +176,22 @@ jobs:
         run: |
           cargo clippy --manifest-path ../rust/Cargo.toml -p omnix-core --all-targets --features litertlm-embeddings -- -D warnings
           cargo test --manifest-path ../rust/Cargo.toml -p omnix-core --features litertlm-embeddings
+      - name: Test Storage with the package hooks and a Qdrant bridge
+        if: matrix.module == 'omnix_storage'
+        env:
+          OMNIX_STORAGE_VECTOR_LIBRARY: ${{ github.workspace }}/modules/omnix_storage/dart-api/rust/target/debug/libomnix_storage_bridge.so
+        run: |
+          cargo build --locked --manifest-path rust/Cargo.toml --features qdrant
+          dart test
       - name: Prepare native libraries for the standalone Dart test runner
-        run: cargo build --release --manifest-path rust/Cargo.toml --features ${{ matrix.module == 'omnix_core' && 'litertlm' || matrix.module == 'omnix_nexus' && 'a2a' || 'sqlite' }}
+        if: matrix.module != 'omnix_storage'
+        run: cargo build --release --manifest-path rust/Cargo.toml --features ${{ matrix.module == 'omnix_core' && 'litertlm' || 'a2a' }}
       - run: flutter pub get
         working-directory: modules/${{ matrix.module }}/dart-api/example
       - run: dart test ../test
+        if: matrix.module != 'omnix_storage'
         working-directory: modules/${{ matrix.module }}/dart-api/example
         env:
-          # The standalone Storage tests load the shared library by soname.
           LD_LIBRARY_PATH: ${{ github.workspace }}/modules/${{ matrix.module }}/dart-api/rust/target/release
       - run: flutter test
         working-directory: modules/${{ matrix.module }}/dart-api/example

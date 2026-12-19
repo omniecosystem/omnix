@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'package:omnix_example/features/home/data/services/response_budget.dart';
 import 'package:omnix_core/omnix_core.dart';
-import 'package:omnix_storage/omnix_storage.dart';
+import 'package:omnix_storage/snapshots.dart';
 import 'package:omnix_example/features/core/presentation/controllers/core_controller.dart';
 import 'package:omnix_example/features/knowledge/domain/grounded_turn.dart';
 import 'package:omnix_example/features/knowledge/presentation/controllers/knowledge_demo_controller.dart';

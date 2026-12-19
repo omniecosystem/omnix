@@ -4,6 +4,9 @@ import 'sqlite_statement.dart';
 import 'sqlite_transport.dart';
 import 'sqlite_codec.dart';
 
+part 'graph.dart';
+part 'graph_index.dart';
+
 /// A serialized, Rust-owned connection to a host-defined relational database.
 ///
 /// Opening an existing SQLite file preserves its tables and schema version.
@@ -38,55 +41,6 @@ final class OmnixSqliteDatabase {
 
   /// Opens the connection without creating or migrating tables.
   Future<void> initialize() => _enqueue(_open);
-
-  /// Projects source-backed nodes and relationships atomically in Rust.
-  ///
-  /// The trusted host supplies generic source identity, nodes and edges. This
-  /// does not perform entity extraction or call an inference model.
-  Future<Map<String, dynamic>> projectMemory(Map<String, Object?> projection) =>
-      _memoryRequest('memory-project', projection);
-
-  /// Retrieves evidence through bounded, predicate-filtered graph traversal.
-  Future<Map<String, dynamic>> memoryNeighborhood({
-    required String namespace,
-    required List<String> seeds,
-    required List<String> predicates,
-    required int since,
-    int depth = 2,
-    int limit = 8,
-  }) => _memoryRequest('memory-neighborhood', {
-    'namespace': namespace,
-    'seeds': seeds,
-    'predicates': predicates,
-    'since': since,
-    'depth': depth,
-    'limit': limit,
-  });
-
-  /// Deletes a source and retracts its graph support and derived text chunk.
-  Future<void> deleteMemorySource(String namespace, String sourceKey) async {
-    await _memoryRequest('memory-delete', {
-      'namespace': namespace,
-      'source_key': sourceKey,
-    });
-  }
-
-  /// Reads or acknowledges durable semantic-index work through Rust Storage.
-  Future<Map<String, dynamic>> memoryIndex(Map<String, Object?> request) =>
-      _memoryRequest('memory-index', request);
-
-  Future<Map<String, dynamic>> _memoryRequest(
-    String operation,
-    Map<String, Object?> value,
-  ) {
-    final payload = jsonEncode(value);
-    return _enqueue(() async {
-      await _open();
-      return Map<String, dynamic>.from(
-        jsonDecode(await _transport.request(_id!, operation, payload)) as Map,
-      );
-    });
-  }
 
   /// Creates a consistent SQLite backup, including committed WAL contents.
   ///

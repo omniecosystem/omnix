@@ -1,9 +1,12 @@
 name: omnix_storage
 description: Rust-owned relational SQLite, conversation snapshots and Qdrant vector storage for Flutter.
-version: 0.1.0
-publish_to: none
+version: 0.2.0
+repository: https://github.com/omniecosystem/omnix
+homepage: https://omnix.omniecosystem.xyz
+issue_tracker: https://github.com/omniecosystem/omnix/issues
 environment:
   sdk: ^3.12.2
+  flutter: ">=3.44.6"
 dependencies:
   flutter:
     sdk: flutter
@@ -20,3 +23,9 @@ flutter:
     platforms:
       android:
         ffiPlugin: true
+
+hooks:
+  user_defines:
+    omnix_storage:
+      engines: [sqlite]
+      adapters: [snapshots, graph]

@@ -3,6 +3,7 @@ hooks:
   user_defines:
     omnix_storage:
       engines: [sqlite, qdrant]
+      adapters: [snapshots]
 description: Minimal standalone native Storage example.
 publish_to: none
 version: 1.0.0+1

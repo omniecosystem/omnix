@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:test/test.dart';
 import 'package:omnix_core/omnix_core.dart';
-import 'package:omnix_storage/omnix_storage.dart';
+import 'package:omnix_storage/snapshots.dart';
 import 'package:omnix_example/features/home/data/repositories/chat_repository.dart';
 import 'package:omnix_example/features/core/presentation/controllers/core_controller.dart';
 import 'package:omnix_example/features/knowledge/domain/grounded_turn.dart';

@@ -9,6 +9,7 @@ void main(List<String> args) async {
     if (!input.config.buildCodeAssets) return;
     final features = selectStorageFeatures({
       'engines': input.userDefines['engines'],
+      'adapters': input.userDefines['adapters'],
     });
     await buildSqliteNativeAssets(
       input: input,

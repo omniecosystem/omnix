@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:omnix_example/features/home/data/repositories/chat_repository.dart';
 import 'package:omnix_example/features/core/domain/structured_draft.dart';
-import 'package:omnix_storage/omnix_storage.dart';
+import 'package:omnix_storage/snapshots.dart';
 import 'package:path/path.dart' as p;
 
 void main() {

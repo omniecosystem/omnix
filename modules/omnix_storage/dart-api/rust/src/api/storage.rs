@@ -3,7 +3,7 @@
 
 //! Thin async bridge to the independent storage module.
 
-#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+#[cfg(all(feature = "snapshots", not(target_arch = "wasm32")))]
 mod native {
     use omnix_storage::ConversationStore;
     use std::{
@@ -86,14 +86,14 @@ mod native {
 }
 
 pub async fn storage_open(path: String) -> Result<u64, String> {
-    #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+    #[cfg(all(feature = "snapshots", not(target_arch = "wasm32")))]
     {
         native::open(path).await
     }
-    #[cfg(not(all(feature = "sqlite", not(target_arch = "wasm32"))))]
+    #[cfg(not(all(feature = "snapshots", not(target_arch = "wasm32"))))]
     {
         let _ = path;
-        Err("SQLite was not selected or is unsupported on this platform".into())
+        Err("Conversation snapshots were not selected or is unsupported on this platform".into())
     }
 }
 pub async fn storage_request(
@@ -101,22 +101,22 @@ pub async fn storage_request(
     operation: String,
     payload: String,
 ) -> Result<String, String> {
-    #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+    #[cfg(all(feature = "snapshots", not(target_arch = "wasm32")))]
     {
         native::request(id, operation, payload).await
     }
-    #[cfg(not(all(feature = "sqlite", not(target_arch = "wasm32"))))]
+    #[cfg(not(all(feature = "snapshots", not(target_arch = "wasm32"))))]
     {
         let _ = (id, operation, payload);
-        Err("SQLite was not selected or is unsupported on this platform".into())
+        Err("Conversation snapshots were not selected or is unsupported on this platform".into())
     }
 }
 pub async fn storage_close(id: u64) -> Result<(), String> {
-    #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+    #[cfg(all(feature = "snapshots", not(target_arch = "wasm32")))]
     {
         native::close(id).await
     }
-    #[cfg(not(all(feature = "sqlite", not(target_arch = "wasm32"))))]
+    #[cfg(not(all(feature = "snapshots", not(target_arch = "wasm32"))))]
     {
         let _ = id;
         Ok(())

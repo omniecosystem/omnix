@@ -23,7 +23,11 @@ final class _Transport implements OmnixSqliteTransport {
     requests.add({'operation': operation, 'payload': jsonDecode(payload)});
     await gate?.future;
     if (fail) throw StateError('Simulated SQLite failure');
-    const result = {'columns': [], 'rows': [], 'changed': 1};
+    const result = {
+      'columns': <String>[],
+      'rows': <List<Object?>>[],
+      'changed': 1,
+    };
     return jsonEncode(
       operation == 'query'
           ? result

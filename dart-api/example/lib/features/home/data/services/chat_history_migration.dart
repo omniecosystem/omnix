@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'package:omnix_storage/omnix_storage.dart';
+import 'package:omnix_storage/snapshots.dart';
 
 // Consumer history migration only. Both stores use the native version-1 format.
 // Leave the original database untouched; prefix IDs and never overwrite imports.

@@ -73,6 +73,7 @@ hooks:
       stores: [qdrant]
     omnix_storage:
       engines: [sqlite]
+      adapters: [snapshots]
     omnix_nexus:
       protocols: [a2a, matter]
       windows:

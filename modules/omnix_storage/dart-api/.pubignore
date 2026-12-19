@@ -5,3 +5,5 @@
 /example/.dart_tool/
 /example/build/
 /example/android/local.properties
+/rust/Cargo.lock
+/runtime/

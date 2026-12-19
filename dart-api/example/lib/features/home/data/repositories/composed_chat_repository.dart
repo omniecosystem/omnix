@@ -6,7 +6,7 @@ import 'package:omnix_example/features/home/domain/agent_activity.dart';
 import 'package:omnix_example/features/home/data/services/agent_extensions.dart';
 import 'package:omnix_example/features/home/data/services/agent_chat_snapshot.dart';
 import 'package:omnix_core/omnix_core.dart';
-import 'package:omnix_storage/omnix_storage.dart';
+import 'package:omnix_storage/snapshots.dart';
 import 'package:omnix_example/features/knowledge/presentation/controllers/knowledge_demo_controller.dart';
 
 import 'package:omnix_example/features/home/data/repositories/chat_repository.dart';
