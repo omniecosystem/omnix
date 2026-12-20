@@ -7,11 +7,11 @@ description = "Omnix document indexing and retrieval orchestration"
 publish = false
 
 [dependencies]
-omnix-storage = { path = "../../../omnix_storage/rust/backend", default-features = false, features = ["qdrant"], optional = true }
+omnix-storage = { path = "../../../storage/rust", default-features = false, features = ["qdrant"], optional = true }
 serde = { version = "1", features = ["derive"], optional = true }
 serde_json = { version = "1", optional = true }
 sha2 = { version = "0.10", optional = true }
-omnix-core = { path = "../../../omnix_core/rust/backend", default-features = false, optional = true }
+omnix-core = { path = "../../../core/rust", default-features = false, optional = true }
 
 [features]
 default = []

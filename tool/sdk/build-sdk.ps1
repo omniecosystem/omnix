@@ -20,7 +20,7 @@ New-Item -ItemType Directory -Path $stage | Out-Null
 $cargoTarget = if ($CargoTargetDirectory) { [IO.Path]::GetFullPath($CargoTargetDirectory) } else { Join-Path $output 'cargo' }
 $target = if ($Platform -eq 'windows-x64') { 'x86_64-pc-windows-msvc' } else { 'aarch64-linux-android' }
 $features = if ($Platform -eq 'android-arm64') { 'core-litertlm' } else { '' }
-$manifestRelative = if ($Platform -eq 'android-arm64') { 'kotlin/native/Cargo.toml' } else { 'modules/omnix_core/c-api/Cargo.toml' }
+$manifestRelative = if ($Platform -eq 'android-arm64') { 'kotlin/native/Cargo.toml' } else { 'modules/core/c-api/Cargo.toml' }
 $manifest = Join-Path $root $manifestRelative
 
 $settings = @{
@@ -67,7 +67,7 @@ try {
         foreach ($folder in @('include','lib','bin','example')) {
             New-Item -ItemType Directory -Path (Join-Path $stage $folder) | Out-Null
         }
-        $core = Join-Path $root 'modules/omnix_core/c-api'
+        $core = Join-Path $root 'modules/core/c-api'
         Copy-Item -LiteralPath (Join-Path $core 'include/omnix_core.h') -Destination (Join-Path $stage 'include')
         Copy-Item -LiteralPath (Join-Path $release 'omnix_core_c.dll.lib') -Destination (Join-Path $stage 'lib')
         Copy-Item -LiteralPath (Join-Path $release 'omnix_core_c.dll') -Destination (Join-Path $stage 'bin')

@@ -8,7 +8,7 @@ on:
       - 'examples/**'
       - 'kotlin/**'
       - 'rust/**'
-      - 'modules/omnix_core/**'
+      - 'modules/core/**'
   workflow_dispatch:
 
 concurrency:

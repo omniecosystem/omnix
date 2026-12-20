@@ -48,7 +48,7 @@ $kotlinManifest = Join-Path $PSScriptRoot '../kotlin/native/Cargo.toml'
 & cargo check --locked --manifest-path $kotlinManifest --lib --features core-litertlm
 if ($LASTEXITCODE -ne 0) { throw 'Kotlin adapter build failed' }
 
-$coreCManifest = Join-Path $PSScriptRoot '../modules/omnix_core/c-api/Cargo.toml'
+$coreCManifest = Join-Path $PSScriptRoot '../modules/core/c-api/Cargo.toml'
 $coreCTree = & cargo tree --locked --manifest-path $coreCManifest --edges normal --prefix none --format '{p}'
 if ($LASTEXITCODE -ne 0) { throw 'Unable to inspect Core C API dependencies' }
 if ($coreCTree -match '^omnix-agent\s') { throw 'Default Core C API depends on Agent' }

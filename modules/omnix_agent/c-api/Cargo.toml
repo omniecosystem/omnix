@@ -11,5 +11,5 @@ crate-type = ["cdylib"]
 
 [dependencies]
 omnix-agent = { path = "../rust/backend" }
-omnix-core = { path = "../../omnix_core/rust/backend", default-features = false }
-omnix-core-c = { path = "../../omnix_core/c-api" }
+omnix-core = { path = "../../core/rust", default-features = false }
+omnix-core-c = { path = "../../core/c-api" }

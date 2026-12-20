@@ -5,6 +5,29 @@ target, required capabilities and host preference.
 An unavailable preference fails; loading must not silently choose a provider
 that drops requested functionality.
 
+## Route a local text model
+
+Build a request with `ModelRequest::for_text_file(path, target)` and pass it
+to `RuntimeRegistry::select` to inspect the choice before loading. The registry
+filters by format, target, capabilities and any explicit provider preference.
+Highest priority wins, with registration order breaking ties. A failed load
+returns the provider error. The caller decides whether to try another engine.
+
+The Dart bridge currently dispatches the detected format directly to a compiled
+loader. GGUF selects llama.cpp and LiteRT-LM selects LiteRT-LM. Priority only
+applies to providers registered with the Rust registry.
+
+## Add a provider
+
+1. Implement the [runtime contract](../modules/core/rust/src/runtime/mod.rs)
+   under [providers](../modules/core/rust/src/providers/) behind a Cargo feature.
+2. Extend [header detection](../modules/core/rust/src/model/mod.rs) for a new
+   container. Test misleading filenames, incompatible targets, missing features
+   and explicit preferences in the [registry tests](../modules/core/rust/src/runtime/tests.rs).
+3. Test loading, cancellation and teardown. For Dart support, update the
+   [build hook](../modules/core/dart-api/hook/build.dart) and
+   [native loader](../modules/core/dart-api/rust/src/native/models.rs).
+
 ## Explicit inclusion
 
 Select `litertlm`, `llamacpp` or both for standalone Core.
@@ -38,8 +61,8 @@ Native dependency closure and distribution notices remain required.
 ## llama.cpp
 
 The opt-in adapter directly uses generated upstream C bindings.
-Its pinned source is under `modules/omnix_core/rust/backend/vendor/llama.cpp`;
-see [source provenance](../modules/omnix_core/rust/backend/vendor/LLAMA_UPSTREAM.md).
+Its pinned source is under `modules/core/rust/vendor/llama.cpp`;
+see [source provenance](../modules/core/rust/vendor/LLAMA_UPSTREAM.md).
 
 The CPU source build requires CMake and a C++ compiler.
 libclang/bindgen are maintainer binding-generation tools, not consumer-time

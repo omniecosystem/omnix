@@ -11,9 +11,9 @@ cargo build --locked --release --manifest-path modules/omnix_agent/c-api/Cargo.t
 ```
 
 Include [`omnix_agent.h`](include/omnix_agent.h) and add both the Agent and
-[Core](../../omnix_core/c-api/include/) include directories. On Windows x64,
+[Core](../../core/c-api/include/) include directories. On Windows x64,
 link `omnix_agent_c.dll.lib` and package `omnix_agent_c.dll` with the pinned
-[LiteRT-LM runtime DLLs](../../omnix_core/rust/backend/build_support/litertlm_windows_cpu.txt).
+[LiteRT-LM runtime DLLs](../../core/rust/build_support/litertlm_windows_cpu.txt).
 The Agent library exports the Core conversation, model, cancellation, and
 string functions too, so chat and Agent turns can use a model loaded once.
 Create, use and free handles through those exports in the same library.

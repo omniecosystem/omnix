@@ -18,7 +18,7 @@ actions. OmniAsk uses Omnix as its on-device AI backend.
 | --- | --- | --- |
 | C / C++ | [Build and run the Windows example](tool/sdk/WINDOWS.md) | Windows x64 Core SDK ZIP with the C header, DLL, import library, and CMake example |
 | Kotlin | [Build and run the Android example](examples/android-kotlin/README.md) | Android ARM64 Core AAR for API 31+ |
-| Rust | [Run the Core conversation example](modules/omnix_core/rust/backend/README.md) | Cargo source dependency on Core or the aggregate `omnix-system` crate |
+| Rust | [Run the Core conversation example](modules/core/rust/README.md) | Cargo source dependency on Core or the aggregate `omnix-system` crate |
 | Dart | [Dart API guide](dart-api/README.md) and [Flutter example](dart-api/example/README.md) | Source dependency from `dart-api/` |
 
 The [0.1.0 SDK release](https://github.com/omniecosystem/omnix/releases/tag/v0.1.0)
@@ -36,10 +36,10 @@ predates this implementation.
 
 | Module | What it owns |
 | --- | --- |
-| [Core](modules/omnix_core/README.md) | Model loading, conversations, streaming, cancellation, and embeddings. Select LiteRT-LM or llama.cpp for supported configurations. |
+| [Core](modules/core/README.md) | Model loading, conversations, streaming, cancellation, and embeddings. Select LiteRT-LM or llama.cpp for supported configurations. |
 | [Agent](modules/omnix_agent/README.md) | Model and tool rounds, skills, events, and approval contracts. The host supplies tools and permissions. |
 | [Knowledge](modules/omnix_knowledge/README.md) | [Rust and Windows x64 C SDKs](https://github.com/omniecosystem/omnix/releases/tag/knowledge-v0.1.0) for local indexing and attributed retrieval. |
-| [Storage](modules/omnix_storage/README.md) | SQLite records and Qdrant Edge vectors. |
+| [Storage](modules/storage/README.md) | SQLite records and Qdrant Edge vectors. |
 | [Workflow](modules/omnix_workflow/README.md) | Durable execution, saved results, retry, and recovery. |
 | [Nexus](modules/omnix_nexus/README.md) | [Rust A2A SDK](https://github.com/omniecosystem/omnix/releases/tag/nexus-v0.1.0) for public agents, plus paired exchanges and experimental Matter. |
 
@@ -53,7 +53,7 @@ accelerators are available. The module guides document their validation scope.
 | Path | Contents |
 | --- | --- |
 | [`rust/`](rust/Cargo.toml) | Aggregate Rust crate `omnix-system` |
-| [`modules/`](modules/) | Independent Rust crates in `rust/backend/`, with optional language adapters alongside them |
+| [`modules/`](modules/) | Core and Storage use `rust/`. Other modules use `rust/backend/`. Language adapters sit alongside `rust/`. |
 | [`kotlin/`](kotlin/README.md) | Aggregate Kotlin API and the Rust JNI adapter in `kotlin/native/` |
 | [`dart-api/`](dart-api/README.md) | Aggregate Dart package and Flutter Rust Bridge adapter |
 | [`examples/`](examples/) | Native sample apps and links to package-specific examples |

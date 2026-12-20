@@ -10,7 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   omnix_core:
-    path: ../../../omnix_core/dart-api
+    path: ../../../core/dart-api
   omnix_knowledge:
     path: ../
   path: ^1.9.1

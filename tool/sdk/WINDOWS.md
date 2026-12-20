@@ -36,5 +36,5 @@ The tested model is
 (2.59 GB). A successful run streams one sentence about compilers. Your application
 can include `include/omnix_core.h`, link `lib/omnix_core_c.dll.lib` and deploy
 `bin/omnix_core_c.dll` alongside the selected LiteRT-LM libraries.
-The [Core API guide](https://github.com/omniecosystem/omnix/tree/main/modules/omnix_core/c-api)
+The [Core API guide](https://github.com/omniecosystem/omnix/tree/main/modules/core/c-api)
 covers session ownership, streaming and cancellation.

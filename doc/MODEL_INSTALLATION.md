@@ -63,4 +63,4 @@ survival, HTTP Range resume or platform scheduling.
 
 See [example transfers](EXAMPLE_MODEL_DOWNLOADS.md),
 [model preparation](CHAT_READINESS.md), and the
-[Core module](../modules/omnix_core/README.md).
+[Core module](../modules/core/README.md).

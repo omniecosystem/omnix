@@ -22,10 +22,10 @@ wrong vector dimension, durable flush/reopen and deletion. A fresh OS temporary
 directory is owned by the test and cleaned up on normal completion.
 
 This is engine qualification, **not the Storage adapter**. A subsequent
-experimental adapter now exists in `modules/omnix_storage/rust/backend`, behind
+experimental adapter now exists in `modules/storage/rust`, behind
 the `qdrant` feature. Its own tests cover profile ownership, finite-vector
 validation, metadata filtering, exclusive-open behavior and fail-closed state.
-See [the module README](../../modules/omnix_storage/rust/backend/README.md).
+See [the module README](../../modules/storage/rust/README.md).
 Consumers of that optional feature need a newer compiler; SQLite-only builds
 retain the existing toolchain. Changing the shared toolchain still needs
 build-hook/CI qualification. Native Windows success
