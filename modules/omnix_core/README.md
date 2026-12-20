@@ -11,6 +11,21 @@ bridge live together and build through Flutter Native Assets.
 Native C and C++ hosts can use the [Core C API preview](c-api/README.md) from a
 source checkout. It builds against the independent Rust backend with Cargo.
 
+## Where to make changes
+
+| Task | Starting point |
+| --- | --- |
+| Choose a runtime or inspect a model | [Provider contracts and format detection](rust/backend/src/lib.rs) |
+| Change LiteRT-LM behavior | [Adapter](rust/backend/src/litertlm.rs) and [conversation modules](rust/backend/src/litertlm/) |
+| Change GGUF execution | [llama.cpp adapter](rust/backend/src/llamacpp.rs) and [native handles](rust/backend/src/llamacpp/native.rs) |
+| Manage model lifetimes or downloads | [Ownership](rust/backend/src/ownership.rs) and [installation](rust/backend/src/installation.rs) |
+| Change Flutter packaging | [Build hook](dart-api/hook/build.dart) and [helpers](dart-api/tool/src/) |
+
+The Rust workspace keeps its lockfile in `rust/`. Cargo packages the crate in
+`rust/backend/`. The C and Dart bridges consume that crate independently.
+Keep provider tests beside the behavior they exercise. When adding a runtime,
+test format detection, unsupported configurations, cancellation and teardown.
+
 ## Select runtimes
 
 Neither runtime is included by default. Select at least one in the consuming

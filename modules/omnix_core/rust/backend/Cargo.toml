@@ -3,8 +3,14 @@ name = "omnix-core"
 version = "0.1.0"
 edition = "2021"
 license = "Apache-2.0"
-description = "Omnix native inference provider selection and lifecycle boundary"
-publish = false
+description = "Run local conversations with LiteRT-LM or llama.cpp, stream responses and manage model lifetimes."
+repository = "https://github.com/omniecosystem/omnix"
+homepage = "https://omnix.omniecosystem.xyz"
+readme = "README.md"
+keywords = ["inference", "llm", "litertlm", "gguf", "on-device"]
+
+[package.metadata.docs.rs]
+features = ["litertlm", "model-installation"]
 
 [features]
 default = []

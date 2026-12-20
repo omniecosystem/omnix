@@ -3,8 +3,8 @@
 
 import 'dart:io';
 import 'package:test/test.dart';
-import '../hook/android_litertlm_bundle.dart';
-import '../hook/runtime_selection.dart';
+import '../tool/src/android_litertlm_bundle.dart';
+import '../tool/src/runtime_selection.dart';
 
 void main() {
   test('OpenCL profile excludes every WebGPU fallback component', () {

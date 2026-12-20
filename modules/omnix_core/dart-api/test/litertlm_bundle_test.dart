@@ -5,7 +5,7 @@ import 'dart:io';
 import 'dart:isolate';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
-import '../hook/litertlm_bundle.dart';
+import '../tool/src/litertlm_bundle.dart';
 
 void main() {
   final verifiedArchive = Platform.environment['OMNIX_CORE_LITERTLM_ARCHIVE'];

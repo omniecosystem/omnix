@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:test/test.dart';
-import '../hook/windows_crt.dart';
+import '../tool/src/windows_crt.dart';
 
 void main() {
   test('requests static CRT without selecting a model engine', () {

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import 'dart:io';
 import 'package:test/test.dart';
-import '../hook/embedding_engine_bundle.dart';
+import '../tool/src/embedding_engine_bundle.dart';
 
 void main() {
   test(

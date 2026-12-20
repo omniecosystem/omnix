@@ -1,9 +1,23 @@
-# omnix-core Rust backend
+# Omnix Core for Rust
 
 Run local inference through directly integrated native runtime APIs. This crate
 owns provider selection, model and conversation lifetimes, streaming,
 cancellation and embedding execution. It does not execute host tools, store
 documents or depend on Flutter.
+
+## Add Core to a Rust application
+
+For a LiteRT-LM model, select the runtime in your application's Cargo manifest.
+
+```toml
+[dependencies]
+omnix-core = { version = "0.1.0", features = ["litertlm"] }
+```
+
+For GGUF text models, select `llamacpp`. With both providers enabled,
+`probe_model_format` inspects the file header. The application chooses which
+provider to open and supplies the model path. See the [conversation example](https://github.com/omniecosystem/omnix/blob/main/modules/omnix_core/rust/backend/examples/litertlm_chat.rs)
+for model loading, multiple turns and cleanup.
 
 ## Choose runtime features
 
@@ -92,11 +106,9 @@ target or for another model. Real-model integration tests require explicit local
 artifacts; inspect each test's environment variables and ignored-test annotation
 before running it.
 
-The [binding generator](tool/bindings-generator/README.md) verifies pinned headers
+The [binding generator](https://github.com/omniecosystem/omnix/blob/main/modules/omnix_core/rust/backend/tool/bindings-generator/README.md) verifies pinned headers
 before regeneration. Generated declarations do not replace adapter tests.
 
-See the [module guide](../../README.md) for the Dart API, platform packaging
+See the [module guide](https://github.com/omniecosystem/omnix/blob/main/modules/omnix_core/README.md) for the Dart API, platform packaging
 requirements and current runtime limitations. Retain the
-[third-party notices](../../THIRD_PARTY_NOTICES.md) when redistributing native
-artifacts. This crate is a source-only developer preview and is not published
-to crates.io.
+[third-party notices](THIRD_PARTY_NOTICES.md) when redistributing native artifacts.

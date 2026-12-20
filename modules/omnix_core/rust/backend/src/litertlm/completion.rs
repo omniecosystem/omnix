@@ -265,7 +265,6 @@ fn unfinished_planning(raw: &serde_json::Value) -> Result<bool, CoreError> {
 }
 
 #[cfg(test)]
-#[path = "litertlm_completion_tests.rs"]
 pub(super) mod native_tests;
 
 #[cfg(test)]

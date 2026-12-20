@@ -8,7 +8,7 @@
     non_snake_case,
     non_upper_case_globals
 )]
-#[path = "llamacpp_bindings.rs"]
+#[path = "../llamacpp_bindings.rs"]
 mod ffi;
 use super::error;
 use crate::CoreError;
