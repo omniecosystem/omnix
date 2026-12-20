@@ -1,15 +1,12 @@
 name: omnix_core
-description: Run local AI conversations in Flutter with LiteRT-LM or llama.cpp, stream replies, cancel generation and manage model lifetimes.
+description: Run local AI conversations in Dart and Flutter with LiteRT-LM or llama.cpp, stream replies, cancel generation and manage model lifetimes.
 version: 0.1.0
 repository: https://github.com/omniecosystem/omnix
 homepage: https://omnix.omniecosystem.xyz
 issue_tracker: https://github.com/omniecosystem/omnix/issues
 environment:
   sdk: ^3.12.2
-  flutter: ">=3.44.6"
 dependencies:
-  flutter:
-    sdk: flutter
   flutter_rust_bridge: ^2.13.0
   flutter_rust_bridge_hooks: ^2.13.0
   archive: ^4.0.7

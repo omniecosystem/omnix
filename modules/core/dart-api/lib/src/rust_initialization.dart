@@ -19,9 +19,9 @@ Future<void> ensureRustInitialized() {
 }
 
 Future<void> _initialize() async {
-  final library = await loadExternalLibrary(
-    RustLib.kDefaultExternalLibraryLoaderConfig,
-  );
+  final library =
+      windowsBridge() ??
+      await loadExternalLibrary(RustLib.kDefaultExternalLibraryLoaderConfig);
   retainRustLibrary(library);
   await RustLib.init(externalLibrary: library);
 }

@@ -14,6 +14,7 @@ import '../tool/src/embedding_engine_bundle.dart';
 import '../tool/src/target_support.dart';
 import '../tool/src/android_litertlm_bundle.dart';
 import '../tool/src/android_toolchain.dart';
+import '../tool/src/prebuilt_bridge.dart';
 
 void main(List<String> args) async {
   await build(args, (input, output) async {
@@ -144,6 +145,7 @@ void main(List<String> args) async {
         );
       }
     }
+    if (await bundlePrebuiltBridge(input, output, features)) return;
     final environment = <String, String>{
       ...androidToolchainEnvironment(input.config.code),
       if (input.config.code.targetOS == OS.windows)
