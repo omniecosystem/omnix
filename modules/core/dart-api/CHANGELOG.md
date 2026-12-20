@@ -1,3 +1,10 @@
+## 0.2.0
+
+- Support standalone Dart and Flutter with a shared native loader.
+- Select LiteRT-LM CPU when no runtime is configured. Existing explicit runtime selections still apply.
+- Use verified native assets for matching release profiles. Set `bridge: source` to compile a custom bridge.
+- Check model headers and requested input types in Rust before dispatch. Shared engines remain opt-in.
+
 ## 0.1.0
 
 - Load local LiteRT-LM models or opt into GGUF text inference with llama.cpp.

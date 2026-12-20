@@ -5,41 +5,23 @@ model header, selects a compiled runtime and manages native handles. Your app
 controls the UI, model acquisition and where conversation history is stored.
 No OmniAsk installation or account is required.
 
-The published 0.1.0 package builds from source. The forthcoming prebuilt
-packages support standalone Dart on Windows x64. See the
-[distribution guide](https://github.com/omniecosystem/omnix/blob/main/doc/SDK_DISTRIBUTION.md)
-for build modes and runtime requirements.
+## Start on Windows x64
 
-## Windows x64 prebuilt candidate
+Use Dart 3.12.2 or later. For a published release, run `dart pub add omnix_core`
+or `flutter pub add omnix_core`. The first build of the default LiteRT-LM CPU
+profile fetches the matching prebuilt bridge and verifies the pinned Windows
+runtime archive (about 98 MB). The app supplies a trusted model file.
+Once installed, chat works offline.
 
-In a Dart 3.12.2+ project add the extracted candidate with
-`dart pub add omnix_core --path path/to/omnix_core`. Use `flutter pub add`
-for a Flutter app. For unpublished candidates point `hooks.user_defines.omnix_core.native_dir`
-at the extracted assets folder. For hosted releases the package manifest
-selects the matching bridge automatically. The first build downloads and verifies
-the separate Windows runtime archive (about 98 MB). Supply your own compatible
-model. For a CLI, save the conversation example below in `bin/chat.dart`
-and run `dart run bin/chat.dart "C:\models\gemma.litertlm"`.
+For a source checkout or an unpublished candidate, follow the
+[distribution guide](https://github.com/omniecosystem/omnix/blob/main/doc/SDK_DISTRIBUTION.md).
+Source builds require the Rust toolchain. When migrating from 0.1.0, existing
+explicit runtime selections still apply. Omitting the selection now chooses
+LiteRT-LM. To keep compiling locally set `bridge: source` under
+`hooks.user_defines.omnix_core`.
 
-## Published 0.1.0 on Windows x64
-
-Use Flutter 3.44.6 or later with Dart 3.12.2 or later, Rust 1.93.1 via rustup,
-and the Visual Studio C++ desktop tools. Add these entries to the application
-pubspec and run `flutter pub get`.
-
-```yaml
-dependencies:
-  omnix_core: 0.1.0
-
-hooks:
-  user_defines:
-    omnix_core:
-      runtimes: [litertlm]
-```
-
-The build downloads and verifies the pinned Windows CPU runtime. Supply an
-absolute path to a trusted, compatible LiteRT-LM model. Weights are separate.
-Once the model and runtime are installed, a text conversation works offline.
+Save this example as `bin/chat.dart` and run
+`dart run bin/chat.dart "C:\models\gemma.litertlm"`.
 
 ```dart
 import 'dart:io';
