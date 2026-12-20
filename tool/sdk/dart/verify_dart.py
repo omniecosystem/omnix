@@ -41,7 +41,9 @@ def verify(inputs, output):
         if not any(shutil.which(tool, path=entry) for tool in ("cargo", "rustup", "rustc"))
     )
     env.pop("FLUTTER_ROOT", None)
-    dart = shutil.which("dart", path=env["PATH"])
+    # Windows PATHEXT may return dart.EXE. Dart's hook runner appends
+    # another .exe when the suffix is uppercase.
+    dart = shutil.which("dart.exe" if os.name == "nt" else "dart", path=env["PATH"])
     if not dart:
         raise RuntimeError("A standalone Dart SDK is required")
 

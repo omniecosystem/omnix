@@ -37,11 +37,15 @@ jobs:
         run: |
           channel=$(python -c 'import tomllib; print(tomllib.load(open("modules/${{ matrix.module }}/dart-api/rust/rust-toolchain.toml","rb"))["toolchain"]["channel"])')
           rustup toolchain install "$channel" --profile minimal --target ${{ matrix.target == 'windows-x64' && 'x86_64-pc-windows-msvc' || 'aarch64-linux-android' }}
+      - uses: android-actions/setup-android@v3
+        if: matrix.target == 'android-arm64'
+        with:
+          packages: 'ndk;28.2.13676358'
       - name: Prepare Android API 31 compiler
         if: matrix.target == 'android-arm64'
         run: |
           ndk=28.2.13676358
-          test -d "$ANDROID_HOME/ndk/$ndk" || sdkmanager "ndk;$ndk"
+          test -x "$ANDROID_HOME/ndk/$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android31-clang"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$ndk" >> "$GITHUB_ENV"
       - uses: ilammy/msvc-dev-cmd@v1
         if: matrix.target == 'windows-x64'
