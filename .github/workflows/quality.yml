@@ -6,10 +6,14 @@ on:
     paths-ignore:
       - '**/*.md'
       - 'website/**'
+      - '.github/workflows/dart-distribution.yml'
+      - 'tool/sdk/dart/**'
   pull_request:
     paths-ignore:
       - '**/*.md'
       - 'website/**'
+      - '.github/workflows/dart-distribution.yml'
+      - 'tool/sdk/dart/**'
   workflow_dispatch:
 
 concurrency:
@@ -68,6 +72,9 @@ jobs:
                   full = False
                   for path in paths.decode(errors="replace").split("\0"):
                       if not path or path.endswith(".md") or path.startswith("website/"):
+                          continue
+                      if (path.startswith("tool/sdk/dart/")
+                              or path == ".github/workflows/dart-distribution.yml"):
                           continue
                       if path == "dart-api/hook/build.dart":
                           host = True

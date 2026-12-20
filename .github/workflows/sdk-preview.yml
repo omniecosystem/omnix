@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/sdk-preview.yml'
       - 'tool/sdk/**'
+      - '!tool/sdk/dart/**'
       - 'examples/**'
       - 'kotlin/**'
       - 'rust/**'

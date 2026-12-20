@@ -1,0 +1,93 @@
+name: Dart SDK distribution
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/dart-distribution.yml'
+      - 'tool/sdk/dart/**'
+      - 'modules/*/dart-api/tool/src/prebuilt_bridge.dart'
+      - 'modules/*/dart-api/tool/src/native_asset.dart'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dart-distribution-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  bridges:
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [core, storage]
+        target: [windows-x64, android-arm64]
+    runs-on: ${{ matrix.target == 'windows-x64' && 'windows-2022' || 'ubuntu-24.04' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -B tool/sdk/dart/test_dart.py
+      - name: Install only the selected Rust target
+        shell: bash
+        run: |
+          channel=$(python -c 'import tomllib; print(tomllib.load(open("modules/${{ matrix.module }}/dart-api/rust/rust-toolchain.toml","rb"))["toolchain"]["channel"])')
+          rustup toolchain install "$channel" --profile minimal --target ${{ matrix.target == 'windows-x64' && 'x86_64-pc-windows-msvc' || 'aarch64-linux-android' }}
+      - uses: android-actions/setup-android@v3
+        if: matrix.target == 'android-arm64'
+        with:
+          packages: 'ndk;28.2.13676358'
+      - name: Prepare Android API 31 compiler
+        if: matrix.target == 'android-arm64'
+        run: |
+          ndk=28.2.13676358
+          test -x "$ANDROID_HOME/ndk/$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android31-clang"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$ndk" >> "$GITHUB_ENV"
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: matrix.target == 'windows-x64'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+          key: dart-registry-${{ runner.os }}-${{ matrix.module }}-${{ hashFiles(format('modules/{0}/dart-api/rust/Cargo.lock', matrix.module), 'tool/sdk/dart/core-registry.toml') }}
+      - name: Build locked release profiles in a shared target directory
+        run: python tool/sdk/dart/build_bridges.py ${{ matrix.module }} ${{ matrix.target }} "${{ runner.temp }}/bridge" "${{ runner.temp }}/native"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.module }}-${{ matrix.target }}
+          path: ${{ runner.temp }}/native
+          if-no-files-found: error
+          retention-days: 3
+
+  packages:
+    needs: bridges
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: '3.12.2'
+      - uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/inputs
+      - name: Assemble and test standalone Dart packages
+        run: python tool/sdk/dart/verify_dart.py "${{ runner.temp }}/inputs" "${{ runner.temp }}/candidate"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dart-candidates-${{ github.sha }}
+          path: ${{ runner.temp }}/candidate/*.zip
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'dart:io';
+import 'native_asset.dart';
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
@@ -50,55 +51,19 @@ Set<String> liteRtLmBundleLibraries(Object? backends) {
 Future<List<({String name, Uri file})>> prepareLiteRtLmBundle(
   Uri output, {
   File? sourceArchive,
+  bool offline = false,
   Object? backends,
 }) async {
   final requiredNames = liteRtLmBundleLibraries(backends);
-  final archiveFile = File.fromUri(output.resolve('litertlm-0.17.1-a.tar.gz'));
-  await archiveFile.parent.create(recursive: true);
-  if (sourceArchive != null) {
-    await verifyLiteRtLmArchive(sourceArchive);
-    await sourceArchive.copy(archiveFile.path);
-  }
-  if (!await archiveFile.exists()) {
-    final client = HttpClient()
-      ..connectionTimeout = const Duration(seconds: 30);
-    final temporary = File('${archiveFile.path}.download');
-    try {
-      final request = await client
-          .getUrl(Uri.parse(_archiveUrl))
-          .timeout(const Duration(seconds: 30));
-      final response = await request.close().timeout(
-        const Duration(seconds: 30),
+  final archiveFile =
+      sourceArchive ??
+      await acquireAsset(
+        url: Uri.parse(_archiveUrl),
+        offline: offline,
+        digest: liteRtLmWindowsSha256,
+        name: 'litertlm-0.17.1-a.tar.gz',
       );
-      if (response.statusCode != HttpStatus.ok) {
-        throw StateError(
-          'LiteRT-LM download failed: HTTP ${response.statusCode}',
-        );
-      }
-      final sink = temporary.openWrite();
-      try {
-        await sink
-            .addStream(response.timeout(const Duration(seconds: 30)))
-            .timeout(
-              const Duration(minutes: 5),
-              onTimeout: () {
-                client.close(force: true);
-                throw const HttpException(
-                  'LiteRT-LM download exceeded five minutes',
-                );
-              },
-            );
-      } finally {
-        await sink.close();
-      }
-      await verifyLiteRtLmArchive(temporary);
-      await temporary.rename(archiveFile.path);
-    } finally {
-      client.close(force: true);
-      if (await temporary.exists()) await temporary.delete();
-    }
-  }
-  await verifyLiteRtLmArchive(archiveFile);
+  if (sourceArchive != null) await verifyLiteRtLmArchive(sourceArchive);
   final archive = TarDecoder().decodeBytes(
     GZipDecoder().decodeBytes(await archiveFile.readAsBytes()),
   );
