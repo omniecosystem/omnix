@@ -24,7 +24,7 @@ name = "public_documents"
 required-features = ["public-agent"]
 
 [dependencies.omnix-core]
-path = "../../modules/omnix_core/rust/backend"
+path = "../../modules/core/rust"
 default-features = false
 features = ["litertlm-embedding-engine"]
 optional = true

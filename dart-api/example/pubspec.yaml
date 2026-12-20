@@ -10,13 +10,13 @@ dependencies:
   omnix:
     path: ..
   omnix_core:
-    path: ../../modules/omnix_core/dart-api
+    path: ../../modules/core/dart-api
   omnix_knowledge:
     path: ../../modules/omnix_knowledge/dart-api
   omnix_nexus:
     path: ../../modules/omnix_nexus/dart-api
   omnix_storage:
-    path: ../../modules/omnix_storage/dart-api
+    path: ../../modules/storage/dart-api
   path: ^1.9.1
   path_provider: ^2.1.5
   file_picker: 11.0.2

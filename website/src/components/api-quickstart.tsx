@@ -44,7 +44,7 @@ auto status = omnix_conversation_send(
     label: "Rust",
     file: "main.rs",
     setup: "Cargo source integration · Select the litertlm feature and provide a compatible runtime.",
-    source: `${repo}/blob/main/modules/omnix_core/rust/backend/examples/litertlm_chat.rs`,
+    source: `${repo}/blob/main/modules/core/rust/examples/litertlm_chat.rs`,
     code: `// With a model loaded through Core's RuntimeRegistry.
 let mut conversation = model.start_conversation(ConversationOptions {
     thinking: false,

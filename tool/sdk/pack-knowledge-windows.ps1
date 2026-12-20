@@ -28,7 +28,7 @@ Copy-Item -LiteralPath (Join-Path $bins 'omnix_knowledge_c.dll.lib') -Destinatio
 Copy-Item -LiteralPath (Join-Path $bins 'omnix_knowledge.h') -Destination (Join-Path $stage 'include')
 Copy-Item -LiteralPath (Join-Path $knowledge 'examples/document_search.c') -Destination (Join-Path $stage 'example')
 Copy-Item -LiteralPath (Join-Path $root 'LICENSE'),(Join-Path $PSScriptRoot 'LICENSE.rust-mit') -Destination $stage
-Copy-Item -LiteralPath (Join-Path $root 'modules/omnix_core/rust/backend/vendor/litertlm_embedding/LICENSE') -Destination (Join-Path $stage 'licenses/litert-lm')
+Copy-Item -LiteralPath (Join-Path $root 'modules/core/rust/vendor/litertlm_embedding/LICENSE') -Destination (Join-Path $stage 'licenses/litert-lm')
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'KNOWLEDGE-WINDOWS.md') -Destination (Join-Path $stage 'README.md')
 & (Join-Path $PSScriptRoot 'write-notices.ps1') -Manifest $manifest -Target $target -Destination (Join-Path $stage 'licenses')
 @{

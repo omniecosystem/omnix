@@ -16,7 +16,7 @@ For a first text turn, use
 [`gemma-4-E2B-it.litertlm`](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/blob/main/gemma-4-E2B-it.litertlm)
 (2.59 GB), the CPU artifact used to qualify these SDKs. The sample builds can fetch and stage
 the pinned LiteRT-LM distributions. The
-[third-party notices](../../modules/omnix_core/THIRD_PARTY_NOTICES.md)
+[third-party notices](../../modules/core/THIRD_PARTY_NOTICES.md)
 identify the native runtime provenance and redistribution terms. The Android
 SDK uses Java 17 JVM bytecode.
 

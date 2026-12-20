@@ -57,13 +57,13 @@ WordPiece, SigLIP and GGUF embedding execution are not implemented by this slice
 From the Omnix root, with Rust and CMake/MSVC tools:
 
 ```powershell
-cargo +1.98.1 test --manifest-path modules/omnix_core/rust/Cargo.toml -p omnix-core --features litertlm-embeddings
-cargo +1.98.1 clippy --manifest-path modules/omnix_core/rust/Cargo.toml -p omnix-core --all-targets --features litertlm-embeddings -- -D warnings
+cargo +1.98.1 test --manifest-path modules/core/rust/Cargo.toml -p omnix-core --features litertlm-embeddings
+cargo +1.98.1 clippy --manifest-path modules/core/rust/Cargo.toml -p omnix-core --all-targets --features litertlm-embeddings -- -D warnings
 
 $env:OMNIX_EMBEDDING_LIBRARY = 'C:\trusted-runtime\libLiteRt.dll'
 $env:OMNIX_EMBEDDING_MODEL = 'C:\models\Gecko_512_quant.tflite'
 $env:OMNIX_EMBEDDING_TOKENIZER = 'C:\models\sentencepiece.model'
-cargo +1.98.1 test --manifest-path modules/omnix_core/rust/Cargo.toml -p omnix-core --features litertlm-embeddings --test litert_embedding_native -- --ignored --nocapture
+cargo +1.98.1 test --manifest-path modules/core/rust/Cargo.toml -p omnix-core --features litertlm-embeddings --test litert_embedding_native -- --ignored --nocapture
 ```
 
 The explicitly opted-in real test requires those trusted matching Gecko files;
@@ -76,7 +76,7 @@ This is fixture-level evidence, not a retrieval-quality benchmark.
 For an explicitly chosen model/convention, the Rust example accepts:
 
 ```powershell
-cargo +1.98.1 run --manifest-path modules/omnix_core/rust/Cargo.toml -p omnix-core --features litertlm-embeddings --example litert_embedding -- "$env:OMNIX_EMBEDDING_LIBRARY" "$env:OMNIX_EMBEDDING_MODEL" "$env:OMNIX_EMBEDDING_TOKENIZER" gecko-legacy 'How do I reset my router?'
+cargo +1.98.1 run --manifest-path modules/core/rust/Cargo.toml -p omnix-core --features litertlm-embeddings --example litert_embedding -- "$env:OMNIX_EMBEDDING_LIBRARY" "$env:OMNIX_EMBEDDING_MODEL" "$env:OMNIX_EMBEDDING_TOKENIZER" gecko-legacy 'How do I reset my router?'
 ```
 
 ## Knowledge composition

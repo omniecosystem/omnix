@@ -40,4 +40,4 @@ cl /nologo /I. ..\..\..\modules\omnix_knowledge\c-api\examples\smoke.c omnix_kno
 ```
 
 Use a new test index directory for the example. For runtime notices, see
-[Omnix Core third-party notices](../../omnix_core/THIRD_PARTY_NOTICES.md).
+[Omnix Core third-party notices](../../core/THIRD_PARTY_NOTICES.md).

@@ -165,8 +165,8 @@ done
 
 "$readelf" --dyn-syms --wide "$binary" > "$package/evidence/symbols.txt"
 mapfile -t symbols < <(sed -n 's/^    pub \(litert_lm_[a-z0-9_]*\):.*/\1/p' \
-  "$repository/modules/omnix_core/rust/backend/src/litertlm_bindings.rs" \
-  "$repository/modules/omnix_core/rust/backend/src/litertlm_embedding_bindings.rs" | sort -u)
+  "$repository/modules/core/rust/src/litertlm_bindings.rs" \
+  "$repository/modules/core/rust/src/litertlm_embedding_bindings.rs" | sort -u)
 if [[ ${#symbols[@]} -eq 0 ]]; then
   echo 'No required C symbols were found in the Rust binding tables.' >&2
   exit 1

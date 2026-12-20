@@ -181,7 +181,7 @@ Repeat the real encoder check with trusted `OMNIX_EMBEDDING2_LIBRARY` and
 `OMNIX_EMBEDDING2_MODEL` paths:
 
 ```powershell
-cargo test --manifest-path modules/omnix_core/rust/backend/Cargo.toml --features litertlm-embedding-engine --test embeddinggemma2_native admitted_native_encoder -- --ignored --nocapture
+cargo test --manifest-path modules/core/rust/Cargo.toml --features litertlm-embedding-engine --test embeddinggemma2_native admitted_native_encoder -- --ignored --nocapture
 ```
 
 These verification runs used `OMNIX_CORE_LITERTLM_HOST_PACKAGING=1` to avoid

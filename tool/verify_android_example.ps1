@@ -72,7 +72,7 @@ try {
     $symbols = (& $readElfPath --dyn-syms --wide (Join-Path $auditDirectory 'liblitert-lm.so')) -join "`n"
     if ($LASTEXITCODE -ne 0) { throw 'C symbol inspection failed.' }
     $definedSymbols = (($symbols -split "`n") | Where-Object { $_ -notmatch '\bUND\b' }) -join "`n"
-    $bindingRoot = Join-Path $PSScriptRoot '../modules/omnix_core/rust/backend/src'
+    $bindingRoot = Join-Path $PSScriptRoot '../modules/core/rust/src'
     $count = 0
     foreach ($file in @('litertlm_bindings.rs', 'litertlm_embedding_bindings.rs')) {
         $binding = Get-Content -Raw -LiteralPath (Join-Path $bindingRoot $file)

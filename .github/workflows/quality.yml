@@ -32,7 +32,7 @@ jobs:
         run: |
           import json, os, subprocess
 
-          modules = {"omnix_core", "omnix_nexus", "omnix_storage"}
+          modules = {"core", "omnix_nexus", "storage"}
           selected = set()
           full = True
           host = False
@@ -142,14 +142,14 @@ jobs:
       - run: cargo fmt --manifest-path modules/omnix_agent/rust/backend/Cargo.toml -- --check
       - run: cargo clippy --manifest-path modules/omnix_agent/rust/backend/Cargo.toml --all-targets --features litertlm -- -D warnings
       - run: cargo test --manifest-path modules/omnix_agent/rust/backend/Cargo.toml --features litertlm
-      - run: cargo test --locked --manifest-path modules/omnix_storage/rust/backend/Cargo.toml --no-default-features --features sqlite
-      - run: cargo test --locked --manifest-path modules/omnix_storage/rust/backend/Cargo.toml --all-features
+      - run: cargo test --locked --manifest-path modules/storage/rust/Cargo.toml --no-default-features --features sqlite
+      - run: cargo test --locked --manifest-path modules/storage/rust/Cargo.toml --all-features
       - run: cargo clippy --manifest-path rust/Cargo.toml --lib --no-default-features --features core-litertlm,workflow-local,native-host -- -D warnings
       - run: cargo test --manifest-path rust/Cargo.toml --lib --no-default-features --features core-litertlm,workflow-local,native-host
       - run: cargo test --manifest-path dart-api/Cargo.toml --lib --no-default-features --features core-litertlm,workflow-local
       - name: Compile the Windows C adapters
         run: |
-          cargo check --locked --manifest-path modules/omnix_core/c-api/Cargo.toml
+          cargo check --locked --manifest-path modules/core/c-api/Cargo.toml
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo check --locked --manifest-path modules/omnix_agent/c-api/Cargo.toml
       - run: cargo build --manifest-path dart-api/Cargo.toml --no-default-features --features core-litertlm,workflow-local
@@ -180,7 +180,7 @@ jobs:
 
   modules:
     needs: scope
-    runs-on: ${{ matrix.module == 'omnix_core' && 'windows-latest' || 'ubuntu-latest' }}
+    runs-on: ${{ matrix.module == 'core' && 'windows-latest' || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
@@ -197,31 +197,31 @@ jobs:
           cache: true
       - uses: dtolnay/rust-toolchain@master
         with:
-          toolchain: ${{ matrix.module == 'omnix_storage' && '1.98.1' || '1.93.1' }}
+          toolchain: ${{ matrix.module == 'storage' && '1.98.1' || '1.93.1' }}
           components: rustfmt, clippy
       - run: flutter pub get
       - name: Prepare MSVC for the optional Core C++ source build
-        if: matrix.module == 'omnix_core'
+        if: matrix.module == 'core'
         uses: ilammy/msvc-dev-cmd@v1
       - run: flutter analyze
       - run: dart format --output=none --set-exit-if-changed lib test hook example/lib example/test example/integration_test example/test_driver
       - run: cargo fmt --manifest-path rust/Cargo.toml --all -- --check
-      - run: cargo clippy --manifest-path rust/Cargo.toml --workspace --all-targets --features ${{ matrix.module == 'omnix_core' && 'litertlm' || matrix.module == 'omnix_nexus' && 'a2a' || 'sqlite' }} -- -D warnings
-      - run: cargo test --manifest-path rust/Cargo.toml --workspace --features ${{ matrix.module == 'omnix_core' && 'litertlm' || matrix.module == 'omnix_nexus' && 'a2a' || 'sqlite' }}
+      - run: cargo clippy --manifest-path rust/Cargo.toml --workspace --all-targets --features ${{ matrix.module == 'core' && 'litertlm' || matrix.module == 'omnix_nexus' && 'a2a' || 'sqlite' }} -- -D warnings
+      - run: cargo test --manifest-path rust/Cargo.toml --workspace --features ${{ matrix.module == 'core' && 'litertlm' || matrix.module == 'omnix_nexus' && 'a2a' || 'sqlite' }}
       - name: Test independent Rust backend
         run: |
           cargo fmt --manifest-path ../rust/Cargo.toml --all -- --check
-          cargo clippy --manifest-path ../rust/Cargo.toml --workspace --all-targets --features ${{ matrix.module == 'omnix_core' && 'litertlm' || matrix.module == 'omnix_nexus' && 'a2a' || 'rusqlite' }} -- -D warnings
-          cargo test --manifest-path ../rust/Cargo.toml --workspace --features ${{ matrix.module == 'omnix_core' && 'litertlm' || matrix.module == 'omnix_nexus' && 'a2a' || 'rusqlite' }}
+          cargo clippy --manifest-path ../rust/Cargo.toml --workspace --all-targets --features ${{ matrix.module == 'core' && 'litertlm' || matrix.module == 'omnix_nexus' && 'a2a' || 'rusqlite' }} -- -D warnings
+          cargo test --manifest-path ../rust/Cargo.toml --workspace --features ${{ matrix.module == 'core' && 'litertlm' || matrix.module == 'omnix_nexus' && 'a2a' || 'rusqlite' }}
       - name: Check the optional GGUF provider without downloading models
-        if: matrix.module == 'omnix_core'
+        if: matrix.module == 'core'
         run: |
           cargo clippy --manifest-path rust/Cargo.toml --workspace --all-targets --features llamacpp -- -D warnings
           cargo test --manifest-path rust/Cargo.toml --workspace --features llamacpp
           cargo clippy --manifest-path ../rust/Cargo.toml --workspace --all-targets --features llamacpp -- -D warnings
           cargo test --manifest-path ../rust/Cargo.toml --workspace --features llamacpp
       - name: Reject an engine-less Core build
-        if: matrix.module == 'omnix_core'
+        if: matrix.module == 'core'
         shell: bash
         run: |
           if cargo check --manifest-path rust/Cargo.toml --no-default-features; then
@@ -229,24 +229,24 @@ jobs:
             exit 1
           fi
       - name: Check independent native embedding contracts without a model
-        if: matrix.module == 'omnix_core'
+        if: matrix.module == 'core'
         run: |
           cargo clippy --manifest-path ../rust/Cargo.toml -p omnix-core --all-targets --features litertlm-embeddings -- -D warnings
           cargo test --manifest-path ../rust/Cargo.toml -p omnix-core --features litertlm-embeddings
       - name: Test Storage with the package hooks and a Qdrant bridge
-        if: matrix.module == 'omnix_storage'
+        if: matrix.module == 'storage'
         env:
-          OMNIX_STORAGE_VECTOR_LIBRARY: ${{ github.workspace }}/modules/omnix_storage/dart-api/rust/target/debug/libomnix_storage_bridge.so
+          OMNIX_STORAGE_VECTOR_LIBRARY: ${{ github.workspace }}/modules/storage/dart-api/rust/target/debug/libomnix_storage_bridge.so
         run: |
           cargo build --locked --manifest-path rust/Cargo.toml --features qdrant
           dart test
       - name: Prepare native libraries for the standalone Dart test runner
-        if: matrix.module != 'omnix_storage'
-        run: cargo build --release --manifest-path rust/Cargo.toml --features ${{ matrix.module == 'omnix_core' && 'litertlm' || 'a2a' }}
+        if: matrix.module != 'storage'
+        run: cargo build --release --manifest-path rust/Cargo.toml --features ${{ matrix.module == 'core' && 'litertlm' || 'a2a' }}
       - run: flutter pub get
         working-directory: modules/${{ matrix.module }}/dart-api/example
       - run: dart test ../test
-        if: matrix.module != 'omnix_storage'
+        if: matrix.module != 'storage'
         working-directory: modules/${{ matrix.module }}/dart-api/example
         env:
           LD_LIBRARY_PATH: ${{ github.workspace }}/modules/${{ matrix.module }}/dart-api/rust/target/release

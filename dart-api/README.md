@@ -8,7 +8,7 @@ to your app. For a Git dependency, set `path: dart-api` in the `git` map.
 Pin the Git dependency to a release tag or exact revision.
 
 For a single module, use its package at `modules/<module>/dart-api/`. For
-example, use `modules/omnix_core/dart-api` as the Git dependency path for
+example, use `modules/core/dart-api` as the Git dependency path for
 `omnix_core`. Module imports such as `package:omnix_core/omnix_core.dart`
 stay the same.
 

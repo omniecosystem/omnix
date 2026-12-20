@@ -31,7 +31,7 @@ it delivers. Use the language's usual package conventions inside each adapter.
 | Integration | Package location | Ownership |
 | --- | --- | --- |
 | Rust composition | [`rust/`](../rust/Cargo.toml) | Engine and shared host lifecycle |
-| Independent Rust modules | `modules/<module>/rust/backend/` | Module implementation and Rust API |
+| Independent Rust modules | `modules/{core,storage}/rust/` or `modules/<other>/rust/backend/` | Module implementation and Rust API |
 | Aggregate Dart | [`dart-api/`](../dart-api/README.md) | Dart package, FRB transport and examples |
 | Module Dart | `modules/<module>/dart-api/` | Core, Storage, Knowledge and Nexus each own a Dart package and an FRB transport |
 | Module C | `modules/<module>/c-api/` | Core, Agent, Storage, Knowledge and Workflow each own a header and a library |
