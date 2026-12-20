@@ -39,13 +39,17 @@ def prepare(module, work):
     return channel, crate["version"]
 
 
+def ndk_tools():
+    host = "windows-x86_64" if os.name == "nt" else "linux-x86_64"
+    return Path(os.environ["ANDROID_NDK_HOME"]) / "toolchains/llvm/prebuilt" / host / "bin"
+
+
 def environment(target):
     env = dict(os.environ, OMNIX_CORE_LITERTLM_HOST_PACKAGING="1")
     if target == "windows-x64":
         env["RUSTFLAGS"] = "-C target-feature=+crt-static"
     else:
-        host = "windows-x86_64" if os.name == "nt" else "linux-x86_64"
-        tools = Path(env["ANDROID_NDK_HOME"]) / "toolchains/llvm/prebuilt" / host / "bin"
+        tools = ndk_tools()
         suffix = ".cmd" if os.name == "nt" else ""
         cc = str(tools / "aarch64-linux-android31-clang")
         env.update(CC_aarch64_linux_android=cc + suffix, CXX_aarch64_linux_android=cc + "++" + suffix,
@@ -53,6 +57,18 @@ def environment(target):
                    CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=cc + suffix,
                    RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384")
     return env
+
+
+def verify_android(binary):
+    tools = ndk_tools()
+    report = subprocess.check_output(
+        [str(tools / ("llvm-readelf.exe" if os.name == "nt" else "llvm-readelf")),
+         "-W", "-h", "-l", str(binary)], text=True
+    )
+    alignments = [int(line.split()[-1], 16) for line in report.splitlines()
+                  if line.strip().startswith("LOAD ")]
+    if "AArch64" not in report or not alignments or min(alignments) < 16384:
+        raise ValueError(f"Expected an ARM64 bridge with 16 KB page alignment: {binary}")
 
 
 def build(module, target, work, output):
@@ -72,6 +88,8 @@ def build(module, target, work, output):
         destination = output / key / name
         destination.parent.mkdir(parents=True)
         shutil.copyfile(work / "target" / triple / "release" / name, destination)
+        if target == "android-arm64":
+            verify_android(destination)
         with destination.open("rb") as binary:
             hashes[key] = hashlib.file_digest(binary, "sha256").hexdigest()
     manifest = dict(schema=1, package=package, version=version, sha256=hashes)

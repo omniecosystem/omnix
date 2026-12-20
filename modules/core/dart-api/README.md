@@ -10,7 +10,17 @@ packages support standalone Dart on Windows x64. See the
 [distribution guide](https://github.com/omniecosystem/omnix/blob/main/doc/SDK_DISTRIBUTION.md)
 for build modes and runtime requirements.
 
-## Start on Windows x64
+## Windows x64 prebuilt candidate
+
+In a Dart 3.12.2+ project add the extracted candidate with
+`dart pub add omnix_core --path path/to/omnix_core`. Use `flutter pub add`
+for a Flutter app. No runtime settings are needed for LiteRT-LM CPU.
+The package contains the bridge. The first build downloads and verifies
+the separate Windows runtime archive (about 98 MB). Supply your own compatible
+model. For a CLI, save the conversation example below in `bin/chat.dart`
+and run `dart run bin/chat.dart "C:\models\gemma.litertlm"`.
+
+## Published 0.1.0 on Windows x64
 
 Use Flutter 3.44.6 or later with Dart 3.12.2 or later, Rust 1.93.1 via rustup,
 and the Visual Studio C++ desktop tools. Add these entries to the application
@@ -31,7 +41,16 @@ absolute path to a trusted, compatible LiteRT-LM model. Weights are separate.
 Once the model and runtime are installed, a text conversation works offline.
 
 ```dart
+import 'dart:io';
 import 'package:omnix_core/omnix_core.dart';
+
+Future<void> main(List<String> args) async {
+  if (args.length != 1) throw ArgumentError('Supply a .litertlm model path.');
+  await for (final token in ask(File(args.single).absolute.path, 'Say hello.')) {
+    stdout.write(token);
+  }
+  stdout.writeln();
+}
 
 Stream<String> ask(String modelPath, String question) async* {
   final model = await OmnixCore().loadModel(modelPath: modelPath);
