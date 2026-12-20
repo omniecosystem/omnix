@@ -17,6 +17,56 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  scope:
+    runs-on: ubuntu-latest
+    outputs:
+      modules: ${{ steps.plan.outputs.modules }}
+      full: ${{ steps.plan.outputs.full }}
+      host: ${{ steps.plan.outputs.host }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: plan
+        shell: python
+        run: |
+          import json, os, subprocess
+
+          modules = {"omnix_core", "omnix_nexus", "omnix_storage"}
+          selected = set()
+          full = True
+          host = False
+          # Compare the PR merge tree to its base parent. Include both sides of renames.
+          if os.environ["GITHUB_EVENT_NAME"] == "pull_request":
+              def git(*args):
+                  return subprocess.check_output(["git", *args])
+
+              parents = git("rev-list", "--parents", "-1", "HEAD").split()
+              if len(parents) == 3:
+                  paths = git("diff", "--no-renames", "--name-only", "-z", "HEAD^1", "HEAD")
+                  full = False
+                  for path in paths.decode(errors="replace").split("\0"):
+                      if not path or path.endswith(".md") or path.startswith("website/"):
+                          continue
+                      if path == "dart-api/hook/build.dart":
+                          host = True
+                          continue
+                      parts = path.split("/")
+                      if (len(parts) < 4 or parts[0] != "modules"
+                              or parts[1] not in modules or parts[2] != "dart-api"):
+                          full = True
+                          break
+                      selected.add(parts[1])
+                      # The umbrella build hook also imports Core and Storage helpers.
+                      if parts[1] != "omnix_nexus" and parts[3] in {"hook", "tool"}:
+                          host = True
+
+          full = full or not selected
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print("modules=" + json.dumps(sorted(modules if full else selected)), file=output)
+              print("full=" + json.dumps(full), file=output)
+              print("host=" + json.dumps(full or host), file=output)
+
   dart:
     runs-on: ubuntu-latest
     defaults:
@@ -38,6 +88,8 @@ jobs:
       - run: dart test
 
   rust:
+    needs: scope
+    if: needs.scope.outputs.full == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -67,6 +119,8 @@ jobs:
       - run: cargo clippy --manifest-path dart-api/Cargo.toml --lib -- -D warnings
 
   workflow-native:
+    needs: scope
+    if: needs.scope.outputs.host == 'true'
     runs-on: windows-latest
     env:
       OMNIX_CORE_LITERTLM_HOST_PACKAGING: '1'
@@ -107,6 +161,8 @@ jobs:
           dart test test/workflow_test.dart test/workflow_native_test.dart test/agent_extensions_test.dart
 
   knowledge-qdrant:
+    needs: scope
+    if: needs.scope.outputs.full == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -123,11 +179,12 @@ jobs:
           cargo test --manifest-path modules/omnix_knowledge/rust/backend/Cargo.toml --features qdrant,core-litertlm-embeddings
 
   modules:
+    needs: scope
     runs-on: ${{ matrix.module == 'omnix_core' && 'windows-latest' || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
-        module: [omnix_core, omnix_storage, omnix_nexus]
+        module: ${{ fromJSON(needs.scope.outputs.modules) }}
     defaults:
       run:
         working-directory: modules/${{ matrix.module }}/dart-api
