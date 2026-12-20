@@ -194,6 +194,12 @@ adapter's capabilities before offering a feature in your application.
 
 ## Development
 
+Run Cargo from inside `modules/core/` so its local Cargo configuration
+selects the checked-out Rust implementation for bridge tests. The Flutter
+package excludes that configuration and pins the registry crate exactly.
+For release verification, use an independent project outside the repository
+and check the resolved crate source before testing.
+
 From `modules/core/`:
 
 ```sh

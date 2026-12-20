@@ -1,0 +1,4 @@
+# Test the checkout from within modules/core. External Flutter projects
+# resolve the exact registry version declared in dart-api/rust/Cargo.toml.
+[patch.crates-io]
+omnix-core = { path = "rust" }

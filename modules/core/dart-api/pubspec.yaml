@@ -1,9 +1,12 @@
 name: omnix_core
-description: Rust-owned on-device inference lifecycle and runtime bindings for Flutter.
+description: Run local AI conversations in Flutter with LiteRT-LM or llama.cpp, stream replies, cancel generation and manage model lifetimes.
 version: 0.1.0
-publish_to: none
+repository: https://github.com/omniecosystem/omnix
+homepage: https://omnix.omniecosystem.xyz
+issue_tracker: https://github.com/omniecosystem/omnix/issues
 environment:
   sdk: ^3.12.2
+  flutter: ">=3.44.6"
 dependencies:
   flutter:
     sdk: flutter

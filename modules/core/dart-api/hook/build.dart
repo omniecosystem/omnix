@@ -99,7 +99,7 @@ void main(List<String> args) async {
       if (archive == null) {
         throw StateError(
           'Set omnix_core.litertlm_android_archive to the pinned CPU candidate. '
-          'See tool/LITERTLM_ANDROID_BUILD.md.',
+          'See https://github.com/omniecosystem/omnix/blob/main/tool/LITERTLM_ANDROID_BUILD.md.',
         );
       }
       output.dependencies.add(archive);
