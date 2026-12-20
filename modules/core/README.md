@@ -49,6 +49,36 @@ the `litertlm` and/or `llamacpp` features. Core calls the upstream native APIs
 directly. The llama.cpp integration builds pinned C/C++ sources; consumers need
 CMake and a C++ compiler, but do not need to generate bindings.
 
+## How native loading works
+
+In this checkout the Dart bridge delegates to [LocalModels](rust/src/runtime/local/mod.rs).
+It probes the header on a worker thread, checks requested input types and
+uses the matching compiled provider. A failed load returns its error. Core
+never retries by dropping a required capability or sending data elsewhere.
+
+A Rust host can keep one loader per trust boundary. Sharing is opt-in.
+[Engine identity](rust/src/runtime/local/identity.rs) includes the model and
+runtime files, effective context size, media settings and cache directory.
+Each conversation keeps its own history.
+
+```rust
+use omnix_core::{CoreError, LocalModels};
+use std::path::Path;
+
+fn check_model(path: &Path) -> Result<(), CoreError> {
+    let models = LocalModels::default();
+    let model = models.load(path, Default::default())?;
+    println!("{}", model.provider_id());
+    Ok(())
+}
+```
+
+For a custom provider, implement `RuntimeProvider`, register it in your own
+`RuntimeRegistry` and build a request with `ModelRequest::for_text_file`.
+This works for recognized formats. Adding a new container requires a probe
+and a `ModelFormat` variant. To expose it through the built-in loader, add
+the adapter, build feature, target packaging and tests for that target.
+
 ## Start a conversation
 
 `loadModel` inspects the model container to choose a bundled runtime. Supply an
