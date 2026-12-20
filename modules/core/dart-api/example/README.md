@@ -38,7 +38,7 @@ Click **Run local demo**. LiteRT-LM uses its checksum-verified build-time bundle
 An optional trusted DLL override is available for advanced testing;
 loading an arbitrary DLL is unsafe. Core currently supports Windows CPU/text
 only, not Android or multimodal inference. The demo streams text, stops a turn
-and verifies follow-up memory. See the [module README](../../README.md).
+and verifies follow-up memory. See the [module README](https://github.com/omniecosystem/omnix/tree/main/modules/core).
 
 Packaged Windows regression (with the same trusted artifact variables):
 

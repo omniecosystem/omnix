@@ -2,6 +2,13 @@
 /build/
 /pubspec.lock
 /rust/target/
+/rust/Cargo.lock
+/test/
+/example/pubspec.lock
+/example/.local-native/
+/example/.flutter-plugins-dependencies
+/example/windows/flutter/ephemeral/
+/example/android/.gradle/
 /rust/tool/
 /example/.dart_tool/
 /example/build/
