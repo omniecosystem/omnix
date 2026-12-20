@@ -18,8 +18,8 @@ actions. OmniAsk uses Omnix as its on-device AI backend.
 | --- | --- | --- |
 | C / C++ | [Build and run the Windows example](tool/sdk/WINDOWS.md) | Windows x64 Core SDK ZIP with the C header, DLL, import library, and CMake example |
 | Kotlin | [Build and run the Android example](examples/android-kotlin/README.md) | Android ARM64 Core AAR for API 31+ |
-| Rust | [Run the Core conversation example](modules/core/rust/README.md) | Cargo source dependency on Core or the aggregate `omnix-system` crate |
-| Dart | [Dart API guide](dart-api/README.md) and [Flutter example](dart-api/example/README.md) | Source dependency from `dart-api/` |
+| Rust | [Run the Core conversation example](modules/core/rust/README.md) | [omnix-core on crates.io](https://crates.io/crates/omnix-core) |
+| Dart | [Flutter guide](modules/core/dart-api/README.md) and [example](modules/core/dart-api/example/README.md) | [omnix_core on pub.dev](https://pub.dev/packages/omnix_core) |
 
 The [0.1.0 SDK release](https://github.com/omniecosystem/omnix/releases/tag/v0.1.0)
 qualifies **CPU text conversations with LiteRT-LM** on Windows x64 and Android
@@ -28,8 +28,7 @@ ARM64. Download a compatible local model. The samples use
 (2.59 GB). The [SDK installation guide](tool/sdk/README.md) covers checksums,
 toolchains, and how the sample builds fetch and verify the pinned runtime.
 
-For source integrations, pin a Git tag or exact revision. The current Rust and
-Dart packages are distributed from source. The older pub.dev `omnix` package
+For source integrations, pin a Git tag or exact revision. See the [Core release record](releases/core/0.1.0/) for registry checksums. The older pub.dev `omnix` package
 predates this implementation.
 
 ## Modules

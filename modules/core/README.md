@@ -218,5 +218,6 @@ Cargo manifests and toolchain files. Applications need Rust and the target
 platform's compiler tools. Only maintainers changing bridge declarations need
 `flutter_rust_bridge_codegen` version `2.13.0`.
 
-Core has native C and Kotlin SDK releases. Rust, Dart and native-artifact
-publication are separate distribution steps.
+Install [omnix-core](https://crates.io/crates/omnix-core) for Rust or
+[omnix_core](https://pub.dev/packages/omnix_core) for Flutter. See the
+[release record](../../releases/core/0.1.0/) for checksums and tested configurations.
