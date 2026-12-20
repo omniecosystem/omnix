@@ -14,8 +14,9 @@ for build modes and runtime requirements.
 
 In a Dart 3.12.2+ project add the extracted candidate with
 `dart pub add omnix_core --path path/to/omnix_core`. Use `flutter pub add`
-for a Flutter app. No runtime settings are needed for LiteRT-LM CPU.
-The package contains the bridge. The first build downloads and verifies
+for a Flutter app. For unpublished candidates point `hooks.user_defines.omnix_core.native_dir`
+at the extracted assets folder. For hosted releases the package manifest
+selects the matching bridge automatically. The first build downloads and verifies
 the separate Windows runtime archive (about 98 MB). Supply your own compatible
 model. For a CLI, save the conversation example below in `bin/chat.dart`
 and run `dart run bin/chat.dart "C:\models\gemma.litertlm"`.

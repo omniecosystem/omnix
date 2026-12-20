@@ -7,6 +7,7 @@ on:
       - '.github/workflows/dart-distribution.yml'
       - 'tool/sdk/dart/**'
       - 'modules/*/dart-api/tool/src/prebuilt_bridge.dart'
+      - 'modules/*/dart-api/tool/src/native_asset.dart'
 
 permissions:
   contents: read

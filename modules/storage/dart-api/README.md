@@ -5,8 +5,10 @@ Store application data in SQLite from Dart or Flutter. Your app chooses the data
 The published 0.2.0 package builds the native bridge using Rust 1.98.1.
 The prebuilt candidate defaults to SQLite. In a Windows x64 Dart project run
 `dart pub add omnix_storage --path path/to/omnix_storage` with the extracted
-candidate. No Rust toolchain, Flutter SDK or hook configuration is required
-for this profile. Additional engines and adapters still require a source build.
+candidate. For unpublished candidates set
+`hooks.user_defines.omnix_storage.native_dir` to the extracted assets folder.
+Hosted releases select the bridge automatically. This profile requires
+neither Rust nor Flutter. Additional engines and adapters still require a source build.
 
 ## Save an answer
 

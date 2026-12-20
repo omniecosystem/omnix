@@ -3,6 +3,7 @@
 """Verify both staged SDKs in one standalone Dart process on Windows."""
 
 import argparse
+import json
 import os
 from pathlib import Path
 import shutil
@@ -32,7 +33,7 @@ Future<void> main() async {
 """
 
 
-def verify(inputs, output):
+def verify(inputs, output, windows_runtime=None):
     output.mkdir(parents=True)
     # Prevent an accidental source fallback from passing on a provisioned runner.
     env = os.environ.copy()
@@ -70,6 +71,11 @@ def verify(inputs, output):
         spec.write("\nhooks:\n  user_defines:\n")
         for module in PROFILES:
             spec.write(f"    omnix_{module}:\n      native_dir: ../omnix_{module}-assets\n")
+            if windows_runtime:
+                spec.write("      offline: true\n")
+                if module == "core":
+                    path = json.dumps(str(windows_runtime.resolve()))
+                    spec.write(f"      litertlm_archive: {path}\n")
     run(app, "pub", "get", "--offline")
     run(app, "run", "main.dart")
 
@@ -78,5 +84,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("inputs", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--windows-runtime", type=Path, help="Local pinned archive for offline hooks")
     args = parser.parse_args()
-    verify(args.inputs.resolve(), args.output.resolve())
+    verify(args.inputs.resolve(), args.output.resolve(), args.windows_runtime)
