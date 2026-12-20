@@ -9,7 +9,7 @@ void main(List<String> args) async {
   await build(args, (input, output) async {
     if (!input.config.buildCodeAssets) return;
     final features = selectStorageFeatures({
-      'engines': input.userDefines['engines'],
+      'engines': input.userDefines['engines'] ?? const ['sqlite'],
       'adapters': input.userDefines['adapters'],
     });
     if (await bundlePrebuiltBridge(input, output, features)) return;

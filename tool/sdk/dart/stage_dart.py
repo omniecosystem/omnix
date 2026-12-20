@@ -11,7 +11,7 @@ import subprocess
 import tempfile
 import tomllib
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 TARGETS = {
     "windows-x64": "{package}_bridge.dll",
     "android-arm64": "lib{package}_bridge.so",
@@ -77,10 +77,33 @@ def stage(module, bundle, output):
         sdk.rename(output)
 
 
+def assemble(module, artifacts, output):
+    """Require a complete matrix from the same workflow run."""
+    with tempfile.TemporaryDirectory() as tmp:
+        bundle = Path(tmp)
+        merged = None
+        for target in TARGETS:
+            source = artifacts / f"{module}-{target}"
+            manifest = json.loads((source / "manifest.json").read_text(encoding="utf8"))
+            hashes = manifest.pop("sha256")
+            if set(hashes) != {f"{target}/{profile}" for profile in PROFILES[module]}:
+                raise ValueError(f"Incomplete or unexpected profiles for {module} {target}")
+            if merged is None:
+                merged = dict(manifest, sha256={})
+            if manifest != {k: v for k, v in merged.items() if k != "sha256"}:
+                raise ValueError("Target manifest metadata differs")
+            merged["sha256"].update(hashes)
+            shutil.copytree(source / target, bundle / target)
+        (bundle / "manifest.json").write_text(json.dumps(merged), encoding="utf8")
+        stage(module, bundle, output)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("module", choices=PROFILES)
     parser.add_argument("bundle", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--matrix", action="store_true", help="Require every release profile")
     args = parser.parse_args()
-    stage(args.module, args.bundle, args.output)
+    action = assemble if args.matrix else stage
+    action(args.module, args.bundle, args.output)

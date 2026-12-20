@@ -31,8 +31,7 @@ Run `dart pub get` and `dart run` for a CLI, or `flutter pub get` and
 The runtime libraries are separate from the bridge. Windows can fetch the
 pinned LiteRT-LM archive or use a local copy. Android ARM64 requires API 31+
 for these prebuilds and the pinned Android archive. Set
-`litertlm_android_archive` to a path relative to the consuming pubspec,
-including on Windows hosts. Flutter still needs its platform build tools.
+`litertlm_android_archive` to an absolute path or a path relative to the consuming pubspec. Flutter still needs its platform build tools.
 
 * `auto` (default) uses an exact package, OS, architecture and feature match.
   Missing profiles take the existing Rust source path.
@@ -42,6 +41,47 @@ including on Windows hosts. Flutter still needs its platform build tools.
 An advertised binary that is missing or fails SHA-256 verification fails the
 build in both automatic and strict mode. Rebuilding locally requires an
 explicit switch to source.
+
+## What happens after installation
+
+1. Once the candidate ships, `dart pub add omnix_core` resolves dependencies
+   and caches the package, including all its bundled bridge profiles. Adding
+   Storage is independent. There is no model download during installation.
+2. On `dart run` or a Flutter build, the package hook selects the target
+   profile. With no hook settings Core selects LiteRT-LM and Storage selects
+   SQLite. Windows x64 obtains and verifies the pinned LiteRT-LM CPU archive
+   during the build. The app must still provide a compatible model.
+3. A subsequent build can reuse cached files. A fresh build directory may
+   require the runtime archive again. For offline builds, prepopulate the pub
+   cache and supply `litertlm_archive` explicitly. Deploy the runtime libraries
+   alongside the application.
+4. Explicitly selecting llama.cpp, embeddings, graph, snapshots or Qdrant
+   currently requires a source build. The Rust edition of Core still requires
+   an explicit runtime feature, for example `cargo add omnix-core --features litertlm`.
+
+## CI candidates
+
+Run **Dart SDK distribution** on the reviewed commit after publishing both
+matching Rust crates. Changes to the distribution tooling or prebuilt loader
+also run the workflow as a PR check. PR artifacts are for testing only.
+Only trigger a release candidate from a trusted ref. The workflow has read
+access and no registry publishing credentials.
+
+Each target builds against Cargo.lock outside the checkout, avoiding the
+contributor patch. When updating Core, copy the published version and its
+independently verified crates.io checksum into `tool/sdk/dart/core-registry.toml`.
+Storage already uses the registry entry in its lock. Build each module once
+per architecture, sharing compilation between profiles in the job. Registry
+downloads are cached. Compiled outputs are isolated per run.
+
+The final job checks profile completeness and digests, stages two package
+directories, runs pub validation, and uses local path dependencies in a
+standalone Windows Dart consumer. This exercises default selection, Core
+initialization and SQLite reopen without Rust tools. It requires no model.
+The commit-labelled artifact contains two ZIPs of the staged directories.
+Extract each one before using pub. These ZIPs are review inputs, not pub
+archives or proof of a published installation. Match the run SHA and artifact
+digest to the approved release before further testing.
 
 ## Preparing a candidate
 
@@ -63,7 +103,7 @@ library name. Only include profiles actually built and tested.
 }
 ```
 
-Run `python tool/sdk/stage_dart.py storage BUNDLE NEW_OUTPUT` from the
+Run `python tool/sdk/dart/stage_dart.py storage BUNDLE NEW_OUTPUT` from the
 repository root. Repeat for Core using its own reviewed manifest. The tool
 copies tracked package files, omits the development Cargo lockfile, and
 checks each supplied binary against the manifest. Each package carries its

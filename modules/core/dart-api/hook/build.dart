@@ -34,7 +34,7 @@ void main(List<String> args) async {
         if (input.userDefines[key] != null) key: input.userDefines[key],
     }, input.config.code.targetOS.name);
     final features = selectRuntimeFeatures({
-      if (defines['runtimes'] != null) 'runtimes': defines['runtimes'],
+      'runtimes': defines['runtimes'] ?? const ['litertlm'],
       if (defines['llamacpp'] != null) 'llamacpp': defines['llamacpp'],
     });
     final embeddings = defines['embeddings'];
@@ -96,7 +96,10 @@ void main(List<String> args) async {
     if (bundleLiteRtLm &&
         features.contains('litertlm') &&
         input.config.code.targetOS == OS.android) {
-      final archive = input.userDefines.path('litertlm_android_archive');
+      final path = input.userDefines['litertlm_android_archive'];
+      final archive = path is String && File(path).isAbsolute
+          ? File(path).uri
+          : input.userDefines.path('litertlm_android_archive');
       if (archive == null) {
         throw StateError(
           'Set omnix_core.litertlm_android_archive to the pinned CPU candidate. '
