@@ -5,8 +5,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:code_assets/code_assets.dart';
-import 'native_asset.dart';
 import 'package:flutter_rust_bridge_hooks/flutter_rust_bridge_hooks.dart';
+
+import 'native_asset.dart';
 
 /// A distribution may contain a subset of the possible bridge builds.
 /// Source checkouts retain the normal Rust builder.
@@ -32,6 +33,7 @@ Future<bool> bundlePrebuiltBridge(
   final file = await verifiedBridge(
     directory: directory,
     mirror: nativeMirror(input),
+    offline: nativeOffline(input),
     mode: mode,
     target: target,
     profile: profile,
@@ -57,18 +59,24 @@ Future<bool> bundlePrebuiltBridge(
   return true;
 }
 
-Directory? nativeMirror(BuildInput input) {
-  final value =
-      input.userDefines['native_dir'] ??
-      Platform.environment['OMNIX_NATIVE_DIR'];
+bool nativeOffline(BuildInput input) {
+  final value = input.userDefines['offline'] ?? false;
+  if (value is! bool) throw ArgumentError('offline must be a boolean.');
+  return value;
+}
+
+Uri? configuredPath(BuildInput input, String key) {
+  final value = input.userDefines[key];
   if (value == null) return null;
   if (value is! String || value.isEmpty) {
-    throw ArgumentError('Expected a native_dir path.');
+    throw ArgumentError('Expected a path for $key.');
   }
-  if (Directory(value).isAbsolute) return Directory(value);
-  final uri = input.userDefines.path('native_dir');
-  if (uri == null) throw ArgumentError('Use an absolute OMNIX_NATIVE_DIR.');
-  return Directory.fromUri(uri);
+  return File(value).isAbsolute ? File(value).uri : input.userDefines.path(key);
+}
+
+Directory? nativeMirror(BuildInput input) {
+  final uri = configuredPath(input, 'native_dir');
+  return uri == null ? null : Directory.fromUri(uri);
 }
 
 String bridgeName(String target, String package) => switch (target) {
@@ -94,6 +102,7 @@ Uri releaseAsset(String package, String version, String asset) {
 Future<Uri?> verifiedBridge({
   required Uri directory,
   Directory? mirror,
+  bool offline = false,
   required Object mode,
   required String target,
   required String profile,
@@ -122,6 +131,7 @@ Future<Uri?> verifiedBridge({
         digest: hashes[key] as String,
         name: name,
         mirror: mirror,
+        offline: offline,
       );
       return file.uri;
     }

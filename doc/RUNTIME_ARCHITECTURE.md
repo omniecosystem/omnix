@@ -1,0 +1,36 @@
+# Omnix runtime architecture and rollout
+
+Review baseline — [Flutter Edge AI at 61e8a6958](https://github.com/DenisovAV/flutter_edge_ai/tree/61e8a6958) and Omnix PR #20. The reference is a source of design lessons. Its platform matrix is evidence about that project alone.
+
+## Decisions
+
+Keep the short path through a single loadModel call. Separate five questions in the implementation.
+
+| Question | Owner | Contract |
+| --- | --- | --- |
+| Which model should be offered? | OmniAsk | Product policy, onboarding, disk and memory guidance, consent |
+| What was installed? | Omnix model management | Stable identity, validated files and provenance, activation and leases |
+| Which runtime can load it? | Omnix Core in Rust | Probe the container, respect explicit pins, require all requested capabilities |
+| Which accelerator can run it? | Runtime adapter with Core policy | Match model variant, device, drivers and packaged libraries. Report actual execution |
+| Which native code should the app ship? | SDK packaging | Resolve by target and build profile. Pin and verify each release asset |
+
+A default in OmniAsk is a product decision. It does not require enabling the same feature in every crate. Preserve the existing Dart candidate defaults and explicit Rust features pending a separate decision.
+
+## Reference lessons
+
+- [Provider registry](https://github.com/DenisovAV/flutter_edge_ai/blob/61e8a6958/packages/flutter_edge_ai/lib/src/registry/engine_registry.dart) and [catalog pins](https://github.com/DenisovAV/flutter_edge_ai/blob/61e8a6958/packages/flutter_edge_ai/lib/src/registry/provider_selection.dart). Providers advertise eligibility. Pinning and priority resolve overlaps deterministically. Omnix already has [RuntimeRegistry](../modules/core/rust/src/runtime/mod.rs), strict capability matching and stable registration order. Preserve [header detection](../modules/core/rust/src/model/mod.rs) for imports.
+- [LiteRT-LM build hook](https://github.com/DenisovAV/flutter_edge_ai/blob/61e8a6958/packages/litertlm_dart/hook/build.dart) and [SQLite lessons](https://github.com/DenisovAV/flutter_edge_ai/blob/61e8a6958/packages/flutter_edge_ai_sqlite/hook/build.dart). Keep binaries out of pub archives. Key build caches by verified contents. Track actual files as hook dependencies. Separate compiler caches from private models, app databases and runtime-generated user data.
+- [Backend fallback](https://github.com/DenisovAV/flutter_edge_ai/blob/61e8a6958/packages/flutter_edge_ai_litertlm/lib/src/adapter/backend_fallback.dart). Separate unavailable, skipped, failed and selected backends. The reference Flutter adapter can try GPU then CPU, or eligible NPU then GPU then CPU. The underlying LiteRT-LM binding can be strict. No hardware ranking works for every model. Require explicit fallback policy and release failed resources before another attempt.
+- [Installation manifests](https://github.com/DenisovAV/flutter_edge_ai/blob/61e8a6958/packages/flutter_edge_ai/lib/src/model_management/installation_manifest.dart). Support multi-file bundles, per-file roles, size, hashes, origins, provider pins, resumable transfers, transactional activation and restart recovery. Retain installed models independently of application upgrades.
+- Use upstream integrations selectively. The reference delegates GGUF to llamadart and Qdrant to its UniFFI SDK. ONNX has separate native and browser implementations. MediaPipe uses platform packaging. OS-provided models require availability checks. Web needs its own WebAssembly, WebGPU or browser providers. Access to a paired native host is an explicit Nexus operation.
+
+## Delivery checklist
+
+- [x] Build Core and Storage bridges from locked registry sources. Separate release assets from package metadata, verify checksums, test retries, offline mirrors and concurrent readers. See [distribution](SDK_DISTRIBUTION.md).
+- [x] Allow the Android ARM64 CPU archive to be staged after checking the approved digest. Keep manual archive overrides.
+- [ ] Qualify runtime redistribution and notices, publish assets on reviewed version tags and test clean hosted installations before public packages. Validate cancellation, restart and physical Android inference.
+- [ ] Move remaining format-specific dispatch in [the Dart bridge](../modules/core/dart-api/rust/src/native/models.rs) behind shared Rust provider loading. Preserve media, history, tool, cache and lifetime behavior. Test a synthetic new provider through the same public interface with no binding edits.
+- [ ] Add backend discovery, explicit preferences, strict mode, selection diagnostics and measured hardware qualification. Never retry a failed generation as a new operation silently.
+- [ ] Extend installation to atomic multi-file manifests with interrupted transfer, corruption and restart tests.
+- [ ] Qualify llama.cpp as a separately acquired prebuilt option. Use ONNX to test extensibility with a new provider. Add Linux x64 with real consumer tests. Track per-runtime, OS, ABI, accelerator and model evidence separately.
+- [ ] Evaluate Apple, web, built-in AI, embedded and server paths independently. A package build alone establishes packaging, not inference or feature parity.

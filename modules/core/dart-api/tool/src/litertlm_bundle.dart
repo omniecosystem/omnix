@@ -51,6 +51,7 @@ Set<String> liteRtLmBundleLibraries(Object? backends) {
 Future<List<({String name, Uri file})>> prepareLiteRtLmBundle(
   Uri output, {
   File? sourceArchive,
+  bool offline = false,
   Object? backends,
 }) async {
   final requiredNames = liteRtLmBundleLibraries(backends);
@@ -58,6 +59,7 @@ Future<List<({String name, Uri file})>> prepareLiteRtLmBundle(
       sourceArchive ??
       await acquireAsset(
         url: Uri.parse(_archiveUrl),
+        offline: offline,
         digest: liteRtLmWindowsSha256,
         name: 'litertlm-0.17.1-a.tar.gz',
       );

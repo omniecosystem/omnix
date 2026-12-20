@@ -97,10 +97,7 @@ void main(List<String> args) async {
     if (bundleLiteRtLm &&
         features.contains('litertlm') &&
         input.config.code.targetOS == OS.android) {
-      final path = input.userDefines['litertlm_android_archive'];
-      final archive = path is String && File(path).isAbsolute
-          ? File(path).uri
-          : input.userDefines.path('litertlm_android_archive');
+      final archive = configuredPath(input, 'litertlm_android_archive');
       final selected = archive == null
           ? await _androidCpuAsset(input, output, defines['litertlm_backends'])
           : File.fromUri(archive);
@@ -128,12 +125,13 @@ void main(List<String> args) async {
         features.contains('litertlm') &&
         input.config.code.targetOS == OS.windows &&
         input.config.code.targetArchitecture == Architecture.x64) {
+      final local = configuredPath(input, 'litertlm_archive');
+      if (local != null) output.dependencies.add(local);
       final libraries = await prepareLiteRtLmBundle(
         input.outputDirectory,
         backends: defines['litertlm_backends'],
-        sourceArchive: input.userDefines['litertlm_archive'] == null
-            ? null
-            : File(input.userDefines['litertlm_archive'] as String),
+        sourceArchive: local == null ? null : File.fromUri(local),
+        offline: nativeOffline(input),
       );
       for (final library in libraries) {
         output.assets.code.add(
@@ -219,6 +217,7 @@ Future<File> _androidCpuAsset(
         digest: androidLiteRtLmPrefillSha256,
         name: name,
         mirror: nativeMirror(input),
+        offline: nativeOffline(input),
       );
     }
   }

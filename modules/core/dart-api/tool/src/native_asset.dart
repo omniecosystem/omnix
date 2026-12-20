@@ -7,8 +7,6 @@ import 'package:crypto/crypto.dart';
 
 Directory _cacheRoot() {
   final env = Platform.environment;
-  final override = env['OMNIX_NATIVE_CACHE'];
-  if (override != null && override.isNotEmpty) return Directory(override);
   final home = env['HOME'] ?? env['USERPROFILE'];
   final root = Platform.isWindows
       ? env['LOCALAPPDATA']
@@ -17,7 +15,7 @@ Directory _cacheRoot() {
       : env['XDG_CACHE_HOME'];
   if (root != null && root.isNotEmpty) return Directory('$root/omnix/native');
   if (home == null) {
-    throw StateError('Set OMNIX_NATIVE_CACHE to a writable directory.');
+    throw StateError('No user cache available. Configure a local native_dir.');
   }
   return Directory(
     Platform.isMacOS
@@ -60,7 +58,7 @@ Future<File> acquireAsset({
     await verifyAsset(file, digest);
     return file;
   }
-  if (offline || Platform.environment['OMNIX_OFFLINE'] == '1') {
+  if (offline) {
     throw StateError('Offline build needs $name in ${file.parent.path}.');
   }
   if (url.scheme != 'https' &&
