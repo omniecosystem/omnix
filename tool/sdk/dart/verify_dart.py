@@ -60,8 +60,17 @@ def verify(inputs, output):
         assemble(module, inputs, sdk)
         # Archive only clean inputs, before pub creates caches and locks.
         shutil.make_archive(str(sdk), "zip", output, package)
+        assets = sdk.with_name(package + "-assets")
+        shutil.make_archive(str(assets), "zip", assets)
         run(sdk, "pub", "publish", "--dry-run")
         run(app, "pub", "add", package, "--path", str(sdk))
+    # Release URLs become live only after review. Exercise the same pins
+    # against the per-module asset sets built by this run.
+    with (app / "pubspec.yaml").open("a", encoding="utf8") as spec:
+        spec.write("\nhooks:\n  user_defines:\n")
+        for module in PROFILES:
+            spec.write(f"    omnix_{module}:\n      native_dir: ../omnix_{module}-assets\n")
+    run(app, "pub", "get", "--offline")
     run(app, "run", "main.dart")
 
 

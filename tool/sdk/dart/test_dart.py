@@ -30,10 +30,19 @@ class DistributionTest(unittest.TestCase):
             (folder / "manifest.json").write_text(json.dumps(manifest))
 
     def test_loader_parity(self):
-        relative = "dart-api/tool/src/prebuilt_bridge.dart"
-        modules = ROOT / "modules"
-        self.assertEqual((modules / "core" / relative).read_text(),
-                         (modules / "storage" / relative).read_text())
+        for name in ("prebuilt_bridge.dart", "native_asset.dart"):
+            relative = f"dart-api/tool/src/{name}"
+            modules = ROOT / "modules"
+            self.assertEqual((modules / "core" / relative).read_text(),
+                             (modules / "storage" / relative).read_text())
+
+    def test_manifest_only(self):
+        assemble("storage", self.root, self.output)
+        native = self.output / "native"
+        self.assertEqual(list(native.iterdir()), [native / "manifest.json"])
+        manifest = json.loads((native / "manifest.json").read_text())
+        self.assertEqual(manifest["schema"], 2)
+        self.assertEqual(len(list((self.root / "sdk-assets").iterdir())), 2)
 
     def test_reject_incomplete_matrix(self):
         manifest = self.root / "storage-android-arm64/manifest.json"

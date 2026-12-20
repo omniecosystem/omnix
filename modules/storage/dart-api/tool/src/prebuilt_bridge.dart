@@ -5,7 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:code_assets/code_assets.dart';
-import 'package:crypto/crypto.dart';
+import 'native_asset.dart';
 import 'package:flutter_rust_bridge_hooks/flutter_rust_bridge_hooks.dart';
 
 /// A distribution may contain a subset of the possible bridge builds.
@@ -31,6 +31,7 @@ Future<bool> bundlePrebuiltBridge(
   final directory = input.packageRoot.resolve('native/');
   final file = await verifiedBridge(
     directory: directory,
+    mirror: nativeMirror(input),
     mode: mode,
     target: target,
     profile: profile,
@@ -39,21 +40,60 @@ Future<bool> bundlePrebuiltBridge(
   if (file == null) return false;
   output.dependencies.add(directory.resolve('manifest.json'));
   output.dependencies.add(file);
+  // Keep the loader basename independent of the release asset filename.
+  final staged = File.fromUri(
+    input.outputDirectory.resolve(bridgeName(target, input.packageName)),
+  );
+  await staged.parent.create(recursive: true);
+  await File.fromUri(file).copy(staged.path);
   output.assets.code.add(
     CodeAsset(
       package: input.packageName,
       name: 'src/rust/frb_generated.io.dart',
-      file: file,
+      file: staged.uri,
       linkMode: DynamicLoadingBundled(),
     ),
   );
   return true;
 }
 
+Directory? nativeMirror(BuildInput input) {
+  final value =
+      input.userDefines['native_dir'] ??
+      Platform.environment['OMNIX_NATIVE_DIR'];
+  if (value == null) return null;
+  if (value is! String || value.isEmpty) {
+    throw ArgumentError('Expected a native_dir path.');
+  }
+  if (Directory(value).isAbsolute) return Directory(value);
+  final uri = input.userDefines.path('native_dir');
+  if (uri == null) throw ArgumentError('Use an absolute OMNIX_NATIVE_DIR.');
+  return Directory.fromUri(uri);
+}
+
+String bridgeName(String target, String package) => switch (target) {
+  'windows-x64' => '${package}_bridge.dll',
+  'android-arm64' => 'lib${package}_bridge.so',
+  _ => throw UnsupportedError('Unsupported prebuilt target $target'),
+};
+
+Uri releaseAsset(String package, String version, String asset) {
+  if (!RegExp(r'^[0-9]+\.[0-9]+\.[0-9]+$').hasMatch(version) ||
+      !RegExp(r'^[a-zA-Z0-9_.-]+$').hasMatch(asset)) {
+    throw const FormatException('Invalid native release metadata.');
+  }
+  final module = package.substring('omnix_'.length);
+  return Uri.https(
+    'github.com',
+    '/omniecosystem/omnix/releases/download/dart-$module-v$version/$asset',
+  );
+}
+
 /// Only missing profiles can fall back. An advertised but damaged binary is
 /// a packaging error even in automatic mode.
 Future<Uri?> verifiedBridge({
   required Uri directory,
+  Directory? mirror,
   required Object mode,
   required String target,
   required String profile,
@@ -70,21 +110,19 @@ Future<Uri?> verifiedBridge({
   if (await index.exists()) {
     final manifest =
         jsonDecode(await index.readAsString()) as Map<String, dynamic>;
-    if (manifest['package'] != package || manifest['schema'] != 1) {
+    if (manifest['package'] != package || manifest['schema'] != 2) {
       throw FormatException('Invalid $package bridge manifest.');
     }
     final hashes = manifest['sha256'] as Map<String, dynamic>;
     if (hashes.containsKey(key)) {
-      final name = switch (target) {
-        'windows-x64' => '${package}_bridge.dll',
-        'android-arm64' => 'lib${package}_bridge.so',
-        _ => throw UnsupportedError('Unsupported prebuilt target $target'),
-      };
-      final file = File.fromUri(directory.resolve('$key/$name'));
-      final digest = await sha256.bind(file.openRead()).first;
-      if (digest.toString() != hashes[key]) {
-        throw StateError('Checksum mismatch for $package $key.');
-      }
+      final name = bridgeName(target, package);
+      final asset = "$target-${profile.replaceAll('+', '-')}-$name";
+      final file = await acquireAsset(
+        url: releaseAsset(package, manifest['version'] as String, asset),
+        digest: hashes[key] as String,
+        name: name,
+        mirror: mirror,
+      );
       return file.uri;
     }
   }

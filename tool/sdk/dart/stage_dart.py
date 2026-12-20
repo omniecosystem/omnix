@@ -19,7 +19,18 @@ TARGETS = {
 PROFILES = {"core": {"litertlm", "litertlm+model-installation"}, "storage": {"sqlite"}}
 
 
-def copy_bridges(module, bundle, destination):
+ANDROID_CPU = "litertlm-android-arm64-cpu.tar.gz"
+ANDROID_SHA = "3e660389486115dd7f7123d1d1593234ef5e8079cc9cde4dcc6b0e2e9f0e0c55"
+
+
+def copy_verified(source, output, checksum):
+    shutil.copyfile(source, output)
+    with output.open("rb") as binary:
+        if hashlib.file_digest(binary, "sha256").hexdigest() != checksum:
+            raise ValueError(f"Checksum mismatch for {source.name}")
+
+
+def copy_bridges(module, bundle, destination, assets, android_runtime):
     package = f"omnix_{module}"
     manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf8"))
     if manifest["schema"] != 1 or manifest["package"] != package:
@@ -40,18 +51,23 @@ def copy_bridges(module, bundle, destination):
         source = bundle / relative
         if not source.resolve().is_relative_to(bundle.resolve()):
             raise ValueError(f"Invalid input path {source}")
-        output = native / relative
-        output.parent.mkdir(parents=True)
-        shutil.copyfile(source, output)
-        with output.open("rb") as binary:
-            if hashlib.file_digest(binary, "sha256").hexdigest() != checksum:
-                raise ValueError(f"Checksum mismatch for {key}")
+        name = f"{target}-{profile.replace('+', '-')}-{relative.name}"
+        copy_verified(source, assets / name, checksum)
+    manifest = dict(schema=2, package=package, version=version, sha256=manifest["sha256"])
+    if android_runtime is not None:
+        if module != "core":
+            raise ValueError("Only Core can stage the Android runtime")
+        copy_verified(android_runtime, assets / ANDROID_CPU, ANDROID_SHA)
+        manifest["android_cpu"] = ANDROID_SHA
     (native / "manifest.json").write_text(
         json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf8"
     )
 
 
-def stage(module, bundle, output):
+def stage(module, bundle, output, android_runtime=None):
+    asset_output = output.with_name(output.name + "-assets")
+    if asset_output.exists():
+        raise ValueError(f"Choose a fresh asset directory: {asset_output}")
     if output.exists() or output.resolve().is_relative_to(ROOT):
         raise ValueError("Choose a new output folder outside the checkout")
     package = Path("modules") / module / "dart-api"
@@ -73,11 +89,14 @@ def stage(module, bundle, output):
             file = sdk / relative
             file.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, file)
-        copy_bridges(module, bundle, sdk)
+        assets = Path(tmp) / "assets"
+        assets.mkdir()
+        copy_bridges(module, bundle, sdk, assets, android_runtime)
+        assets.rename(asset_output)
         sdk.rename(output)
 
 
-def assemble(module, artifacts, output):
+def assemble(module, artifacts, output, android_runtime=None):
     """Require a complete matrix from the same workflow run."""
     with tempfile.TemporaryDirectory() as tmp:
         bundle = Path(tmp)
@@ -95,7 +114,7 @@ def assemble(module, artifacts, output):
             merged["sha256"].update(hashes)
             shutil.copytree(source / target, bundle / target)
         (bundle / "manifest.json").write_text(json.dumps(merged), encoding="utf8")
-        stage(module, bundle, output)
+        stage(module, bundle, output, android_runtime)
 
 
 if __name__ == "__main__":
@@ -104,6 +123,7 @@ if __name__ == "__main__":
     parser.add_argument("bundle", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--matrix", action="store_true", help="Require every release profile")
+    parser.add_argument("--android-runtime", type=Path, help="Reviewed CPU prefill archive")
     args = parser.parse_args()
     action = assemble if args.matrix else stage
-    action(args.module, args.bundle, args.output)
+    action(args.module, args.bundle, args.output, args.android_runtime)

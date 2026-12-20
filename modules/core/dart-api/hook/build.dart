@@ -15,6 +15,7 @@ import '../tool/src/target_support.dart';
 import '../tool/src/android_litertlm_bundle.dart';
 import '../tool/src/android_toolchain.dart';
 import '../tool/src/prebuilt_bridge.dart';
+import '../tool/src/native_asset.dart';
 
 void main(List<String> args) async {
   await build(args, (input, output) async {
@@ -100,16 +101,13 @@ void main(List<String> args) async {
       final archive = path is String && File(path).isAbsolute
           ? File(path).uri
           : input.userDefines.path('litertlm_android_archive');
-      if (archive == null) {
-        throw StateError(
-          'Set omnix_core.litertlm_android_archive to the pinned CPU candidate. '
-          'See https://github.com/omniecosystem/omnix/blob/main/tool/LITERTLM_ANDROID_BUILD.md.',
-        );
-      }
-      output.dependencies.add(archive);
+      final selected = archive == null
+          ? await _androidCpuAsset(input, output, defines['litertlm_backends'])
+          : File.fromUri(archive);
+      output.dependencies.add(selected.uri);
       final libraries = await prepareAndroidLiteRtLmBundle(
         input.outputDirectory,
-        sourceArchive: File.fromUri(archive),
+        sourceArchive: selected,
         backends: defines['litertlm_backends'],
         includeConstraintProvider: includeAndroidConstraintProvider(
           defines['litertlm_constraint_assets'],
@@ -195,4 +193,37 @@ void main(List<String> args) async {
       extraCargoEnvironmentVariables: environment,
     ).run(input: input, output: output);
   });
+}
+
+Future<File> _androidCpuAsset(
+  BuildInput input,
+  BuildOutputBuilder output,
+  Object? backends,
+) async {
+  final libs = androidLiteRtLmBundleLibraries(backends);
+  final index = File.fromUri(input.packageRoot.resolve('native/manifest.json'));
+  if (libs == androidLiteRtLmLibraries && await index.exists()) {
+    output.dependencies.add(index.uri);
+    final manifest =
+        jsonDecode(await index.readAsString()) as Map<String, dynamic>;
+    if (manifest['schema'] == 2 &&
+        manifest['package'] == input.packageName &&
+        manifest['android_cpu'] == androidLiteRtLmPrefillSha256) {
+      const name = 'litertlm-android-arm64-cpu.tar.gz';
+      return acquireAsset(
+        url: releaseAsset(
+          input.packageName,
+          manifest['version'] as String,
+          name,
+        ),
+        digest: androidLiteRtLmPrefillSha256,
+        name: name,
+        mirror: nativeMirror(input),
+      );
+    }
+  }
+  throw StateError(
+    'No published runtime for this Android profile. Set '
+    'omnix_core.litertlm_android_archive to a pinned local archive.',
+  );
 }

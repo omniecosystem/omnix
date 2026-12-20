@@ -15,6 +15,7 @@ void main() {
   Future<Uri?> resolve(String mode, {String profile = 'litertlm'}) =>
       verifiedBridge(
         directory: root.uri,
+        mirror: root,
         mode: mode,
         target: 'windows-x64',
         profile: profile,
@@ -25,13 +26,14 @@ void main() {
     root = await Directory.systemTemp.createTemp('omnix_bridge_');
     addTearDown(() => root.delete(recursive: true));
     dll = File.fromUri(
-      root.uri.resolve('windows-x64/litertlm/omnix_core_bridge.dll'),
+      root.uri.resolve('windows-x64-litertlm-omnix_core_bridge.dll'),
     );
     await dll.create(recursive: true);
     await dll.writeAsString('sample');
     await File.fromUri(root.uri.resolve('manifest.json')).writeAsString(
       jsonEncode({
-        'schema': 1,
+        'schema': 2,
+        'version': '0.1.0',
         'package': 'omnix_core',
         'sha256': {
           'windows-x64/litertlm': sha256
