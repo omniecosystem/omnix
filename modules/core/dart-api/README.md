@@ -1,9 +1,14 @@
-# Omnix Core for Flutter
+# Omnix Core for Dart and Flutter
 
 Build a local conversation around a model your app supplies. Core reads the
 model header, selects a compiled runtime and manages native handles. Your app
 controls the UI, model acquisition and where conversation history is stored.
 No OmniAsk installation or account is required.
+
+The published 0.1.0 package builds from source. The forthcoming prebuilt
+packages support standalone Dart on Windows x64. See the
+[distribution guide](https://github.com/omniecosystem/omnix/blob/main/doc/SDK_DISTRIBUTION.md)
+for build modes and runtime requirements.
 
 ## Start on Windows x64
 

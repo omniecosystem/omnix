@@ -76,8 +76,9 @@ the application's supported schema versions and backup/restore path first.
 
 The package's Android library supplies the public Java/Kotlin API
 `xyz.omniecosystem.omnix.storage.NativeSqlite`. No Flutter engine, activity or
-plugin-registration callback is needed to call it. Flutter dependency discovery
-adds this JVM library; Native Assets separately bundles the Rust library. Enable
+plugin-registration callback is needed to call it. Flutter apps using this JVM library must follow the
+[Android integration instructions](dart-api/README.md#android-java-and-kotlin-callbacks).
+Native Assets separately bundles the Rust library. Enable
 the `sqlite` engine using the configuration above. Without it, the JNI SQLite
 entry point is not built. The JVM wrapper's minimum API does not override the
 requirements of the selected native binaries and other application components.

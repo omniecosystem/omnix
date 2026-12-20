@@ -1,6 +1,6 @@
 # Omnix Storage
 
-Store application data in SQLite from Flutter. Your app chooses the database path, owns the schema and decides when to migrate it. No model or inference runtime is required.
+Store application data in SQLite from Dart or Flutter. Your app chooses the database path, owns the schema and decides when to migrate it. No model or inference runtime is required.
 
 The native bridge uses Rust 1.98.1. This release requires the matching omnix-storage crate on crates.io.
 
@@ -51,7 +51,34 @@ This example uses an unencrypted database. Browser storage is outside its scope.
 
 Use `engines: [sqlite]` for relational data such as conversations. Use `engines: [qdrant]` for Qdrant Edge vector persistence, or `engines: [sqlite, qdrant]` for both. The host supplies vectors. Storage needs no embedding model. Knowledge handles indexing, retrieval policy and source attribution when you need those capabilities.
 
-The Android package includes the SQLite Java entry point, JNI implementation and consumer shrinker rules. The staging process copies them from the shared native sources so the installed SDK can build without a sibling Android directory.
+### Android Java and Kotlin callbacks
+
+The Dart SQLite API needs no Gradle changes. Starting with the prebuilt
+candidate, Flutter no longer registers the optional Java helper automatically.
+Apps using `NativeSqlite.request` from Android code must explicitly include
+the wrapper when upgrading from 0.2.0. Keep the SQLite engine enabled.
+
+After running `flutter pub get`, add this to `android/settings.gradle.kts`.
+
+```kotlin
+val packagesFile = file("../.dart_tool/package_config.json")
+val config = groovy.json.JsonSlurper().parse(packagesFile) as Map<*, *>
+val storage = (config["packages"] as List<*>).map { it as Map<*, *> }
+    .single { it["name"] == "omnix_storage" }
+include(":omnix_storage_jni")
+project(":omnix_storage_jni").projectDir =
+    File(File(packagesFile.toURI().resolve(storage["rootUri"] as String)), "android")
+```
+
+Add the dependency in `android/app/build.gradle.kts`.
+
+```kotlin
+dependencies { implementation(project(":omnix_storage_jni")) }
+```
+
+This uses the package location resolved by pub and includes the JNI consumer
+rules. The bridge itself still comes from Dart native assets.
+
 
 ## Optional SQLite adapters
 
