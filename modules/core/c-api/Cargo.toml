@@ -14,4 +14,4 @@ legacy-knowledge-agent = ["dep:omnix-agent"]
 
 [dependencies]
 omnix-core = { path = "../rust", default-features = false, features = ["litertlm"] }
-omnix-agent = { path = "../../omnix_agent/rust", optional = true }
+omnix-agent = { path = "../../omnix_agent/rust/backend", optional = true }
