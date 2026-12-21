@@ -10,7 +10,10 @@ conversation snapshots.
 
 ## Select components
 
-Neither backend is enabled by default. Select SQLite, Qdrant Edge or both:
+Dart and Flutter select SQLite by default. Starting with Storage 0.3.0,
+the published SQLite profile uses verified native assets on Windows x64
+and Android ARM64 (API 31+). To include Qdrant Edge, configure a source
+build in the consuming application.
 
 ```yaml
 hooks:
@@ -21,8 +24,7 @@ hooks:
 
 Rust applications select `sqlite`, `qdrant` or both Cargo features with
 `default-features = false`. The compatibility feature `rusqlite` enables both the
-snapshot and graph adapters on top of SQLite. The Dart package currently requires the Flutter SDK and builds
-native code through Native Assets.
+snapshot and graph adapters on top of SQLite. The Dart package uses native assets in both standalone Dart and Flutter.
 
 ## Relational SQLite
 
@@ -148,6 +150,13 @@ Use Core for embedding execution and Knowledge for document-level indexing and
 attributed retrieval. Flush accepted vector changes before relying on their
 durability; closing the Dart vector store also flushes the shard.
 
+## Migrating to Storage 0.3.0
+
+Dart SQLite clients can keep their existing database paths, SQL and engine
+settings. Android hosts calling `NativeSqlite.request` directly must
+[register the Java helper](dart-api/README.md#android-java-and-kotlin-callbacks).
+Applications using only the Dart API can omit it.
+
 ## Migrating to Storage 0.2.0
 
 Select the Rust feature snapshots for ConversationStore and graph for graph operations. Both include sqlite. Applications using rusqlite keep both adapters. The SQL wire format and on-disk schemas are unchanged.
@@ -164,7 +173,7 @@ cargo test --manifest-path modules/storage/rust/Cargo.toml --no-default-features
 ```
 
 From `dart-api/`, resolve the Dart dependencies with
-`flutter pub get`. Flutter applications bundle their native library through the
+`dart pub get`. Flutter applications bundle their native library through the
 build hook. The separate example is in `dart-api/example/`.
 
 On Windows hosts, the Storage and root Omnix hooks recover once from the specific

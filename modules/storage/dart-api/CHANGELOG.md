@@ -1,3 +1,10 @@
+## 0.3.0
+
+- Use SQLite by default in standalone Dart and Flutter applications.
+- Fetch a verified precompiled SQLite bridge for Windows x64 and Android ARM64 (API 31+). Additional profiles still compile from source.
+- **Breaking for Android Java and Kotlin callers** - register the optional `NativeSqlite` helper explicitly as described in the README. Dart clients need no Gradle changes.
+- Preserve the SQLite file format and existing application schemas.
+
 ## 0.2.0
 
 - Run SQLite or Qdrant Edge independently, or select both in one Flutter app.

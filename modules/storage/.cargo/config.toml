@@ -1,0 +1,4 @@
+# Test the checkout from within modules/storage. Published bindings use
+# the exact registry version in dart-api/rust/Cargo.toml.
+[patch.crates-io]
+omnix-storage = { path = "rust" }
