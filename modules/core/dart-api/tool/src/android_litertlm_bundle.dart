@@ -5,6 +5,27 @@ import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 
+import 'native_asset.dart';
+
+// Legacy unversioned C ABI. Newer releases require different bindings.
+const androidCpuArchive = 'litertlm-android_arm64.tar.gz';
+const androidCpuDigest =
+    'd7ed14f761905cfe50bc06e3693e9abf934a96584c869410a78dfaef26080e62';
+
+Future<File> fetchAndroidCpuRuntime({
+  Directory? mirror,
+  bool offline = false,
+}) => acquireAsset(
+  url: Uri.parse(
+    'https://github.com/DenisovAV/flutter_edge_ai/releases/download/'
+    'native-v0.18.0-h/$androidCpuArchive',
+  ),
+  name: androidCpuArchive,
+  digest: androidCpuDigest,
+  mirror: mirror,
+  offline: offline,
+);
+
 const androidLiteRtLmSha256 =
     '276d3d50b2b9511e03c1cc136b5ad44d1e09a4e848c9dceefcaf63f8e0f6112b';
 const androidLiteRtLmGpuSha256 =
@@ -80,7 +101,7 @@ void _checkDigest(Digest digest, List<String> libraries) {
           androidLiteRtLmInteractiveSha256,
           androidLiteRtLmRewindSha256,
         ]
-      : [androidLiteRtLmSha256, androidLiteRtLmPrefillSha256];
+      : [androidLiteRtLmSha256, androidLiteRtLmPrefillSha256, androidCpuDigest];
   if (!expected.contains(digest.toString())) {
     throw StateError(
       'Android LiteRT-LM checksum mismatch; refusing to bundle.',
@@ -94,8 +115,6 @@ Future<List<({String name, Uri file})>> prepareAndroidLiteRtLmBundle(
   bool includeConstraintProvider = true,
   Object? backends,
 }) async {
-  // This candidate is not a public release. Never invent a download URL or
-  // silently use a different ABI. The host supplies the pinned offline archive.
   final bytes = await sourceArchive.readAsBytes();
   final digest = sha256.convert(bytes);
   final requiredLibraries = androidLiteRtLmBundleLibraries(
@@ -113,12 +132,13 @@ Future<List<({String name, Uri file})>> prepareAndroidLiteRtLmBundle(
         name == 'libGemmaModelConstraintProvider.so') {
       continue;
     }
+    // Preserve the filename expected by the published Rust bridge.
+    final upstream = digest.toString() == androidCpuDigest;
+    final source = upstream
+        ? (name == 'liblitert-lm.so' ? 'libLiteRtLm.so' : name)
+        : 'lib/arm64-v8a/$name';
     final entries = archive.files
-        .where(
-          (entry) =>
-              entry.name == './lib/arm64-v8a/$name' ||
-              entry.name == 'lib/arm64-v8a/$name',
-        )
+        .where((entry) => entry.name == './$source' || entry.name == source)
         .toList();
     if (entries.length != 1 ||
         !entries.single.isFile ||

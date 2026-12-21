@@ -8,6 +8,8 @@ on:
       - 'tool/sdk/dart/**'
       - 'modules/*/dart-api/tool/src/prebuilt_bridge.dart'
       - 'modules/*/dart-api/tool/src/native_asset.dart'
+      - 'modules/core/dart-api/tool/src/android_litertlm_bundle.dart'
+      - 'modules/core/dart-api/hook/build.dart'
 
 permissions:
   contents: read
@@ -82,6 +84,14 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: ${{ runner.temp }}/inputs
+      - name: Verify Android CPU download and offline extraction once
+        working-directory: modules/core/dart-api
+        env:
+          OMNIX_VERIFY_ANDROID_DOWNLOAD: '1'
+        run: |
+          dart pub get --no-example
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dart test/android_litertlm_bundle_test.dart
       - name: Assemble and test standalone Dart packages
         run: python tool/sdk/dart/verify_dart.py "${{ runner.temp }}/inputs" "${{ runner.temp }}/candidate"
       - uses: actions/upload-artifact@v4

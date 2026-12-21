@@ -61,11 +61,14 @@ snapshot for storage by your app.
   For GGUF use `runtimes: [llamacpp]` or select both engines. Install CMake
   and a C++ compiler for the llama.cpp build. An incompatible file or missing
   engine produces an error.
-- **Android arm64** requires API 31+, the Android NDK, extracted native
-  libraries and the [pinned CPU archive](https://github.com/omniecosystem/omnix/blob/main/tool/LITERTLM_ANDROID_BUILD.md).
-  Select `runtimes: [litertlm]`, set `embeddings: false` and supply
-  `litertlm_android_archive` under `hooks.user_defines.omnix_core`.
-  The archive is a separate build input.
+- **Android ARM64** requires API 31+, the Android NDK and extracted native
+  libraries. In your app's `android/app/build.gradle.kts`, set
+  `packaging.jniLibs.useLegacyPackaging = true` inside `android { ... }`.
+  The first CPU build downloads the [pinned Flutter Edge AI runtime](https://github.com/DenisovAV/flutter_edge_ai/releases/tag/native-v0.18.0-h)
+  (about 21 MB). Core verifies the archive and packages only LiteRT-LM and
+  its Gemma constraint provider. Supply your own model. An explicit
+  `litertlm_android_archive` still overrides the download. GPU builds need
+  a separately qualified local archive.
 - Other platforms are outside this release. Optional features depend on
   the model and native runtime.
 

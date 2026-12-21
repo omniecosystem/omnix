@@ -47,7 +47,8 @@ class DistributionTest(unittest.TestCase):
                                    for target in manifest["target"].values()
                                    if name in target.get("dependencies", {}))
                 self.assertNotIn("path", dependency)
-                self.assertEqual(dependency["version"], f"={version}")
+                self.assertEqual(dependency["version"], "=" + crate["version"])
+                self.assertEqual(version, manifest["package"]["version"])
                 pubspec = ROOT / "modules" / module / "dart-api/pubspec.yaml"
                 self.assertIn(f"version: {version}", pubspec.read_text().splitlines())
 

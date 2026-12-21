@@ -41,7 +41,10 @@ def prepare(module, work):
     pin = tomllib.loads(Path(__file__).with_name(f"{module}-registry.toml").read_text())
     lock = registry_lock(module, lock, pin)
     (work / "Cargo.lock").write_text(lock, encoding="utf8")
-    return channel, pin["version"]
+    # The Dart package and its private bridge can ship a patch independently
+    # of the public runtime crate pinned above.
+    bridge = tomllib.loads((work / "Cargo.toml").read_text())
+    return channel, bridge["package"]["version"]
 
 
 def ndk_tools():
