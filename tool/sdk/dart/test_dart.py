@@ -8,6 +8,7 @@ import tempfile
 import tomllib
 import unittest
 
+from build_bridges import REGISTRY, prepare
 from stage_dart import ROOT, TARGETS, assemble
 
 
@@ -28,6 +29,20 @@ class DistributionTest(unittest.TestCase):
             manifest = dict(schema=1, version=version, package="omnix_storage",
                             sha256={key: hashlib.sha256(b"sample").hexdigest()})
             (folder / "manifest.json").write_text(json.dumps(manifest))
+
+    def test_core_release_uses_registry_without_checkout_patch(self):
+        work = self.root / "isolated"
+        _, version = prepare("core", work)
+        lock = tomllib.loads((work / "Cargo.lock").read_text())
+        core, = (p for p in lock["package"] if p["name"] == "omnix-core")
+        self.assertEqual(core["source"], REGISTRY)
+        self.assertRegex(core["checksum"], r"^[0-9a-f]{64}$")
+        manifest = tomllib.loads((work / "Cargo.toml").read_text())
+        dependency = manifest["dependencies"]["omnix-core"]
+        self.assertNotIn("path", dependency)
+        self.assertEqual(dependency["version"], f"={version}")
+        pubspec = ROOT / "modules/core/dart-api/pubspec.yaml"
+        self.assertIn(f"version: {version}", pubspec.read_text().splitlines())
 
     def test_loader_parity(self):
         for name in ("prebuilt_bridge.dart", "native_asset.dart"):
