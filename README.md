@@ -19,7 +19,13 @@ actions. OmniAsk uses Omnix as its on-device AI backend.
 | C / C++ | [Build and run the Windows example](tool/sdk/WINDOWS.md) | Windows x64 Core SDK ZIP with the C header, DLL, import library, and CMake example |
 | Kotlin | [Build and run the Android example](examples/android-kotlin/README.md) | Android ARM64 Core AAR for API 31+ |
 | Rust | [Run the Core conversation example](modules/core/rust/README.md) | [omnix-core on crates.io](https://crates.io/crates/omnix-core) |
-| Dart | [Flutter guide](modules/core/dart-api/README.md) and [example](modules/core/dart-api/example/README.md) | [omnix_core on pub.dev](https://pub.dev/packages/omnix_core) |
+| Dart | [Dart and Flutter guide](modules/core/dart-api/README.md) and [example](modules/core/dart-api/example/README.md) | [omnix_core on pub.dev](https://pub.dev/packages/omnix_core) |
+
+For **Dart and Flutter on Windows x64**, run `dart pub add omnix_core` or
+`flutter pub add omnix_core`. Core 0.2.0 selects LiteRT-LM CPU by default.
+The first build fetches the verified bridge and runtime. Supply a compatible
+model separately. Android ARM64 requires a local runtime archive.
+See [native delivery](doc/SDK_DISTRIBUTION.md) for details.
 
 The [0.1.0 SDK release](https://github.com/omniecosystem/omnix/releases/tag/v0.1.0)
 qualifies **CPU text conversations with LiteRT-LM** on Windows x64 and Android
@@ -28,7 +34,7 @@ ARM64. Download a compatible local model. The samples use
 (2.59 GB). The [SDK installation guide](tool/sdk/README.md) covers checksums,
 toolchains, and how the sample builds fetch and verify the pinned runtime.
 
-For source integrations, pin a Git tag or exact revision. See the [Core release record](releases/core/0.1.0/) for registry checksums. The older pub.dev `omnix` package
+For source integrations, pin a Git tag or exact revision. See the [Core release record](releases/core/0.2.0/) for registry checksums. The older pub.dev `omnix` package
 predates this implementation.
 
 ## Modules
