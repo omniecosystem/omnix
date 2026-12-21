@@ -2,8 +2,9 @@
 
 [Core 0.2.0](../releases/core/0.2.0/) ships four verified bridge profiles.
 Each target has a default LiteRT-LM bridge and an alternative including
-model installation. A build uses one of them. Storage 0.2.0 on pub.dev
-still builds from source. Its SQLite binaries are CI candidates only.
+model installation. A build uses one of them. [Storage 0.3.0](../releases/storage/0.3.0/)
+ships a prebuilt SQLite bridge for each target. Storage 0.2.0 and
+additional Storage engines still require source builds.
 
 | Target | Bridge | Inference runtime |
 | --- | --- | --- |
@@ -139,7 +140,7 @@ library name. Only include profiles actually built and tested.
 {
   "schema": 1,
   "package": "omnix_storage",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "sha256": {"windows-x64/sqlite": "<64 lowercase hex digits>"}
 }
 ```

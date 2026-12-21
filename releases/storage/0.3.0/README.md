@@ -12,16 +12,24 @@ the relational API. Rust still requires explicit feature selection.
 
 ## Dart and Flutter
 
-Publication is pending. The [distribution workflow](../../../doc/SDK_DISTRIBUTION.md)
-builds the SQLite profile from the pinned registry crate for Windows x64
-and Android ARM64 (API 31+). Other engines and adapters require source builds.
-Android hosts calling `NativeSqlite` directly must [register the optional
-Java helper](../../../modules/storage/dart-api/README.md#android-java-and-kotlin-callbacks).
+- [Published package](https://pub.dev/packages/omnix_storage/versions/0.3.0)
+- [Native assets, checksums and notices](https://github.com/omniecosystem/omnix/releases/tag/dart-storage-v0.3.0)
+- [Build run](https://github.com/omniecosystem/omnix/actions/runs/50788281832) and [merged distribution changes](https://github.com/omniecosystem/omnix/pull/25)
+- pub.dev archive SHA-256 `d484e7cfa37e76c3c8a0692e526f4ade5540615cf62846bfadd3be53cdd0de65`
+
+Run `dart pub add omnix_storage:0.3.0`. At build time the
+[build hook](../../../doc/SDK_DISTRIBUTION.md) fetches and verifies the
+SQLite bridge for Windows x64 or Android ARM64 (API 31+). Other engines
+and adapters require source builds. Android hosts calling `NativeSqlite`
+directly must [register the optional Java helper](../../../modules/storage/dart-api/README.md#android-java-and-kotlin-callbacks).
 
 ## Verification scope
 
-Before publication, a standalone Windows Dart app used locally staged
-SQLite with published Core 0.2.0 and recovered a Gemma reply in a new
-process. A separate Flutter app on physical Android wrote a parameterized
-value and recovered it after a forced process restart. Neither test used
-an existing OmniAsk profile. Hosted Dart delivery requires separate verification.
+Both hosted bridges matched the package manifest. A clean Windows Dart
+project installed Core 0.2.0 and Storage 0.3.0 from pub.dev without overrides
+or Rust on PATH. It canceled a streaming Gemma response, saved a subsequent
+reply and recovered it from SQLite in a new process.
+
+A separate Flutter app on physical Android used the staged Dart package
+with the hosted SQLite bridge. It wrote a parameterized value and recovered
+it after a forced process restart. Both tests used fresh profiles.
