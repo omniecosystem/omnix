@@ -5,6 +5,11 @@
 
 use super::*;
 
+#[cfg(not(target_arch = "wasm32"))]
+mod local;
+#[cfg(not(target_arch = "wasm32"))]
+pub use local::{LocalModelOptions, LocalModels};
+
 /// A provider is eligible only when it satisfies every requested capability.
 #[derive(Debug, Clone)]
 pub struct ProviderDescriptor {

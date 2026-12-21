@@ -1,6 +1,6 @@
 [package]
 name = "omnix-core"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 license = "Apache-2.0"
 description = "Run local conversations with LiteRT-LM or llama.cpp, stream responses and manage model lifetimes."

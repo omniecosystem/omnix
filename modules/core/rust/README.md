@@ -11,13 +11,34 @@ For a LiteRT-LM model, select the runtime in your application's Cargo manifest.
 
 ```toml
 [dependencies]
-omnix-core = { version = "0.1.0", features = ["litertlm"] }
+omnix-core = { version = "0.2.0", features = ["litertlm"] }
 ```
 
-For GGUF text models, select `llamacpp`. With both providers enabled,
-`probe_model_format` inspects the file header. The application chooses which
-provider to open and supplies the model path. See the [conversation example](https://github.com/omniecosystem/omnix/blob/main/modules/core/rust/examples/litertlm_chat.rs)
-for model loading, multiple turns and cleanup.
+For GGUF text models on Windows, select `llamacpp`. With both providers
+enabled, the built-in loader reads the file header and opens the matching
+runtime. Supply an absolute path to a trusted model.
+
+```rust,no_run
+use omnix_core::{ConversationOptions, CoreError, LocalModels};
+use std::path::Path;
+
+fn ask(path: &Path, question: &str) -> Result<String, CoreError> {
+    let models = LocalModels::default();
+    let model = models.load(path, Default::default())?;
+    let mut chat = model.start_conversation(ConversationOptions {
+        thinking: false,
+        system_prompt: None,
+        max_output_tokens: 128,
+        sampling: None,
+    })?;
+    chat.send(question)
+}
+```
+
+Keep the conversation open for follow-up questions. For explicit accelerator
+configuration see the [LiteRT-LM example](https://github.com/omniecosystem/omnix/blob/main/modules/core/rust/examples/litertlm_chat.rs).
+Hosts can register a [custom provider](https://github.com/omniecosystem/omnix/blob/main/modules/core/rust/tests/custom_provider.rs)
+for a recognized format with `RuntimeRegistry`.
 
 ## Choose runtime features
 

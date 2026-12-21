@@ -16,6 +16,6 @@ litertlm = ["omnix-core/litertlm"]
 llamacpp = ["omnix-core/llamacpp"]
 
 [dependencies]
-omnix-core = { path = "../../../core/rust", version = "0.1.0", default-features = false, features = ["tools", "history"] }
+omnix-core = { path = "../../../core/rust", version = "0.2.0", default-features = false, features = ["tools", "history"] }
 serde_json = "1"
 log = "0.4"
