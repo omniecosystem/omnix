@@ -2,27 +2,24 @@
 
 Store application data in SQLite from Dart or Flutter. Your app chooses the database path, owns the schema and decides when to migrate it. No model or inference runtime is required.
 
-The published 0.2.0 package builds the native bridge using Rust 1.98.1.
-The prebuilt candidate defaults to SQLite. In a Windows x64 Dart project run
-`dart pub add omnix_storage --path path/to/omnix_storage` with the extracted
-candidate. For unpublished candidates set
-`hooks.user_defines.omnix_storage.native_dir` to the extracted assets folder.
-Hosted releases select the bridge automatically. This profile requires
-neither Rust nor Flutter. Additional engines and adapters still require a source build.
+## Start with SQLite
+
+In a Dart 3.12.2+ project, add the published package with
+`dart pub add omnix_storage`. For Flutter, use `flutter pub add omnix_storage`.
+
+Starting with 0.3.0, the default SQLite profile uses a precompiled native
+bridge on Windows x64 and Android ARM64 (API 31+). The first build fetches
+the matching library, verifies its SHA-256 digest and caches it. No Rust
+toolchain is needed for this profile. Your application supplies the database
+path and schema. The package does not import or migrate existing data.
+
+Qdrant Edge, graph and snapshot adapters require a source build with Rust
+1.98.1 and native build tools. To require prebuilt libraries, set
+`bridge: prebuilt` under `hooks.user_defines.omnix_storage`. An unavailable
+profile then fails immediately. See the [distribution guide](https://github.com/omniecosystem/omnix/blob/main/doc/SDK_DISTRIBUTION.md)
+for local candidates, offline builds and source selection.
 
 ## Save an answer
-
-For the published 0.2.0 package, select SQLite in your Flutter application manifest.
-
-~~~yaml
-dependencies:
-  omnix_storage: 0.2.0
-
-hooks:
-  user_defines:
-    omnix_storage:
-      engines: [sqlite]
-~~~
 
 Pass a writable database path inside your app's data directory. The example binds text as a parameter and returns the number of saved answers.
 
@@ -51,7 +48,7 @@ Future<int> saveAnswer(String databasePath, String answer) async {
 
 For a busy app, reuse one connection and close it when the owner shuts down. Keep SQL under application control. Bind user and model text as parameters. Handle storage errors before showing a successful save.
 
-This example uses an unencrypted database. Browser storage is outside its scope. The release check requires a clean registry install.
+This example uses an unencrypted database. Browser storage is outside its scope.
 
 ## Choosing an engine
 
@@ -59,8 +56,7 @@ Use `engines: [sqlite]` for relational data such as conversations. Use `engines:
 
 ### Android Java and Kotlin callbacks
 
-The Dart SQLite API needs no Gradle changes. Starting with the prebuilt
-candidate, Flutter no longer registers the optional Java helper automatically.
+The Dart SQLite API needs no Gradle changes. Starting with 0.3.0, Flutter no longer registers the optional Java helper automatically.
 Apps using `NativeSqlite.request` from Android code must explicitly include
 the wrapper when upgrading from 0.2.0. Keep the SQLite engine enabled.
 

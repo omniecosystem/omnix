@@ -1,6 +1,6 @@
 name: omnix_storage
 description: Rust-owned relational SQLite, conversation snapshots and Qdrant vector storage for Dart and Flutter.
-version: 0.2.0
+version: 0.3.0
 repository: https://github.com/omniecosystem/omnix
 homepage: https://omnix.omniecosystem.xyz
 issue_tracker: https://github.com/omniecosystem/omnix/issues

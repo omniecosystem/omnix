@@ -2484,9 +2484,7 @@ dependencies = [
 
 [[package]]
 name = "omnix-storage"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cf59b13f122038a14a4a66bbf02187ad88bc16e0a33d31c03483e9c24442b67d"
+version = "0.3.0"
 dependencies = [
  "base64",
  "chrono",
@@ -2498,7 +2496,7 @@ dependencies = [
 
 [[package]]
 name = "omnix_storage_bridge"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "flutter_rust_bridge",
  "jni",
