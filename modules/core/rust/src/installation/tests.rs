@@ -334,3 +334,32 @@ fn malformed_host_records_are_excluded_from_recovery() {
         .unwrap()
         .is_empty());
 }
+
+#[test]
+fn moved_link_can_be_recovered_or_downloaded() {
+    let (root, source, spec) = fixture();
+    let store = root.0.join("models");
+    let cancel = AtomicBool::new(false);
+    adopt_file(&store, spec.clone(), &source, &cancel).unwrap();
+    let moved = root.0.join("moved.litertlm");
+    fs::rename(&source, &moved).unwrap();
+    adopt_file(&store, spec.clone(), &moved, &cancel).unwrap();
+    fs::remove_file(&moved).unwrap();
+    reserve_transfer(&store, spec).unwrap();
+    assert!(list(&store).unwrap().is_empty());
+}
+
+#[test]
+fn changed_external_file_keeps_its_registration() {
+    let (root, source, spec) = fixture();
+    let store = root.0.join("models");
+    let cancel = AtomicBool::new(false);
+    adopt_file(&store, spec.clone(), &source, &cancel).unwrap();
+    let replacement = root.0.join("replacement.litertlm");
+    fs::copy(&source, &replacement).unwrap();
+    fs::write(&source, b"modified").unwrap();
+    assert!(adopt_file(&store, spec.clone(), &replacement, &cancel).is_err());
+    assert!(reserve_transfer(&store, spec.clone()).is_err());
+    assert!(store.join(spec.key()).join("external.json").is_file());
+    assert_eq!(fs::read(source).unwrap(), b"modified");
+}
