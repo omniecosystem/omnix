@@ -154,7 +154,7 @@ fn reserve_transfer_inner(
 ) -> Result<TransferReservation, String> {
     spec.validate()?;
     let root = checked_root(root)?;
-    if root.join(spec.key()).exists() {
+    if existing_installation(&root, &spec)? {
         return Err(
             "Artifact already exists; inspect or verify its installation before scheduling".into(),
         );
@@ -362,7 +362,7 @@ pub fn install(
     cancelled(cancel)?;
     let root = checked_root(root)?;
     let destination = root.join(spec.key());
-    if destination.exists() {
+    if existing_installation(&root, &spec)? {
         let record = read_record(&root, &destination)?;
         if record.spec.sha256 != spec.sha256
             || record.spec.bytes != spec.bytes
@@ -550,7 +550,7 @@ pub fn adopt_file(
     }
     let root = checked_root(root)?;
     let destination = root.join(spec.key());
-    if destination.exists() {
+    if existing_installation(&root, &spec)? {
         let record = read_record(&root, &destination)?;
         if Path::new(&record.path) != source {
             return Err(
@@ -592,7 +592,47 @@ pub fn adopt_file(
     })
 }
 
-fn read_record(root: &Path, directory: &Path) -> Result<InstalledModel, String> {
+// A moved external file must not permanently block re-linking or a download.
+// Retire only missing links. Never replace an inaccessible or modified file.
+fn existing_installation(root: &Path, spec: &ModelSpec) -> Result<bool, String> {
+    let directory = root.join(spec.key());
+    match fs::symlink_metadata(&directory) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(_) => return Err("Cannot inspect installation".into()),
+        Ok(_) => {}
+    }
+    let record = read_metadata(root, &directory)?;
+    if record.spec.bytes != spec.bytes {
+        return Err("Installation specification mismatch".into());
+    }
+    match fs::symlink_metadata(&record.path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            if !directory
+                .join("external.json")
+                .try_exists()
+                .map_err(|_| "Cannot inspect adoption record")?
+            {
+                return Err("Missing model file".into());
+            }
+            // Preserve the old record if another writer or runtime left files.
+            let nonce = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_err(|_| "Clock unavailable")?
+                .as_nanos();
+            let retired = root.join(format!(
+                ".missing-{nonce:x}-{}-{}",
+                std::process::id(),
+                NEXT.fetch_add(1, Ordering::Relaxed)
+            ));
+            fs::rename(directory, retired).map_err(|_| "Cannot retire missing installation")?;
+            Ok(false)
+        }
+        Err(_) => Err("Cannot inspect installed file".into()),
+        Ok(_) => Ok(true),
+    }
+}
+
+fn read_metadata(root: &Path, directory: &Path) -> Result<InstalledModel, String> {
     if fs::symlink_metadata(directory)
         .map_err(|_| "Missing installation")?
         .file_type()
@@ -634,15 +674,21 @@ fn read_record(root: &Path, directory: &Path) -> Result<InstalledModel, String> 
     } else {
         directory.join(&spec.filename)
     };
-    let information = fs::symlink_metadata(&path).map_err(|_| "Missing model file")?;
-    if !information.is_file() || information.len() != spec.bytes {
-        return Err("Installed file size changed".into());
-    }
     Ok(InstalledModel {
         spec,
         path: path.to_string_lossy().into_owned(),
     })
 }
+
+fn read_record(root: &Path, directory: &Path) -> Result<InstalledModel, String> {
+    let record = read_metadata(root, directory)?;
+    let information = fs::symlink_metadata(&record.path).map_err(|_| "Missing model file")?;
+    if !information.is_file() || information.len() != record.spec.bytes {
+        return Err("Installed file size changed".into());
+    }
+    Ok(record)
+}
+
 /// Removes a registration and any engine-owned model file.
 /// Host-owned adopted files are never deleted; their path is returned to the
 /// host, which may separately choose to delete them after explicit user intent.
