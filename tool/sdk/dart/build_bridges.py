@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -17,26 +18,30 @@ TRIPLES = {"windows-x64": "x86_64-pc-windows-msvc", "android-arm64": "aarch64-li
 REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
 
 
+def registry_lock(module, lock, pin):
+    # Contributor locks resolve the local module. Replace only its entry,
+    # preserving the exact transitive dependencies tested in the checkout.
+    name = f"omnix-{module}"
+    version = pin["version"]
+    checksum = pin["checksum"]
+    if not re.fullmatch(r"[0-9a-f]{64}", checksum):
+        raise ValueError(f"Invalid registry checksum for {name}")
+    header = f'name = "{name}"\nversion = "{version}"\n'
+    if lock.count(header) != 1:
+        raise ValueError(f"Update the {name} registry pin for the release")
+    return lock.replace(header, header + f'source = "{REGISTRY}"\nchecksum = "{checksum}"\n')
+
+
 def prepare(module, work):
     source = ROOT / "modules" / module / "dart-api" / "rust"
     shutil.copytree(source / "src", work / "src")
     shutil.copyfile(source / "Cargo.toml", work / "Cargo.toml")
     channel = tomllib.loads((source / "rust-toolchain.toml").read_text())["toolchain"]["channel"]
     lock = (source / "Cargo.lock").read_text(encoding="utf8")
-    # Core's contributor lock uses modules/core/.cargo/config.toml. Replace
-    # only that local entry, retaining every transitive dependency pin.
-    if module == "core":
-        pin = tomllib.loads(Path(__file__).with_name("core-registry.toml").read_text())
-        header = f'name = "omnix-core"\nversion = "{pin["version"]}"\n'
-        if lock.count(header) != 1:
-            raise ValueError("Update the Core registry pin for the release")
-        lock = lock.replace(header, header + f'source = "{REGISTRY}"\nchecksum = "{pin["checksum"]}"\n')
-    packages = tomllib.loads(lock)["package"]
-    crate = next(p for p in packages if p["name"] == f"omnix-{module}")
-    if crate.get("source") != REGISTRY or not crate.get("checksum"):
-        raise ValueError("Expected a checksum-pinned registry crate")
+    pin = tomllib.loads(Path(__file__).with_name(f"{module}-registry.toml").read_text())
+    lock = registry_lock(module, lock, pin)
     (work / "Cargo.lock").write_text(lock, encoding="utf8")
-    return channel, crate["version"]
+    return channel, pin["version"]
 
 
 def ndk_tools():

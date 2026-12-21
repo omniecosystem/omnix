@@ -105,9 +105,9 @@ Only trigger a release candidate from a trusted ref. The workflow has read
 access and no registry publishing credentials.
 
 Each target builds against Cargo.lock outside the checkout, avoiding the
-contributor patch. When updating Core, copy the published version and its
-independently verified crates.io checksum into `tool/sdk/dart/core-registry.toml`.
-Storage already uses the registry entry in its lock. Build each module once
+contributor patch. For each module, copy the published version and its
+independently verified crates.io checksum into `tool/sdk/dart/<module>-registry.toml`.
+Build each module once
 per architecture, sharing compilation between profiles in the job. Registry
 downloads are cached. Compiled outputs are isolated per run.
 
