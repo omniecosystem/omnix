@@ -1,6 +1,6 @@
 # Shipping native bridges for Dart and Flutter
 
-[Core 0.2.0](../releases/core/0.2.0/) ships four verified bridge profiles.
+[Dart Core 0.2.1](../releases/core/0.2.1/) ships four verified bridge profiles.
 Each target has a default LiteRT-LM bridge and an alternative including
 model installation. A build uses one of them. [Storage 0.3.0](../releases/storage/0.3.0/)
 ships a prebuilt SQLite bridge for each target. Storage 0.2.0 and
@@ -9,7 +9,7 @@ additional Storage engines still require source builds.
 | Target | Bridge | Inference runtime |
 | --- | --- | --- |
 | Windows x64 | GitHub Release DLL | The build hook fetches the pinned LiteRT-LM archive and extracts the selected libraries. |
-| Android ARM64, API 31+ | GitHub Release shared library | Enable extracted native libraries. Core 0.2.0 needs a local archive. Starting with the 0.2.1 candidate the hook fetches the pinned CPU runtime. |
+| Android ARM64, API 31+ | GitHub Release shared library | Enable extracted native libraries. Core 0.2.0 needs a local archive. Starting with 0.2.1, the hook fetches the pinned CPU runtime. |
 
 On Windows, look for build assets in `%LOCALAPPDATA%/omnix/native` or
 `%USERPROFILE%/.cache/omnix/native` when the hook environment omits
@@ -53,7 +53,7 @@ hooks:
 For Windows provide the pinned LiteRT-LM archive as shown, or remove
 `litertlm_archive` and use a populated cache. Set `offline: false` to fetch
 the Windows runtime on a cache miss. For Android ARM64 use API 31+, extracted
-native libraries and a CPU profile. With the 0.2.1 candidate, an explicit
+native libraries and a CPU profile. With 0.2.1, an explicit
 `litertlm_android_archive` wins, followed by an approved runtime in the
 release manifest. Otherwise the hook fetches [Flutter Edge AI native-v0.18.0-h](https://github.com/DenisovAV/flutter_edge_ai/releases/tag/native-v0.18.0-h)
 directly. For a mirror, put `litertlm-android_arm64.tar.gz` next to the
