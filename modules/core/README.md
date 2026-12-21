@@ -30,8 +30,8 @@ test format detection, unsupported configurations, cancellation and teardown.
 
 ## Select runtimes
 
-Neither runtime is included by default. Select at least one in the consuming
-application's build configuration:
+Dart and Flutter default to LiteRT-LM CPU. To include both engines, install
+Rust and the native build tools and configure the consuming app as follows.
 
 ```yaml
 hooks:
@@ -42,7 +42,7 @@ hooks:
 
 Choose `[litertlm]`, `[llamacpp]` or both. Runtime selection controls what is
 built and bundled; a runtime switch cannot add an excluded engine to the binary.
-Invalid, missing and duplicate selections fail explicitly.
+Invalid, empty and duplicate selections fail explicitly.
 
 Rust applications consume `rust` with `default-features = false` and
 the `litertlm` and/or `llamacpp` features. Core calls the upstream native APIs
@@ -244,10 +244,10 @@ compatible local model and runtime inputs; tests without those inputs may skip.
 Model files are not included.
 
 The backend and bridge pin their build dependencies and toolchains in their
-Cargo manifests and toolchain files. Applications need Rust and the target
+Cargo manifests and toolchain files. Source builds need Rust and the target
 platform's compiler tools. Only maintainers changing bridge declarations need
 `flutter_rust_bridge_codegen` version `2.13.0`.
 
 Install [omnix-core](https://crates.io/crates/omnix-core) for Rust or
-[omnix_core](https://pub.dev/packages/omnix_core) for Flutter. See the
-[release record](../../releases/core/0.1.0/) for checksums and tested configurations.
+[omnix_core](https://pub.dev/packages/omnix_core) for Dart or Flutter. See the
+[release record](../../releases/core/0.2.0/) for checksums and tested configurations.

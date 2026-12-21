@@ -1,8 +1,20 @@
 # Shipping native bridges for Dart and Flutter
 
-The published Core 0.1.0 and Storage 0.2.0 packages build their Rust bridges
-from source. Prebuilt bridges are under evaluation for the next releases.
-A source checkout contains no binaries.
+[Core 0.2.0](../releases/core/0.2.0/) ships four verified bridge profiles.
+Each target has a default LiteRT-LM bridge and an alternative including
+model installation. A build uses one of them. Storage 0.2.0 on pub.dev
+still builds from source. Its SQLite binaries are CI candidates only.
+
+| Target | Bridge | Inference runtime |
+| --- | --- | --- |
+| Windows x64 | GitHub Release DLL | The build hook fetches the pinned LiteRT-LM archive and extracts the selected libraries. |
+| Android ARM64, API 31+ | GitHub Release shared library | Supply the pinned local archive via `litertlm_android_archive` and enable extracted native libraries. |
+
+On Windows, look for build assets in `%LOCALAPPDATA%/omnix/native` or
+`%USERPROFILE%/.cache/omnix/native` when the hook environment omits
+`LOCALAPPDATA`. Each folder is named by its SHA-256 digest. Apps bundle
+their selected libraries and do not depend on this cache after deployment.
+Model weights and user data are separate.
 
 ## Consumer contract
 
@@ -65,7 +77,7 @@ explicit switch to source.
 
 ## What happens after installation
 
-1. Once the candidate ships, `dart pub add omnix_core` resolves dependencies
+1. `dart pub add omnix_core` resolves dependencies
    and caches the package with a small checksum manifest. Adding
    Storage is independent. There is no model download during installation.
 2. On `dart run` or a Flutter build, the package hook selects the target
