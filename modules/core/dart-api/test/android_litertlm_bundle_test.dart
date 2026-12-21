@@ -55,6 +55,21 @@ void main() {
     );
   });
 
+  test(
+    'offline CPU mirror rejects an altered archive without fallback',
+    () async {
+      final mirror = await Directory.systemTemp.createTemp('omnix-cpu-mirror-');
+      addTearDown(() => mirror.delete(recursive: true));
+      await File.fromUri(
+        mirror.uri.resolve(androidCpuArchive),
+      ).writeAsBytes([1]);
+      await expectLater(
+        fetchAndroidCpuRuntime(mirror: mirror, offline: true),
+        throwsStateError,
+      );
+    },
+  );
+
   final gpuArchive = Platform.environment['OMNIX_TEST_ANDROID_GPU_ARCHIVE'];
   final interactiveArchive =
       Platform.environment['OMNIX_TEST_ANDROID_INTERACTIVE_ARCHIVE'];
@@ -105,6 +120,29 @@ void main() {
       }
     },
     skip: gpuArchive == null,
+  );
+
+  test(
+    'public ARM64 runtime resolves online and from the verified offline cache',
+    () async {
+      final online = await fetchAndroidCpuRuntime();
+      final cached = await fetchAndroidCpuRuntime(offline: true);
+      expect(cached.path, online.path);
+      final directory = await Directory.systemTemp.createTemp('omnix-cpu-');
+      addTearDown(() => directory.delete(recursive: true));
+      final libraries = await prepareAndroidLiteRtLmBundle(
+        directory.uri,
+        sourceArchive: cached,
+      );
+      expect(libraries.map((lib) => lib.name), androidLiteRtLmLibraries);
+      for (final lib in libraries) {
+        final bytes = await File.fromUri(lib.file).readAsBytes();
+        expect(bytes.take(6), [0x7f, 0x45, 0x4c, 0x46, 2, 1]);
+        expect(bytes.sublist(18, 20), [183, 0]); // ELF EM_AARCH64.
+      }
+    },
+    skip: Platform.environment['OMNIX_VERIFY_ANDROID_DOWNLOAD'] != '1',
+    timeout: const Timeout(Duration(minutes: 4)),
   );
 
   final archiveOverride = Platform.environment['OMNIX_TEST_ANDROID_ARCHIVE'];

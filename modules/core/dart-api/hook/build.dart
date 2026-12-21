@@ -200,13 +200,22 @@ Future<File> _androidCpuAsset(
 ) async {
   final libs = androidLiteRtLmBundleLibraries(backends);
   final index = File.fromUri(input.packageRoot.resolve('native/manifest.json'));
-  if (libs == androidLiteRtLmLibraries && await index.exists()) {
+  if (libs != androidLiteRtLmLibraries) {
+    throw StateError(
+      'Set omnix_core.litertlm_android_archive to a pinned GPU archive.',
+    );
+  }
+  if (await index.exists()) {
     output.dependencies.add(index.uri);
     final manifest =
         jsonDecode(await index.readAsString()) as Map<String, dynamic>;
-    if (manifest['schema'] == 2 &&
-        manifest['package'] == input.packageName &&
-        manifest['android_cpu'] == androidLiteRtLmPrefillSha256) {
+    if (manifest['schema'] != 2 || manifest['package'] != input.packageName) {
+      throw const FormatException('Invalid Core runtime manifest.');
+    }
+    if (manifest.containsKey('android_cpu')) {
+      if (manifest['android_cpu'] != androidLiteRtLmPrefillSha256) {
+        throw const FormatException('Unknown Android CPU runtime pin.');
+      }
       const name = 'litertlm-android-arm64-cpu.tar.gz';
       return acquireAsset(
         url: releaseAsset(
@@ -221,8 +230,8 @@ Future<File> _androidCpuAsset(
       );
     }
   }
-  throw StateError(
-    'No published runtime for this Android profile. Set '
-    'omnix_core.litertlm_android_archive to a pinned local archive.',
+  return fetchAndroidCpuRuntime(
+    mirror: nativeMirror(input),
+    offline: nativeOffline(input),
   );
 }

@@ -1,3 +1,9 @@
+## 0.2.1
+
+- Fetch and verify the Android ARM64 LiteRT-LM CPU runtime during the build.
+  Existing local archive settings take precedence. The public Rust dependency
+  remains at 0.2.0.
+
 ## 0.2.0
 
 - Support standalone Dart and Flutter with a shared native loader.

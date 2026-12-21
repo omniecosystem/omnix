@@ -9,7 +9,7 @@ additional Storage engines still require source builds.
 | Target | Bridge | Inference runtime |
 | --- | --- | --- |
 | Windows x64 | GitHub Release DLL | The build hook fetches the pinned LiteRT-LM archive and extracts the selected libraries. |
-| Android ARM64, API 31+ | GitHub Release shared library | Supply the pinned local archive via `litertlm_android_archive` and enable extracted native libraries. |
+| Android ARM64, API 31+ | GitHub Release shared library | Enable extracted native libraries. Core 0.2.0 needs a local archive. Starting with the 0.2.1 candidate the hook fetches the pinned CPU runtime. |
 
 On Windows, look for build assets in `%LOCALAPPDATA%/omnix/native` or
 `%USERPROFILE%/.cache/omnix/native` when the hook environment omits
@@ -53,10 +53,16 @@ hooks:
 For Windows provide the pinned LiteRT-LM archive as shown, or remove
 `litertlm_archive` and use a populated cache. Set `offline: false` to fetch
 the Windows runtime on a cache miss. For Android ARM64 use API 31+, extracted
-native libraries and `litertlm_android_archive` for a locally supplied
-runtime. The default CI candidates do not redistribute the Android archive.
-For a candidate staged with the approved Android CPU asset, the hook can
-acquire it from the same source as the bridge.
+native libraries and a CPU profile. With the 0.2.1 candidate, an explicit
+`litertlm_android_archive` wins, followed by an approved runtime in the
+release manifest. Otherwise the hook fetches [Flutter Edge AI native-v0.18.0-h](https://github.com/DenisovAV/flutter_edge_ai/releases/tag/native-v0.18.0-h)
+directly. For a mirror, put `litertlm-android_arm64.tar.gz` next to the
+bridge. Its SHA-256 is `d7ed14f761905cfe50bc06e3693e9abf934a96584c869410a78dfaef26080e62`.
+The hook maps `libLiteRtLm.so` to the bridge's `liblitert-lm.so` and
+includes `libGemmaModelConstraintProvider.so` by default. The remaining
+libraries stay out of the app. The upstream build lacks the optional
+prefill-on-init extension. Keep the patched local archive for that API.
+Review third-party notices before shipping the app.
 
 Run `dart pub get` and `dart run` for a CLI, or `flutter pub get` and
 `flutter run` for an app. Supply the model and a writable database path.
@@ -108,7 +114,8 @@ access and no registry publishing credentials.
 Each target builds against Cargo.lock outside the checkout, avoiding the
 contributor patch. For each module, copy the published version and its
 independently verified crates.io checksum into `tool/sdk/dart/<module>-registry.toml`.
-Build each module once
+The Dart version follows its private bridge version. A packaging patch can
+keep the existing public Rust crate pin. Build each module once
 per architecture, sharing compilation between profiles in the job. Registry
 downloads are cached. Compiled outputs are isolated per run.
 
