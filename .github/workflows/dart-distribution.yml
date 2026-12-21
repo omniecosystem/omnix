@@ -55,7 +55,7 @@ jobs:
           path: |
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
-          key: dart-registry-${{ runner.os }}-${{ matrix.module }}-${{ hashFiles(format('modules/{0}/dart-api/rust/Cargo.lock', matrix.module), 'tool/sdk/dart/core-registry.toml') }}
+          key: dart-registry-${{ runner.os }}-${{ matrix.module }}-${{ hashFiles(format('modules/{0}/dart-api/rust/Cargo.lock', matrix.module), format('tool/sdk/dart/{0}-registry.toml', matrix.module)) }}
       - name: Build locked release profiles in a shared target directory
         run: python tool/sdk/dart/build_bridges.py ${{ matrix.module }} ${{ matrix.target }} "${{ runner.temp }}/bridge" "${{ runner.temp }}/native"
       - uses: actions/upload-artifact@v4
