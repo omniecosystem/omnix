@@ -86,6 +86,30 @@ class DistributionTest(unittest.TestCase):
                 self.assertEqual(asset.name, f"{target}-sqlite-{binary.name}")
                 self.assertEqual(asset.read_bytes(), binary.read_bytes())
 
+    def test_core_release_profiles(self):
+        version = tomllib.loads((ROOT / "modules/core/dart-api/rust/Cargo.toml").read_text())["package"]["version"]
+        for target, filename in (TARGETS | APPLE_TARGETS).items():
+            folder = self.root / f"core-{target}"
+            profiles = ["litertlm"] if target in APPLE_TARGETS else ["litertlm", "litertlm+model-installation"]
+            hashes = {}
+            for profile in profiles:
+                key = f"{target}/{profile}"
+                binary = folder / key / filename.format(package="omnix_core")
+                binary.parent.mkdir(parents=True)
+                binary.write_bytes(key.encode())
+                hashes[key] = hashlib.sha256(key.encode()).hexdigest()
+            (folder / "manifest.json").write_text(json.dumps(dict(
+                schema=1, package="omnix_core", version=version, sha256=hashes)))
+        assemble("core", self.root, self.output)
+        self.assertEqual(len(list((self.root / "sdk-assets").iterdir())), 7)
+        path = self.root / "core-ios-arm64/manifest.json"
+        manifest = json.loads(path.read_text())
+        for keys in [{}, {"ios-arm64/litertlm+model-installation": "0" * 64}]:
+            manifest["sha256"] = keys
+            path.write_text(json.dumps(manifest))
+            with self.assertRaisesRegex(ValueError, "profiles"):
+                assemble("core", self.root, self.root / "incomplete")
+
     def test_manifest_only(self):
         assemble("storage", self.root, self.output)
         native = self.output / "native"

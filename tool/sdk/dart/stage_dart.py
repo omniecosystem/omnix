@@ -26,8 +26,15 @@ ANDROID_CPU = "litertlm-android-arm64-cpu.tar.gz"
 ANDROID_SHA = "3e660389486115dd7f7123d1d1593234ef5e8079cc9cde4dcc6b0e2e9f0e0c55"
 
 
-def release_targets(module):
-    return TARGETS | APPLE_TARGETS if module == "storage" else TARGETS
+RELEASE_TARGETS = TARGETS | APPLE_TARGETS
+
+
+def profiles_for(module, target):
+    if target not in RELEASE_TARGETS:
+        raise ValueError(f"Unknown release target: {target}")
+    if module == "core" and target in APPLE_TARGETS:
+        return {"litertlm"}
+    return PROFILES[module]
 
 
 def copy_verified(source, output, checksum):
@@ -50,12 +57,11 @@ def copy_bridges(module, bundle, destination, assets, android_runtime):
         raise ValueError("An empty bundle cannot supply a prebuilt SDK")
     native = destination / "native"
     native.mkdir()
-    supported = release_targets(module)
     for key, checksum in manifest["sha256"].items():
         target, profile = key.split("/")
-        if target not in supported or profile not in PROFILES[module]:
+        if profile not in profiles_for(module, target):
             raise ValueError(f"Unsupported bridge configuration {key}")
-        relative = Path(key) / supported[target].format(package=package)
+        relative = Path(key) / RELEASE_TARGETS[target].format(package=package)
         source = bundle / relative
         if not source.resolve().is_relative_to(bundle.resolve()):
             raise ValueError(f"Invalid input path {source}")
@@ -109,11 +115,11 @@ def assemble(module, artifacts, output, android_runtime=None):
     with tempfile.TemporaryDirectory() as tmp:
         bundle = Path(tmp)
         merged = None
-        for target in release_targets(module):
+        for target in RELEASE_TARGETS:
             source = artifacts / f"{module}-{target}"
             manifest = json.loads((source / "manifest.json").read_text(encoding="utf8"))
             hashes = manifest.pop("sha256")
-            if set(hashes) != {f"{target}/{profile}" for profile in PROFILES[module]}:
+            if set(hashes) != {f"{target}/{profile}" for profile in profiles_for(module, target)}:
                 raise ValueError(f"Incomplete or unexpected profiles for {module} {target}")
             if merged is None:
                 merged = dict(manifest, sha256={})

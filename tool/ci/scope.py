@@ -43,7 +43,7 @@ def plan(paths):
         if not path.startswith("modules/core/dart-api/"):
             core_only = False
         if path.startswith(("tool/sdk/dart/", "tool/sdk/apple/")) or path in {
-            ".github/workflows/dart-distribution.yml", ".github/workflows/apple-storage.yml"
+            ".github/workflows/dart-distribution.yml", ".github/workflows/apple-distribution.yml"
         }:
             continue
         if path == "dart-api/hook/build.dart":

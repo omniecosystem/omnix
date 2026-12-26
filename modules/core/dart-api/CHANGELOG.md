@@ -1,3 +1,9 @@
+## 0.3.0
+
+- Run local LiteRT-LM CPU text conversations on Apple Silicon with macOS 14 or later and on ARM64 iOS targets. Apple builds require the prebuilt Flutter profile.
+- Select separate verified iOS device and simulator binaries automatically. Physical iPhone inference is pending hardware validation.
+- Keep model installation and alternative runtimes on their existing supported platforms.
+
 ## 0.2.2
 
 - Re-import an external model from its new location when the original

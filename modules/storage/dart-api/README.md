@@ -8,7 +8,9 @@ In a Dart 3.12.2+ project, add the published package with
 `dart pub add omnix_storage`. For Flutter, use `flutter pub add omnix_storage`.
 
 Starting with 0.3.0, the default SQLite profile uses a precompiled native
-bridge on Windows x64 and Android ARM64 (API 31+). The first build fetches
+bridge on Windows x64 and Android ARM64 (API 31+). Version 0.4.0 adds
+Flutter builds for Apple Silicon macOS and ARM64 iOS devices and simulators.
+The first build fetches
 the matching library, verifies its SHA-256 digest and caches it. No Rust
 toolchain is needed for this profile. Your application supplies the database
 path and schema. The package does not import or migrate existing data.

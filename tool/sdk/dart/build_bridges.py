@@ -12,7 +12,7 @@ import shutil
 import subprocess
 import tomllib
 
-from stage_dart import APPLE_TARGETS, PROFILES, ROOT, TARGETS
+from stage_dart import APPLE_TARGETS, PROFILES, RELEASE_TARGETS, ROOT, profiles_for
 
 TRIPLES = {"windows-x64": "x86_64-pc-windows-msvc", "android-arm64": "aarch64-linux-android"}
 TRIPLES.update({
@@ -89,18 +89,19 @@ def verify_android(binary):
 def build(module, target, work, output):
     if work.resolve().is_relative_to(ROOT) or output.exists():
         raise ValueError("Use a separate build directory and fresh output")
-    if target in APPLE_TARGETS and module != "storage":
-        raise ValueError("Apple qualification currently covers SQLite only")
     channel, version = prepare(module, work)
     triple = TRIPLES[target]
     package = f"omnix_{module}"
-    name = (TARGETS | APPLE_TARGETS)[target].format(package=package)
+    name = RELEASE_TARGETS[target].format(package=package)
     hashes = {}
-    for profile in sorted(PROFILES[module]):
+    env = environment(target)
+    if module == "core" and target == "macos-arm64":
+        env["MACOSX_DEPLOYMENT_TARGET"] = "14.0"
+    for profile in sorted(profiles_for(module, target)):
         subprocess.run(["cargo", f"+{channel}", "build", "--release", "--locked",
                         "--target", triple, "--target-dir", str(work / "target"),
                         "--no-default-features", "--features", profile.replace("+", ",")],
-                       cwd=work, env=environment(target), check=True)
+                       cwd=work, env=env, check=True)
         key = f"{target}/{profile}"
         destination = output / key / name
         destination.parent.mkdir(parents=True)

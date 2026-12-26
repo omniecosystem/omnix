@@ -8,7 +8,11 @@ on:
       - 'tool/sdk/dart/**'
       - 'tool/ci/scope.py'
       - 'modules/core/dart-api/rust/Cargo.*'
-      - '.github/workflows/apple-storage.yml'
+      - '.github/workflows/apple-distribution.yml'
+      - 'modules/core/tool/apple/**'
+      - 'modules/core/dart-api/tool/src/apple_litertlm_bundle.dart'
+      - 'modules/core/dart-api/tool/src/target_support.dart'
+      - 'modules/core/dart-api/rust/src/api/core.rs'
       - 'tool/sdk/apple/**'
       - 'modules/storage/dart-api/**'
       - '!modules/storage/dart-api/**/*.md'
@@ -86,16 +90,14 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-  apple-storage:
+  apple:
     needs: scope
-    if: needs.scope.outputs.core_only != 'true'
-    uses: ./.github/workflows/apple-storage.yml
+    uses: ./.github/workflows/apple-distribution.yml
+    with:
+      core_only: ${{ needs.scope.outputs.core_only == 'true' }}
 
   packages:
-    needs: [scope, bridges, apple-storage]
-    if: >-
-      !cancelled() && needs.scope.result == 'success' && needs.bridges.result == 'success' &&
-      (needs.scope.outputs.core_only == 'true' || needs.apple-storage.result == 'success')
+    needs: [scope, bridges, apple]
     runs-on: windows-2022
     timeout-minutes: 12
     steps:

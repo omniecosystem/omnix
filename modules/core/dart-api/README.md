@@ -5,6 +5,21 @@ model header, selects a compiled runtime and manages native handles. Your app
 controls the UI, model acquisition and where conversation history is stored.
 No OmniAsk installation or account is required.
 
+## Flutter on Apple Silicon
+
+Run `flutter pub add omnix_core` and use the text conversation API below.
+The default ARM64 Flutter build retrieves the verified bridge and LiteRT-LM
+CPU runtime. Supply a trusted local model and a writable cache directory.
+Use macOS 14+ or an ARM64 iOS target with deployment target 13.0 or higher
+(and the minimum required by your Flutter SDK). Test on a physical iPhone
+before shipping. The simulator cannot establish a phone's memory budget.
+
+The Apple profile supports CPU text chat. Leave installation, embeddings,
+custom backend selection and llama.cpp disabled. The build hook requires
+a prebuilt bridge. For offline builds, the native mirror must include
+the bridge and the matching `litertlm-macos_arm64.tar.gz`,
+`litertlm-ios_arm64.tar.gz` or `litertlm-ios_sim_arm64.tar.gz` archive.
+
 ## Start on Windows x64
 
 Use Dart 3.12.2 or later. For a published release, run `dart pub add omnix_core`
