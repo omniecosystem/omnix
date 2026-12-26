@@ -2,15 +2,7 @@ name: Apple SQLite
 
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - '.github/workflows/apple-storage.yml'
-      - 'tool/sdk/apple/**'
-      - 'tool/sdk/dart/build_bridges.py'
-      - 'tool/sdk/dart/stage_dart.py'
-      - 'tool/sdk/dart/storage-registry.toml'
-      - 'modules/storage/dart-api/**'
-      - '!modules/storage/dart-api/**/*.md'
+  workflow_call:
 
 permissions:
   contents: read
