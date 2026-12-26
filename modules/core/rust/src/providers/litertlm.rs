@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! Opt-in conversation adapter for the LiteRT-LM C ABI.
-//! Windows pins v0.17.1; Android v0.18 preserves this conversation API.
+//! Windows pins v0.17.1; Android and Apple v0.18 preserve this conversation API.
 //! Media encoders and accelerators require compatible models and native binaries.
 //! All engine/conversation calls run on one owning thread. No raw native pointer
 //! is sent between threads, and the library outlives every native allocation.
@@ -220,7 +220,8 @@ impl<T> Drop for Resource<T> {
     }
 }
 
-/// LiteRT-LM provider for Windows and Android with explicit encoder/backend selection.
+/// LiteRT-LM provider with explicit encoder/backend selection.
+/// Apple ARM64 requires a host-provided library and is experimental.
 /// Runtime initialization validates the selected model and native configuration.
 pub struct LiteRtLmProvider {
     api: Arc<Api>,
@@ -289,7 +290,7 @@ impl LiteRtLmProvider {
     /// # Safety
     /// The caller must verify this library and its dependencies are trusted and
     /// implement the pinned platform's compatible LiteRT-LM C ABI (v0.17.1 on
-    /// Windows, v0.18.0 on Android). Loading arbitrary or ABI-incompatible
+    /// Windows, v0.18.0 on Android and Apple ARM64). Loading arbitrary or ABI-incompatible
     /// native code can execute malicious code or cause undefined behavior.
     pub unsafe fn from_library(path: &Path, context_tokens: u32) -> Result<Self, CoreError> {
         Self::from_library_with_modalities(path, context_tokens, [InputModality::Text].into())
@@ -643,6 +644,10 @@ fn current_platform() -> Result<TargetPlatform, CoreError> {
         Ok(TargetPlatform::Windows)
     } else if cfg!(target_os = "android") {
         Ok(TargetPlatform::Android)
+    } else if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
+        Ok(TargetPlatform::Macos)
+    } else if cfg!(all(target_os = "ios", target_arch = "aarch64")) {
+        Ok(TargetPlatform::Ios)
     } else {
         Err(CoreError::NoCompatibleProvider)
     }

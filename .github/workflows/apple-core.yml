@@ -1,0 +1,64 @@
+name: Apple Core
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/apple-core.yml'
+      - 'modules/core/tool/verify_apple_chat.sh'
+      - 'modules/core/rust/src/providers/litertlm*'
+      - 'modules/core/rust/src/providers/litertlm/**'
+      - 'modules/core/rust/examples/litertlm_chat.rs'
+      - 'modules/core/rust/Cargo.*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apple-core-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  runtime:
+    name: ${{ matrix.check }}
+    runs-on: macos-15
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            check: macOS Gemma CPU conversation
+          - target: aarch64-apple-ios-sim
+            check: iOS Simulator compile only
+          - target: aarch64-apple-ios
+            check: iPhone compile only
+    defaults:
+      run:
+        working-directory: modules/core/rust
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install only the selected target
+        run: |
+          test "$(uname -m)" = arm64
+          channel=$(awk -F'"' '/^channel = / {print $2}' rust-toolchain.toml)
+          rustup toolchain install "$channel" --profile minimal --target "$TARGET"
+          echo "RUSTUP_TOOLCHAIN=$channel" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            modules/core/rust/target
+          key: apple-core-v1-${{ matrix.target }}-${{ hashFiles('modules/core/rust/Cargo.lock', 'modules/core/rust/rust-toolchain.toml') }}
+      - name: Compile Core with LiteRT-LM
+        run: cargo build --locked --target "$TARGET" --features litertlm --lib
+      - name: Run a real two-turn conversation
+        if: matrix.target == 'aarch64-apple-darwin'
+        run: |
+          cargo build --locked --target "$TARGET" --features litertlm --example litertlm_chat
+          bash "$GITHUB_WORKSPACE/modules/core/tool/verify_apple_chat.sh" "$PWD/target/$TARGET/debug/examples/litertlm_chat"
