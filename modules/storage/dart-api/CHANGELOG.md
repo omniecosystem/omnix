@@ -1,3 +1,8 @@
+## 0.4.0
+
+- Add precompiled SQLite libraries for Apple Silicon Macs, ARM64 iPhones and Apple Silicon iOS simulators.
+- Preserve the SQLite schema and existing Rust API. This release aligns the Rust and Dart versions.
+
 ## 0.3.0
 
 - Use SQLite by default in standalone Dart and Flutter applications.
