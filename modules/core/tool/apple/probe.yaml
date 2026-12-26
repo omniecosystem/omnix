@@ -1,0 +1,23 @@
+name: core_probe
+publish_to: none
+environment:
+  sdk: ^3.12.2
+dependencies:
+  flutter:
+    sdk: flutter
+  omnix_core:
+    path: ../omnix_core
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+hooks:
+  user_defines:
+    omnix_core:
+      bridge: prebuilt
+      offline: true
+      native_dir: ../mirror
+flutter:
+  assets:
+    - gemma.litertlm

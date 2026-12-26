@@ -9,6 +9,7 @@ import 'package:flutter_rust_bridge_hooks/flutter_rust_bridge_hooks.dart';
 import 'package:code_assets/code_assets.dart';
 import '../tool/src/litertlm_bundle.dart';
 import '../tool/src/runtime_selection.dart';
+import '../tool/src/apple_litertlm_bundle.dart';
 import '../tool/src/windows_crt.dart';
 import '../tool/src/embedding_engine_bundle.dart';
 import '../tool/src/target_support.dart';
@@ -68,6 +69,23 @@ void main(List<String> args) async {
     final embeddingEngine = defines['embedding_engine'];
     if (embeddingEngine != null && embeddingEngine is! bool) {
       throw ArgumentError('omnix_core.embedding_engine must be a boolean.');
+    }
+    final os = input.config.code.targetOS;
+    if (os == OS.macOS || os == OS.iOS) {
+      if (embeddingEngine == true ||
+          installation == true ||
+          defines['litertlm_backends'] != null ||
+          !includeLiteRtLmAssets(defines['litertlm_assets']) ||
+          defines['litertlm_constraint_assets'] == 'external') {
+        throw UnsupportedError(
+          'Apple qualification covers bundled CPU text chat only.',
+        );
+      }
+      if (!await bundlePrebuiltBridge(input, output, features)) {
+        throw UnsupportedError('Apple requires a staged ARM64 Core bridge.');
+      }
+      await bundleAppleRuntime(input, output);
+      return;
     }
     if (embeddingEngine == true) {
       if (!features.contains('litertlm')) {

@@ -96,6 +96,12 @@ pub fn core_supported_platforms() -> Vec<String> {
         vec!["windows".into()]
     } else if cfg!(all(target_os = "android", feature = "litertlm")) {
         vec!["android".into()]
+    } else if cfg!(all(
+        target_arch = "aarch64",
+        feature = "litertlm",
+        any(target_os = "macos", target_os = "ios")
+    )) {
+        vec![std::env::consts::OS.into()]
     } else {
         vec![]
     }
