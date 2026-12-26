@@ -22,6 +22,10 @@ case "$target" in
     unset OMNIX_LITERTLM_LIBRARY
     export OMNIX_LITERTLM_BACKEND=cpu
     command=("$example")
+    contents="$work/Probe.app/Contents"
+    runtime="$profile/examples"
+    binary="$contents/MacOS/local_chat"
+    local_chat=("$binary")
     ;;
   aarch64-apple-ios-sim)
     # Run an iOS executable under CoreSimulator. This checks the Rust API
@@ -37,6 +41,10 @@ print(next(d["udid"] for runtime in reversed(list(devices)) if ".iOS-" in runtim
     export SIMCTL_CHILD_OMNIX_LITERTLM_LIBRARY="$profile/omnix-ios-runtime/libLiteRtLm.dylib"
     export SIMCTL_CHILD_OMNIX_LITERTLM_CACHE_DIR="$work"
     command=(xcrun simctl spawn "$simulator" "$example")
+    contents="$work/Probe.app"
+    runtime="$profile/omnix-ios-runtime"
+    binary="$contents/local_chat"
+    local_chat=(xcrun simctl spawn "$simulator" "$binary")
     ;;
   *) echo "Unsupported chat target: $target" >&2; exit 1 ;;
 esac
@@ -52,3 +60,16 @@ grep -F 'Selected backend: Cpu' result.txt
 grep -Ei '^Turn 1: .*Paris' result.txt
 grep -Ei '^Turn 2: .*France' result.txt
 grep -F 'Conversation and engine released.' result.txt
+
+# Exercise app-relative lookup with the original @loader_path dependency.
+# This directory fixture does not test framework rewriting or signing.
+framework="$contents/Frameworks/LiteRtLm.framework"
+mkdir -p "$framework" "$(dirname "$binary")"
+cp "$profile/examples/local_chat" "$binary"
+cp "$runtime/libLiteRtLm.dylib" "$framework/LiteRtLm"
+cp "$runtime/libGemmaModelConstraintProvider.dylib" "$framework/"
+unset SIMCTL_CHILD_OMNIX_LITERTLM_LIBRARY
+"${local_chat[@]}" "$PWD/gemma.litertlm" \
+  'What is the capital of France? Reply with the city name only.' | tee local.txt
+grep -Ei '^Turn 1: .*Paris' local.txt
+grep -F 'Conversation and engine released.' local.txt

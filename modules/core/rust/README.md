@@ -35,7 +35,8 @@ fn ask(path: &Path, question: &str) -> Result<String, CoreError> {
 }
 ```
 
-Keep the conversation open for follow-up questions. For explicit accelerator
+Try the [local chat example](https://github.com/omniecosystem/omnix/blob/main/modules/core/rust/examples/local_chat.rs)
+with a model and one or more questions. Keep the conversation open for follow-up questions. For explicit accelerator
 configuration see the [LiteRT-LM example](https://github.com/omniecosystem/omnix/blob/main/modules/core/rust/examples/litertlm_chat.rs).
 Hosts can register a [custom provider](https://github.com/omniecosystem/omnix/blob/main/modules/core/rust/tests/custom_provider.rs)
 for a recognized format with `RuntimeRegistry`.
@@ -80,8 +81,9 @@ build, set `OMNIX_CORE_LITERTLM_ARCHIVE` to the exact pinned archive.
 
 For ARM64 iOS builds, Cargo stages the device or simulator libraries under
 `target/<triple>/<profile>/omnix-ios-runtime/`. The host application still
-needs to embed and sign the appropriate frameworks and supply the runtime
-path. This staging step alone does not enable inference in an iPhone app.
+needs to embed and sign the appropriate frameworks. The bundled loader looks
+for `Frameworks/LiteRtLm.framework/LiteRtLm` inside the iOS app or under
+`Contents` in a macOS app. This staging step alone does not enable inference in an iPhone app.
 
 A host that supplies its own verified native packaging can set
 `OMNIX_CORE_LITERTLM_HOST_PACKAGING` to bypass Cargo's acquisition step.

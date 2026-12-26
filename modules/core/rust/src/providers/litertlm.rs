@@ -639,20 +639,6 @@ fn cache_directory(directory: &Path) -> Result<CString, CoreError> {
         .map_err(|_| CoreError::InvalidModelPath)
 }
 
-fn current_platform() -> Result<TargetPlatform, CoreError> {
-    if cfg!(target_os = "windows") {
-        Ok(TargetPlatform::Windows)
-    } else if cfg!(target_os = "android") {
-        Ok(TargetPlatform::Android)
-    } else if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
-        Ok(TargetPlatform::Macos)
-    } else if cfg!(all(target_os = "ios", target_arch = "aarch64")) {
-        Ok(TargetPlatform::Ios)
-    } else {
-        Err(CoreError::NoCompatibleProvider)
-    }
-}
-
 #[derive(Clone, Copy)]
 enum OpenPreparation {
     Eager,

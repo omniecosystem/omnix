@@ -72,13 +72,7 @@ impl LocalModels {
         options: LocalModelOptions,
         library: Option<&Path>,
     ) -> Result<Box<dyn LoadedModel>, CoreError> {
-        let platform = if cfg!(target_os = "windows") {
-            TargetPlatform::Windows
-        } else if cfg!(target_os = "android") {
-            TargetPlatform::Android
-        } else {
-            return Err(CoreError::NoCompatibleProvider);
-        };
+        let platform = current_platform()?;
         let mut request = ModelRequest::for_text_file(path, platform)?;
         if options.images {
             request.input_modalities.insert(InputModality::Image);
