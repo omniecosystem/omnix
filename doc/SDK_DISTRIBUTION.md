@@ -1,6 +1,6 @@
 # Shipping native bridges for Dart and Flutter
 
-[Dart Core 0.2.1](../releases/core/0.2.1/) ships four verified bridge profiles.
+[Dart Core 0.2.2](../releases/core/0.2.2/) ships four verified bridge profiles.
 Each target has a default LiteRT-LM bridge and an alternative including
 model installation. A build uses one of them. [Storage 0.3.0](../releases/storage/0.3.0/)
 ships a prebuilt SQLite bridge for each target. Storage 0.2.0 and
@@ -53,7 +53,7 @@ hooks:
 For Windows provide the pinned LiteRT-LM archive as shown, or remove
 `litertlm_archive` and use a populated cache. Set `offline: false` to fetch
 the Windows runtime on a cache miss. For Android ARM64 use API 31+, extracted
-native libraries and a CPU profile. With 0.2.1, an explicit
+native libraries and a CPU profile. From 0.2.1 onward, an explicit
 `litertlm_android_archive` wins, followed by an approved runtime in the
 release manifest. Otherwise the hook fetches [Flutter Edge AI native-v0.18.0-h](https://github.com/DenisovAV/flutter_edge_ai/releases/tag/native-v0.18.0-h)
 directly. For a mirror, put `litertlm-android_arm64.tar.gz` next to the
