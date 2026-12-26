@@ -250,4 +250,4 @@ platform's compiler tools. Only maintainers changing bridge declarations need
 
 Install [omnix-core](https://crates.io/crates/omnix-core) for Rust or
 [omnix_core](https://pub.dev/packages/omnix_core) for Dart or Flutter. See the
-[release record](../../releases/core/0.2.1/) for checksums and tested configurations.
+[release record](../../releases/core/0.2.2/) for checksums and tested configurations.

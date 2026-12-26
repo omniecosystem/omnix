@@ -34,7 +34,7 @@ ARM64. Download a compatible local model. The samples use
 (2.59 GB). The [SDK installation guide](tool/sdk/README.md) covers checksums,
 toolchains, and how the sample builds fetch and verify the pinned runtime.
 
-For source integrations, pin a Git tag or exact revision. See the [Core release record](releases/core/0.2.1/) for registry checksums. The older pub.dev `omnix` package
+For source integrations, pin a Git tag or exact revision. See the [Core release record](releases/core/0.2.2/) for registry checksums. The older pub.dev `omnix` package
 predates this implementation.
 
 ## Modules
