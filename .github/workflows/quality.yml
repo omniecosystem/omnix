@@ -53,47 +53,8 @@ jobs:
               if path and "vendor" not in Path(path).parts:
                   validate(Path(path), tomllib.loads(Path(path).read_text(encoding="utf8")))
       - id: plan
-        shell: python
-        run: |
-          import json, os, subprocess
-
-          modules = {"core", "omnix_nexus", "storage"}
-          selected = set()
-          full = True
-          host = False
-          # Compare the PR merge tree to its base parent. Include both sides of renames.
-          if os.environ["GITHUB_EVENT_NAME"] == "pull_request":
-              def git(*args):
-                  return subprocess.check_output(["git", *args])
-
-              parents = git("rev-list", "--parents", "-1", "HEAD").split()
-              if len(parents) == 3:
-                  paths = git("diff", "--no-renames", "--name-only", "-z", "HEAD^1", "HEAD")
-                  full = False
-                  for path in paths.decode(errors="replace").split("\0"):
-                      if not path or path.endswith(".md") or path.startswith("website/"):
-                          continue
-                      if (path.startswith("tool/sdk/dart/")
-                              or path == ".github/workflows/dart-distribution.yml"):
-                          continue
-                      if path == "dart-api/hook/build.dart":
-                          host = True
-                          continue
-                      parts = path.split("/")
-                      if (len(parts) < 4 or parts[0] != "modules"
-                              or parts[1] not in modules or parts[2] != "dart-api"):
-                          full = True
-                          break
-                      selected.add(parts[1])
-                      # The umbrella build hook also imports Core and Storage helpers.
-                      if parts[1] != "omnix_nexus" and parts[3] in {"hook", "tool"}:
-                          host = True
-
-          full = full or not selected
-          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-              print("modules=" + json.dumps(sorted(modules if full else selected)), file=output)
-              print("full=" + json.dumps(full), file=output)
-              print("host=" + json.dumps(full or host), file=output)
+        run: python tool/ci/scope.py
+      - run: python -m unittest discover -s tool/ci
 
   dart:
     runs-on: ubuntu-latest
@@ -166,16 +127,27 @@ jobs:
       - run: dart pub get
         working-directory: dart-api
       - run: cargo test --locked --manifest-path modules/omnix_workflow/rust/backend/Cargo.toml
+        if: needs.scope.outputs.full == 'true'
       - run: cargo test --locked --manifest-path modules/omnix_workflow/rust/backend/Cargo.toml --features sqlite
+        if: needs.scope.outputs.full == 'true'
       - run: cargo fmt --manifest-path modules/omnix_agent/rust/backend/Cargo.toml -- --check
+        if: needs.scope.outputs.full == 'true'
       - run: cargo clippy --manifest-path modules/omnix_agent/rust/backend/Cargo.toml --all-targets --features litertlm -- -D warnings
+        if: needs.scope.outputs.full == 'true'
       - run: cargo test --manifest-path modules/omnix_agent/rust/backend/Cargo.toml --features litertlm
+        if: needs.scope.outputs.full == 'true'
       - run: cargo test --locked --manifest-path modules/storage/rust/Cargo.toml --no-default-features --features sqlite
+        if: needs.scope.outputs.full == 'true'
       - run: cargo test --locked --manifest-path modules/storage/rust/Cargo.toml --all-features
+        if: needs.scope.outputs.full == 'true'
       - run: cargo clippy --manifest-path rust/Cargo.toml --lib --no-default-features --features core-litertlm,workflow-local,native-host -- -D warnings
+        if: needs.scope.outputs.full == 'true'
       - run: cargo test --manifest-path rust/Cargo.toml --lib --no-default-features --features core-litertlm,workflow-local,native-host
+        if: needs.scope.outputs.full == 'true'
       - run: cargo test --manifest-path dart-api/Cargo.toml --lib --no-default-features --features core-litertlm,workflow-local
+        if: needs.scope.outputs.full == 'true'
       - name: Compile the Windows C adapters
+        if: needs.scope.outputs.full == 'true'
         run: |
           cargo check --locked --manifest-path modules/core/c-api/Cargo.toml
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -208,6 +180,7 @@ jobs:
 
   modules:
     needs: scope
+    if: needs.scope.outputs.modules != '[]'
     runs-on: ${{ matrix.module == 'core' && 'windows-latest' || 'ubuntu-latest' }}
     strategy:
       fail-fast: false

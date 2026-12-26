@@ -1,6 +1,6 @@
 # Copyright 2026 The Omnix Authors
 # SPDX-License-Identifier: Apache-2.0
-"""Verify both staged SDKs in one standalone Dart process on Windows."""
+"""Verify staged SDKs in one standalone Dart process on Windows."""
 
 import argparse
 import json
@@ -10,6 +10,15 @@ import shutil
 import subprocess
 
 from stage_dart import PROFILES, assemble
+
+CORE_CONSUMER = """
+import 'package:omnix_core/omnix_core.dart';
+
+Future<void> main() async {
+  final platforms = await OmnixCore().supportedPlatforms();
+  if (!platforms.contains('windows')) throw StateError('Missing Windows Core');
+}
+"""
 
 CONSUMER = """
 import 'dart:io';
@@ -33,7 +42,8 @@ Future<void> main() async {
 """
 
 
-def verify(inputs, output, windows_runtime=None):
+def verify(inputs, output, windows_runtime=None, *, core_only=False):
+    modules = ("core",) if core_only else PROFILES
     output.mkdir(parents=True)
     # Prevent an accidental source fallback from passing on a provisioned runner.
     env = os.environ.copy()
@@ -54,22 +64,23 @@ def verify(inputs, output, windows_runtime=None):
     app = output / "consumer"
     app.mkdir()
     (app / "pubspec.yaml").write_text("name: verify_sdk\nenvironment:\n  sdk: ^3.12.2\n")
-    (app / "main.dart").write_text(CONSUMER)
-    for module in PROFILES:
+    (app / "main.dart").write_text(CORE_CONSUMER if core_only else CONSUMER)
+    for module in modules:
         package = f"omnix_{module}"
         sdk = output / package
         assemble(module, inputs, sdk)
         # Archive only clean inputs, before pub creates caches and locks.
-        shutil.make_archive(str(sdk), "zip", output, package)
-        assets = sdk.with_name(package + "-assets")
-        shutil.make_archive(str(assets), "zip", assets)
+        if not core_only:
+            shutil.make_archive(str(sdk), "zip", output, package)
+            assets = sdk.with_name(package + "-assets")
+            shutil.make_archive(str(assets), "zip", assets)
         run(sdk, "pub", "publish", "--dry-run")
         run(app, "pub", "add", package, "--path", str(sdk))
     # Release URLs become live only after review. Exercise the same pins
     # against the per-module asset sets built by this run.
     with (app / "pubspec.yaml").open("a", encoding="utf8") as spec:
         spec.write("\nhooks:\n  user_defines:\n")
-        for module in PROFILES:
+        for module in modules:
             spec.write(f"    omnix_{module}:\n      native_dir: ../omnix_{module}-assets\n")
             if windows_runtime:
                 spec.write("      offline: true\n")
@@ -85,5 +96,6 @@ if __name__ == "__main__":
     parser.add_argument("inputs", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--windows-runtime", type=Path, help="Local pinned archive for offline hooks")
+    parser.add_argument("--core-only", action="store_true", help="Check Core without preparing a release")
     args = parser.parse_args()
-    verify(args.inputs.resolve(), args.output.resolve(), args.windows_runtime)
+    verify(args.inputs.resolve(), args.output.resolve(), args.windows_runtime, core_only=args.core_only)
