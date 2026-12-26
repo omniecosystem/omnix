@@ -8,7 +8,6 @@ import subprocess
 from pathlib import Path
 
 MODULES = {"core", "omnix_nexus", "storage"}
-APPLE_PROBE = ".github/workflows/flutter-apple-core.yml"
 
 
 def git(*args):
@@ -31,39 +30,32 @@ def changed_paths():
 
 
 def plan(paths):
-    full = not paths
-    selected = set()
-    host = False
-    core_only = bool(paths)
-    for path in paths or []:
-        if path.endswith(".md") or path.startswith("website/"):
-            continue
-        if path == APPLE_PROBE or path.startswith("modules/core/tool/apple/"):
-            continue
-        if not path.startswith("modules/core/dart-api/"):
-            core_only = False
-        if path.startswith(("tool/sdk/dart/", "tool/sdk/apple/")) or path in {
-            ".github/workflows/dart-distribution.yml", ".github/workflows/apple-distribution.yml"
-        }:
-            continue
-        if path == "dart-api/hook/build.dart":
-            host = True
-            continue
-        parts = path.split("/")
-        if (len(parts) >= 4 and parts[0] == "modules" and
-                parts[1] in MODULES and parts[2] == "dart-api"):
-            selected.add(parts[1])
-            # The umbrella hook imports shared module helpers.
-            if parts[1] != "omnix_nexus" and parts[3] == "tool":
-                host = True
-        else:
-            full = True
-    return dict(full=full, host=full or host,
-                modules=sorted(MODULES if full else selected),
-                core_only=core_only and selected == {"core"})
+    """Limit isolated platform edits. Always assemble the complete trusted release."""
+    if not paths:
+        return dict(mode="all", core_only=False)
+    changes = [p for p in paths if not p.endswith(".md") and not p.startswith("website/")]
+    if all(p.startswith("tool/ci/") or p in {
+        ".github/workflows/quality.yml", ".github/workflows/dart-distribution.yml"
+    } for p in changes):
+        return dict(mode="policy", core_only=False)
+
+    core = "modules/core/dart-api/"
+    android = core + "tool/src/android_litertlm_bundle.dart"
+    apple = core + "tool/src/apple_litertlm_bundle.dart"
+    if all(p == android for p in changes):
+        return dict(mode="android", core_only=True)
+    if all(p == apple or p.startswith("modules/core/tool/apple/") for p in changes):
+        return dict(mode="apple", core_only=True)
+    if all(p.startswith("tool/sdk/apple/") or p == ".github/workflows/apple-distribution.yml"
+           for p in changes):
+        return dict(mode="apple", core_only=False)
+    return dict(mode="all", core_only=all(p.startswith((core, "modules/core/tool/apple/"))
+                                          for p in changes))
 
 
 if __name__ == "__main__":
+    result = plan(changed_paths())
+    print("Distribution plan", result)
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf8") as output:
-        for key, value in plan(changed_paths()).items():
+        for key, value in result.items():
             print(f"{key}={json.dumps(value)}", file=output)
