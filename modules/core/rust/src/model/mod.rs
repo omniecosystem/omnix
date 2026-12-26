@@ -51,6 +51,21 @@ pub enum TargetPlatform {
     Web,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn current_platform() -> Result<TargetPlatform, CoreError> {
+    if cfg!(target_os = "windows") {
+        Ok(TargetPlatform::Windows)
+    } else if cfg!(target_os = "android") {
+        Ok(TargetPlatform::Android)
+    } else if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
+        Ok(TargetPlatform::Macos)
+    } else if cfg!(all(target_os = "ios", target_arch = "aarch64")) {
+        Ok(TargetPlatform::Ios)
+    } else {
+        Err(CoreError::NoCompatibleProvider)
+    }
+}
+
 /// Requirements for one model use. Actual file-format probing belongs to the
 /// backend; a declared format never substitutes for validating the artifact.
 #[derive(Debug, Clone)]

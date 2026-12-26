@@ -66,12 +66,15 @@ pub(crate) fn litertlm_path() -> Result<String, String> {
         }
         Ok(path.to_string_lossy().into_owned())
     }
-    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    #[cfg(all(any(target_os = "macos", target_os = "ios"), target_arch = "aarch64"))]
     {
         let executable = std::env::current_exe().map_err(|e| e.to_string())?;
-        let library = executable.with_file_name("libLiteRtLm.dylib");
+        let library = apple_runtime(&executable, cfg!(target_os = "ios"))?;
         if !library.is_file() {
-            return Err("Missing libLiteRtLm.dylib beside the executable".into());
+            return Err(format!(
+                "Missing LiteRT-LM runtime at {}",
+                library.display()
+            ));
         }
         library
             .into_os_string()
@@ -81,7 +84,7 @@ pub(crate) fn litertlm_path() -> Result<String, String> {
     #[cfg(not(any(
         windows,
         target_os = "android",
-        all(target_os = "macos", target_arch = "aarch64")
+        all(any(target_os = "macos", target_os = "ios"), target_arch = "aarch64")
     )))]
     Err("This target requires a host-provided LiteRT-LM library".into())
 }
@@ -93,4 +96,49 @@ pub(crate) fn embedding_path() -> Result<std::path::PathBuf, String> {
     return Ok(chat.with_file_name("litert-lm.dll"));
     #[cfg(not(windows))]
     Ok(chat)
+}
+
+#[cfg(any(test, target_os = "macos", target_os = "ios"))]
+fn apple_runtime(executable: &std::path::Path, ios: bool) -> Result<std::path::PathBuf, String> {
+    let directory = executable.parent().ok_or("Missing executable directory")?;
+    let framework = "Frameworks/LiteRtLm.framework/LiteRtLm";
+    if ios {
+        return Ok(directory.join(framework));
+    }
+    // An app bundle must resolve its embedded framework, never a loose dylib.
+    if directory.ends_with("Contents/MacOS") {
+        return Ok(directory
+            .parent()
+            .ok_or("Missing app contents")?
+            .join(framework));
+    }
+    Ok(directory.join("libLiteRtLm.dylib"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::apple_runtime;
+    use std::path::Path;
+
+    #[test]
+    fn apple_runtime_follows_the_host_layout() {
+        for (executable, ios, expected) in [
+            (
+                "Runner.app/Runner",
+                true,
+                "Runner.app/Frameworks/LiteRtLm.framework/LiteRtLm",
+            ),
+            (
+                "Runner.app/Contents/MacOS/Runner",
+                false,
+                "Runner.app/Contents/Frameworks/LiteRtLm.framework/LiteRtLm",
+            ),
+            ("bin/chat", false, "bin/libLiteRtLm.dylib"),
+        ] {
+            assert_eq!(
+                apple_runtime(Path::new(executable), ios).unwrap(),
+                Path::new(expected)
+            );
+        }
+    }
 }

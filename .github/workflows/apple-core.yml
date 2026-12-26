@@ -9,6 +9,9 @@ on:
       - 'modules/core/rust/src/providers/litertlm*'
       - 'modules/core/rust/src/providers/litertlm/**'
       - 'modules/core/rust/examples/litertlm_chat.rs'
+      - 'modules/core/rust/examples/local_chat.rs'
+      - 'modules/core/rust/src/runtime/local/**'
+      - 'modules/core/rust/src/model/**'
       - 'modules/core/rust/Cargo.*'
       - 'modules/core/rust/build_support/**'
       - 'modules/core/rust/build.rs'
@@ -76,5 +79,5 @@ jobs:
       - name: Run a real two-turn conversation
         if: matrix.target != 'aarch64-apple-ios'
         run: |
-          cargo build --locked --target "$TARGET" --features litertlm --example litertlm_chat
+          cargo build --locked --target "$TARGET" --features litertlm --example litertlm_chat --example local_chat
           bash "$GITHUB_WORKSPACE/modules/core/tool/verify_apple_chat.sh" "$TARGET" "$PWD/target/$TARGET/debug"
