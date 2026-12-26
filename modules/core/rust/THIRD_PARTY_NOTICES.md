@@ -19,6 +19,14 @@ Preserve the upstream license and nested third-party notices when redistributing
 the sources or compiled runtime. Rust bindings are generated from the upstream
 C headers; the implementation is not supplied by a Rust runtime-wrapper crate.
 
+## Apple ARM64 LiteRT-LM chat runtime
+
+The experimental CPU build uses `libLiteRtLm.dylib` and
+`libGemmaModelConstraintProvider.dylib` from Flutter Edge AI's
+[native-v0.18.0-h release](https://github.com/DenisovAV/flutter_edge_ai/releases/tag/native-v0.18.0-h).
+Cargo verifies separate macOS, iOS device and iOS simulator archives.
+Preserve upstream licenses and third-party notices when distributing them.
+
 ## Windows LiteRT-LM chat runtime
 
 The pinned Windows x64 distribution is

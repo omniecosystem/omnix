@@ -10,6 +10,9 @@ on:
       - 'modules/core/rust/src/providers/litertlm/**'
       - 'modules/core/rust/examples/litertlm_chat.rs'
       - 'modules/core/rust/Cargo.*'
+      - 'modules/core/rust/build_support/**'
+      - 'modules/core/rust/build.rs'
+      - 'modules/core/rust/src/bundled_runtime.rs'
 
 permissions:
   contents: read
@@ -30,9 +33,9 @@ jobs:
           - target: aarch64-apple-darwin
             check: macOS Gemma CPU conversation
           - target: aarch64-apple-ios-sim
-            check: iOS Simulator compile only
+            check: iOS Simulator compile and verify runtime
           - target: aarch64-apple-ios
-            check: iPhone compile only
+            check: iPhone compile and verify runtime
     defaults:
       run:
         working-directory: modules/core/rust
@@ -57,6 +60,19 @@ jobs:
           key: apple-core-v1-${{ matrix.target }}-${{ hashFiles('modules/core/rust/Cargo.lock', 'modules/core/rust/rust-toolchain.toml') }}
       - name: Compile Core with LiteRT-LM
         run: cargo build --locked --target "$TARGET" --features litertlm --lib
+      - name: Verify CPU libraries for the selected Apple platform
+        run: |
+          directory="target/$TARGET/debug"
+          case "$TARGET" in
+            aarch64-apple-darwin) platform=MACOS ;;
+            aarch64-apple-ios) platform=IOS; directory+=/omnix-ios-runtime ;;
+            aarch64-apple-ios-sim) platform=IOSSIMULATOR; directory+=/omnix-ios-runtime ;;
+            *) exit 1 ;;
+          esac
+          for library in libLiteRtLm.dylib libGemmaModelConstraintProvider.dylib; do
+            xcrun lipo "$directory/$library" -verify_arch arm64
+            xcrun vtool -show-build "$directory/$library" | grep -E "platform +$platform[[:space:]]*$"
+          done
       - name: Run a real two-turn conversation
         if: matrix.target == 'aarch64-apple-darwin'
         run: |
