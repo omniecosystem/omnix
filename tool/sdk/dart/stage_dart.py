@@ -16,6 +16,9 @@ TARGETS = {
     "windows-x64": "{package}_bridge.dll",
     "android-arm64": "lib{package}_bridge.so",
 }
+APPLE_TARGETS = dict.fromkeys(
+    ("macos-arm64", "ios-arm64", "ios-sim-arm64"), "lib{package}_bridge.dylib"
+)
 PROFILES = {"core": {"litertlm", "litertlm+model-installation"}, "storage": {"sqlite"}}
 
 
@@ -43,11 +46,12 @@ def copy_bridges(module, bundle, destination, assets, android_runtime):
         raise ValueError("An empty bundle cannot supply a prebuilt SDK")
     native = destination / "native"
     native.mkdir()
+    supported = TARGETS | APPLE_TARGETS if module == "storage" else TARGETS
     for key, checksum in manifest["sha256"].items():
         target, profile = key.split("/")
-        if target not in TARGETS or profile not in PROFILES[module]:
+        if target not in supported or profile not in PROFILES[module]:
             raise ValueError(f"Unsupported bridge configuration {key}")
-        relative = Path(key) / TARGETS[target].format(package=package)
+        relative = Path(key) / supported[target].format(package=package)
         source = bundle / relative
         if not source.resolve().is_relative_to(bundle.resolve()):
             raise ValueError(f"Invalid input path {source}")

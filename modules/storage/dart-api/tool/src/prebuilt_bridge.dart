@@ -27,7 +27,11 @@ Future<bool> bundlePrebuiltBridge(
     }
     if (mode == 'auto' || mode == 'source') return false;
   }
-  final target = '${os.name}-${code.targetArchitecture.name}';
+  final target = bridgeTarget(
+    os,
+    code.targetArchitecture,
+    sdk: os == OS.iOS ? code.iOS.targetSdk : null,
+  );
   final profile = (features.toList()..sort()).join('+');
   final directory = input.packageRoot.resolve('native/');
   final file = await verifiedBridge(
@@ -79,9 +83,22 @@ Directory? nativeMirror(BuildInput input) {
   return uri == null ? null : Directory.fromUri(uri);
 }
 
+// ARM64 devices and Apple Silicon simulators use different Mach-O platforms.
+String bridgeTarget(OS os, Architecture architecture, {IOSSdk? sdk}) {
+  if (os == OS.iOS) {
+    if (sdk == IOSSdk.iPhoneSimulator) return 'ios-sim-${architecture.name}';
+    if (sdk != IOSSdk.iPhoneOS) throw ArgumentError('Missing iOS SDK.');
+    return 'ios-${architecture.name}';
+  }
+  return '${os.name}-${architecture.name}';
+}
+
 String bridgeName(String target, String package) => switch (target) {
   'windows-x64' => '${package}_bridge.dll',
   'android-arm64' => 'lib${package}_bridge.so',
+  'macos-arm64' ||
+  'ios-arm64' ||
+  'ios-sim-arm64' => 'lib${package}_bridge.dylib',
   _ => throw UnsupportedError('Unsupported prebuilt target $target'),
 };
 
