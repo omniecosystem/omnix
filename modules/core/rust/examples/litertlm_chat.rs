@@ -18,8 +18,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         TargetPlatform::Android
     } else if cfg!(target_os = "windows") {
         TargetPlatform::Windows
+    } else if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
+        TargetPlatform::Macos
+    } else if cfg!(all(target_os = "ios", target_arch = "aarch64")) {
+        TargetPlatform::Ios
     } else {
-        return Err("This LiteRT-LM example supports Windows and Android only".into());
+        return Err("This LiteRT-LM example supports Windows, Android and Apple ARM64".into());
     };
     let provider = match std::env::var_os("OMNIX_LITERTLM_LIBRARY") {
         Some(path) => unsafe { LiteRtLmProvider::from_library(Path::new(&path), 2048)? },
