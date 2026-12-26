@@ -221,7 +221,7 @@ impl<T> Drop for Resource<T> {
 }
 
 /// LiteRT-LM provider with explicit encoder/backend selection.
-/// Apple ARM64 requires a host-provided library and is experimental.
+/// Apple ARM64 is experimental. iOS requires a host-provided library.
 /// Runtime initialization validates the selected model and native configuration.
 pub struct LiteRtLmProvider {
     api: Arc<Api>,
@@ -270,7 +270,7 @@ impl LiteRtLmProvider {
     }
 
     /// Loads the pinned distribution installed by Cargo or the Flutter build hook.
-    /// The deployment must preserve the DLLs beside the executable/Core library.
+    /// The deployment must preserve the native libraries beside the executable/Core library.
     pub fn from_bundled(context_tokens: u32) -> Result<Self, CoreError> {
         Self::from_bundled_with_modalities(context_tokens, [InputModality::Text].into())
     }

@@ -72,10 +72,16 @@ Replace the model paths with local files. Models are not included. llama.cpp
 builds the pinned C/C++ source and requires CMake and a C++ compiler. Generated
 C bindings are checked in; ordinary consumers do not need libclang.
 
-On Windows x64 MSVC, standalone Cargo builds with `litertlm` acquire a
-checksum-pinned CPU distribution and stage its DLLs beside executables,
+On Windows x64 MSVC and Apple Silicon (macOS 14+, experimental), standalone
+Cargo builds with `litertlm` acquire a checksum-pinned CPU distribution
+and stage its native libraries beside executables,
 examples and tests. Deploy those libraries with the executable. For an offline
 build, set `OMNIX_CORE_LITERTLM_ARCHIVE` to the exact pinned archive.
+
+For ARM64 iOS builds, Cargo stages the device or simulator libraries under
+`target/<triple>/<profile>/omnix-ios-runtime/`. The host application still
+needs to embed and sign the appropriate frameworks and supply the runtime
+path. This staging step alone does not enable inference in an iPhone app.
 
 A host that supplies its own verified native packaging can set
 `OMNIX_CORE_LITERTLM_HOST_PACKAGING` to bypass Cargo's acquisition step.

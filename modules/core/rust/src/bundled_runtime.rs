@@ -66,8 +66,24 @@ pub(crate) fn litertlm_path() -> Result<String, String> {
         }
         Ok(path.to_string_lossy().into_owned())
     }
-    #[cfg(not(any(windows, target_os = "android")))]
-    Err("Automatic LiteRT-LM loading is supported only on Windows x64 and Android".into())
+    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    {
+        let executable = std::env::current_exe().map_err(|e| e.to_string())?;
+        let library = executable.with_file_name("libLiteRtLm.dylib");
+        if !library.is_file() {
+            return Err("Missing libLiteRtLm.dylib beside the executable".into());
+        }
+        library
+            .into_os_string()
+            .into_string()
+            .map_err(|_| "Invalid LiteRT-LM path".into())
+    }
+    #[cfg(not(any(
+        windows,
+        target_os = "android",
+        all(target_os = "macos", target_arch = "aarch64")
+    )))]
+    Err("This target requires a host-provided LiteRT-LM library".into())
 }
 
 #[cfg(feature = "litertlm-embedding-engine")]

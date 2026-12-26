@@ -13,13 +13,8 @@ fetch() {
   echo "$3  $1" | shasum -a 256 --check
 }
 
-fetch runtime.tar.gz \
-  https://github.com/DenisovAV/flutter_edge_ai/releases/download/native-v0.18.0-h/litertlm-macos_arm64.tar.gz \
-  f95b27723324217f41a5b0b7aa04a24755e237f75b64ed37d852da8c249bfb67
-tar -xzf runtime.tar.gz
-export OMNIX_LITERTLM_LIBRARY="$PWD/libLiteRtLm.dylib"
-xcrun lipo "$OMNIX_LITERTLM_LIBRARY" -verify_arch arm64
-otool -L "$OMNIX_LITERTLM_LIBRARY"
+# Exercise Cargo's default lookup from an unrelated working directory.
+unset OMNIX_LITERTLM_LIBRARY
 
 fetch gemma.litertlm \
   https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/b3ca0d2f076785a8f4b2219ddbd2bdb99954eae1/gemma-4-E2B-it.litertlm \
