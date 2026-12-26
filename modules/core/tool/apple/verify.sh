@@ -20,6 +20,8 @@ git archive HEAD:modules/core/dart-api | tar -x -C "$sdk"
   cd modules/core/dart-api/rust
   channel=$(awk -F'"' '/^channel = / {print $2}' rust-toolchain.toml)
   rustup toolchain install "$channel" --profile minimal --target "$triple"
+  # Match the iOS runtime minimum and request modern Mach-O platform metadata.
+  if [[ "$host" == ios ]]; then export IPHONEOS_DEPLOYMENT_TARGET=13.0; fi
   OMNIX_CORE_LITERTLM_HOST_PACKAGING=1 cargo +"$channel" build --locked \
     --target "$triple" --target-dir "$work/build" --features litertlm --lib
 )
@@ -47,9 +49,18 @@ if [[ "$target" == ios-arm64 ]]; then
   flutter build ios --release --no-codesign --target integration_test/chat_test.dart
   frameworks=build/ios/iphoneos/Runner.app/Frameworks
   for name in omnix_core_bridge LiteRtLm GemmaModelConstraintProvider; do
-    xcrun vtool -show-build "$frameworks/$name.framework/$name" | grep -E 'platform +IOS[[:space:]]*$'
+    file="$frameworks/$name.framework/$name"
+    echo "Inspecting $file"
+    test -f "$file" || { ls -la "$frameworks"; exit 1; }
+    xcrun lipo "$file" -verify_arch arm64
+    xcrun vtool -show-build "$file" | tee "$work/$name.build"
+    grep -Eq 'platform[[:space:]]+IOS[[:space:]]*$' "$work/$name.build" || {
+      echo "Expected iOS device platform metadata for $name" >&2
+      exit 1
+    }
   done
-  otool -L "$frameworks/LiteRtLm.framework/LiteRtLm" | grep -F 'GemmaModelConstraintProvider.framework/'
+  otool -L "$frameworks/LiteRtLm.framework/LiteRtLm" | tee "$work/dependencies"
+  grep -F 'GemmaModelConstraintProvider.framework/' "$work/dependencies"
   exit 0
 fi
 curl -fsSL --retry 3 -o gemma.litertlm \
