@@ -12,9 +12,14 @@ import shutil
 import subprocess
 import tomllib
 
-from stage_dart import PROFILES, ROOT, TARGETS
+from stage_dart import APPLE_TARGETS, PROFILES, ROOT, TARGETS
 
 TRIPLES = {"windows-x64": "x86_64-pc-windows-msvc", "android-arm64": "aarch64-linux-android"}
+TRIPLES.update({
+    "macos-arm64": "aarch64-apple-darwin",
+    "ios-arm64": "aarch64-apple-ios",
+    "ios-sim-arm64": "aarch64-apple-ios-sim",
+})
 REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
 
 
@@ -56,6 +61,8 @@ def environment(target):
     env = dict(os.environ, OMNIX_CORE_LITERTLM_HOST_PACKAGING="1")
     if target == "windows-x64":
         env["RUSTFLAGS"] = "-C target-feature=+crt-static"
+    elif target in APPLE_TARGETS:
+        env.update(MACOSX_DEPLOYMENT_TARGET="10.15", IPHONEOS_DEPLOYMENT_TARGET="13.0")
     else:
         tools = ndk_tools()
         suffix = ".cmd" if os.name == "nt" else ""
@@ -82,10 +89,12 @@ def verify_android(binary):
 def build(module, target, work, output):
     if work.resolve().is_relative_to(ROOT) or output.exists():
         raise ValueError("Use a separate build directory and fresh output")
+    if target in APPLE_TARGETS and module != "storage":
+        raise ValueError("Apple qualification currently covers SQLite only")
     channel, version = prepare(module, work)
     triple = TRIPLES[target]
     package = f"omnix_{module}"
-    name = TARGETS[target].format(package=package)
+    name = (TARGETS | APPLE_TARGETS)[target].format(package=package)
     hashes = {}
     for profile in sorted(PROFILES[module]):
         subprocess.run(["cargo", f"+{channel}", "build", "--release", "--locked",

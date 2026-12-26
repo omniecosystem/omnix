@@ -9,7 +9,7 @@ import tomllib
 import unittest
 
 from build_bridges import REGISTRY, prepare, registry_lock
-from stage_dart import ROOT, TARGETS, assemble
+from stage_dart import APPLE_TARGETS, ROOT, TARGETS, assemble, stage
 
 
 class DistributionTest(unittest.TestCase):
@@ -66,6 +66,25 @@ class DistributionTest(unittest.TestCase):
             modules = ROOT / "modules"
             self.assertEqual((modules / "core" / relative).read_text(),
                              (modules / "storage" / relative).read_text())
+
+    def test_apple_storage_profiles_are_distinct(self):
+        for target, filename in APPLE_TARGETS.items():
+            with self.subTest(target=target):
+                bundle = self.root / target
+                key = f"{target}/sqlite"
+                binary = bundle / key / filename.format(package="omnix_storage")
+                binary.parent.mkdir(parents=True)
+                binary.write_bytes(target.encode())
+                manifest = json.loads((self.root / "storage-windows-x64/manifest.json").read_text())
+                manifest["sha256"] = {key: hashlib.sha256(binary.read_bytes()).hexdigest()}
+                (bundle / "manifest.json").write_text(json.dumps(manifest))
+                sdk = self.root / f"sdk-{target}"
+                stage("storage", bundle, sdk)
+                staged = json.loads((sdk / "native/manifest.json").read_text())
+                self.assertEqual(staged["sha256"], manifest["sha256"])
+                asset, = sdk.with_name(sdk.name + "-assets").iterdir()
+                self.assertEqual(asset.name, f"{target}-sqlite-{binary.name}")
+                self.assertEqual(asset.read_bytes(), binary.read_bytes())
 
     def test_manifest_only(self):
         assemble("storage", self.root, self.output)
