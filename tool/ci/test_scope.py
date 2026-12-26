@@ -50,7 +50,7 @@ class ScopeTest(unittest.TestCase):
 
     def test_packaging_and_storage_never_use_core_only(self):
         for path in ["tool/sdk/dart/stage_dart.py", "tool/sdk/apple/verify_storage.sh",
-                     ".github/workflows/apple-storage.yml", "modules/storage/dart-api/hook/build.dart"]:
+                     ".github/workflows/apple-distribution.yml", "modules/storage/dart-api/hook/build.dart"]:
             with self.subTest(path=path):
                 self.assertFalse(plan([path, "modules/core/dart-api/lib/a.dart"])["core_only"])
 

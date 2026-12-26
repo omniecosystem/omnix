@@ -1,15 +1,16 @@
 # Shipping native bridges for Dart and Flutter
 
-[Dart Core 0.2.1](../releases/core/0.2.1/) ships four verified bridge profiles.
-Each target has a default LiteRT-LM bridge and an alternative including
-model installation. A build uses one of them. [Storage 0.3.0](../releases/storage/0.3.0/)
-ships a prebuilt SQLite bridge for each target. Storage 0.2.0 and
-additional Storage engines still require source builds.
+The Core 0.3.0 and Storage 0.4.0 Dart release matrix has seven Core
+bridges and five SQLite bridges. Windows and Android each have a default
+LiteRT-LM CPU bridge and an alternative with model installation. Apple
+targets use CPU text chat only. Apps supply a local model file.
 
 | Target | Bridge | Inference runtime |
 | --- | --- | --- |
 | Windows x64 | GitHub Release DLL | The build hook fetches the pinned LiteRT-LM archive and extracts the selected libraries. |
 | Android ARM64, API 31+ | GitHub Release shared library | Enable extracted native libraries. Core 0.2.0 needs a local archive. Starting with 0.2.1, the hook fetches the pinned CPU runtime. |
+| Apple silicon Mac | ARM64 dylib | The hook verifies and bundles the macOS LiteRT-LM archive. |
+| iOS device and Apple silicon simulator | Separate ARM64 dylibs | Each target needs its own runtime archive and bridge. |
 
 On Windows, look for build assets in `%LOCALAPPDATA%/omnix/native` or
 `%USERPROFILE%/.cache/omnix/native` when the hook environment omits
@@ -117,7 +118,11 @@ independently verified crates.io checksum into `tool/sdk/dart/<module>-registry.
 The Dart version follows its private bridge version. A packaging patch can
 keep the existing public Rust crate pin. Build each module once
 per architecture, sharing compilation between profiles in the job. Registry
-downloads are cached. Compiled outputs are isolated per run.
+downloads are cached. Apple jobs cache Cargo targets by platform and dependency inputs.
+Each Apple runner builds and exercises its staged bridges. macOS and the
+iOS simulator run Gemma and reopen SQLite. The iPhone job checks an
+unsigned build and its framework metadata. Physical iPhone testing is separate.
+Use the manual Flutter Apple Core workflow for checkout debugging only.
 
 The final job checks profile completeness and digests, stages two package
 directories, runs pub validation, and uses local path dependencies in a
@@ -139,7 +144,7 @@ the release commit against its exact published crate. Keep outputs outside
 Git. The input directory contains manifest.json and one subdirectory per
 target and sorted feature set, such as
 `windows-x64/sqlite/omnix_storage_bridge.dll`. Android uses
-`android-arm64/sqlite/libomnix_storage_bridge.so`. Core profiles are
+`android-arm64/sqlite/libomnix_storage_bridge.so`. Windows and Android Core profiles are
 `litertlm` and `litertlm+model-installation` with the corresponding Core
 library name. Only include profiles actually built and tested.
 

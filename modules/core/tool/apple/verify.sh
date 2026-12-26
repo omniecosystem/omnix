@@ -4,7 +4,7 @@
 set -euo pipefail
 
 target=$1
-work=$(mktemp -d)
+work=${2:-$(mktemp -d)}
 case "$target" in
   macos-arm64) host=macos; triple=aarch64-apple-darwin ;;
   ios-sim-arm64) host=ios; triple=aarch64-apple-ios-sim ;;
@@ -12,27 +12,33 @@ case "$target" in
   *) exit 1 ;;
 esac
 
-# Compile the bridge once against this checkout, outside the consumer build.
 sdk="$work/omnix_core"
-mkdir -p "$sdk" "$work/mirror"
-git archive HEAD:modules/core/dart-api | tar -x -C "$sdk"
-(
-  cd modules/core/dart-api/rust
-  channel=$(awk -F'"' '/^channel = / {print $2}' rust-toolchain.toml)
-  rustup toolchain install "$channel" --profile minimal --target "$triple"
-  # Match the iOS runtime minimum and request modern Mach-O platform metadata.
-  if [[ "$host" == ios ]]; then export IPHONEOS_DEPLOYMENT_TARGET=13.0; fi
-  OMNIX_CORE_LITERTLM_HOST_PACKAGING=1 cargo +"$channel" build --locked \
-    --target "$triple" --target-dir "$work/build" --features litertlm --lib
-)
-bridge="$target-litertlm-libomnix_core_bridge.dylib"
-cp "$work/build/$triple/debug/libomnix_core_bridge.dylib" "$work/mirror/$bridge"
-digest=$(shasum -a 256 "$work/mirror/$bridge" | awk '{print $1}')
-version=$(awk '/^version:/ {print $2}' "$sdk/pubspec.yaml")
-mkdir -p "$sdk/native"
-cat > "$sdk/native/manifest.json" <<EOF
+if [[ $# -eq 2 ]]; then
+  # Release qualification uses the same bytes as package assembly.
+  test -f "$sdk/native/manifest.json"
+  ln -s "$work/omnix_core-assets" "$work/mirror"
+else
+  # Compile the bridge once against this checkout, outside the consumer build.
+  mkdir -p "$sdk" "$work/mirror"
+  git archive HEAD:modules/core/dart-api | tar -x -C "$sdk"
+  (
+    cd modules/core/dart-api/rust
+    channel=$(awk -F'"' '/^channel = / {print $2}' rust-toolchain.toml)
+    rustup toolchain install "$channel" --profile minimal --target "$triple"
+    # Match the iOS runtime minimum and request modern Mach-O platform metadata.
+    if [[ "$host" == ios ]]; then export IPHONEOS_DEPLOYMENT_TARGET=13.0; fi
+    OMNIX_CORE_LITERTLM_HOST_PACKAGING=1 cargo +"$channel" build --locked \
+      --target "$triple" --target-dir "$work/build" --features litertlm --lib
+  )
+  bridge="$target-litertlm-libomnix_core_bridge.dylib"
+  cp "$work/build/$triple/debug/libomnix_core_bridge.dylib" "$work/mirror/$bridge"
+  digest=$(shasum -a 256 "$work/mirror/$bridge" | awk '{print $1}')
+  version=$(awk '/^version:/ {print $2}' "$sdk/pubspec.yaml")
+  mkdir -p "$sdk/native"
+  cat > "$sdk/native/manifest.json" <<EOF
 {"schema":2,"package":"omnix_core","version":"$version","sha256":{"$target/litertlm":"$digest"}}
 EOF
+fi
 archive="litertlm-${target//-/_}.tar.gz"
 curl -fsSL --retry 3 -o "$work/mirror/$archive" \
   "https://github.com/DenisovAV/flutter_edge_ai/releases/download/native-v0.18.0-h/$archive"

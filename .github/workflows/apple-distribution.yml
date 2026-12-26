@@ -1,0 +1,85 @@
+name: Apple SDK distribution
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      core_only:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apple-distribution-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bridges:
+    name: ${{ matrix.target }}
+    runs-on: macos-15
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [macos-arm64, ios-sim-arm64, ios-arm64]
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.6'
+          channel: stable
+          architecture: arm64
+          cache: true
+      - name: Install the pinned Rust toolchain and selected target
+        run: |
+          test "$(uname -m)" = arm64
+          triple=$(cd tool/sdk/dart && python -B -c 'import os, build_bridges; print(build_bridges.TRIPLES[os.environ["TARGET"]])')
+          modules=(core)
+          if [[ "${{ inputs.core_only }}" != true ]]; then modules+=(storage); fi
+          for module in "${modules[@]}"; do
+            channel=$(awk -F'"' '/^channel = / {print $2}' "modules/$module/dart-api/rust/rust-toolchain.toml")
+            rustup toolchain install "$channel" --profile minimal --target "$triple"
+          done
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ${{ runner.temp }}/core/bridge/target
+            ${{ runner.temp }}/storage/bridge/target
+          key: apple-sdk-v1-${{ matrix.target }}-${{ inputs.core_only }}-${{ hashFiles('modules/core/dart-api/rust/Cargo.lock', 'modules/storage/dart-api/rust/Cargo.lock', 'modules/*/dart-api/rust/rust-toolchain.toml', 'tool/sdk/dart/*-registry.toml', 'tool/sdk/dart/build_bridges.py') }}
+      - name: Verify the core release bridge in a fresh Flutter app
+        run: |
+          work="$RUNNER_TEMP/core"
+          python -B tool/sdk/dart/build_bridges.py core "$TARGET" "$work/bridge" "$work/native"
+          python -B tool/sdk/dart/stage_dart.py core "$work/native" "$work/omnix_core"
+          bash modules/core/tool/apple/verify.sh "$TARGET" "$work"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: core-${{ matrix.target }}
+          path: ${{ runner.temp }}/core/native
+          if-no-files-found: error
+          retention-days: 3
+      - name: Verify the storage release bridge in a fresh Flutter app
+        if: inputs.core_only != true
+        run: |
+          work="$RUNNER_TEMP/storage"
+          python -B tool/sdk/dart/build_bridges.py storage "$TARGET" "$work/bridge" "$work/native"
+          python -B tool/sdk/dart/stage_dart.py storage "$work/native" "$work/omnix_storage"
+          bash tool/sdk/apple/verify_storage.sh "$TARGET" "$work"
+      - uses: actions/upload-artifact@v4
+        if: inputs.core_only != true
+        with:
+          name: storage-${{ matrix.target }}
+          path: ${{ runner.temp }}/storage/native
+          if-no-files-found: error
+          retention-days: 3
