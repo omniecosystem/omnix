@@ -1,4 +1,9 @@
 name: Quality
+run-name: Quality ${{ github.sha }}
+
+permissions:
+  contents: read
+  actions: read
 
 on:
   push:
@@ -25,7 +30,14 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       modules: ${{ steps.plan.outputs.modules }}
-      full: ${{ steps.plan.outputs.full }}
+      dart: ${{ steps.plan.outputs.dart }}
+      rust: ${{ steps.plan.outputs.rust }}
+      a2a: ${{ steps.plan.outputs.a2a }}
+      knowledge: ${{ steps.plan.outputs.knowledge }}
+      workflow: ${{ steps.plan.outputs.workflow }}
+      agent: ${{ steps.plan.outputs.agent }}
+      sqlite: ${{ steps.plan.outputs.sqlite }}
+      adapters: ${{ steps.plan.outputs.adapters }}
       host: ${{ steps.plan.outputs.host }}
     steps:
       - uses: actions/checkout@v4
@@ -53,10 +65,14 @@ jobs:
               if path and "vendor" not in Path(path).parts:
                   validate(Path(path), tomllib.loads(Path(path).read_text(encoding="utf8")))
       - id: plan
-        run: python tool/ci/scope.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tool/ci/quality.py
       - run: python -m unittest discover -s tool/ci
 
   dart:
+    needs: scope
+    if: needs.scope.outputs.dart == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -78,7 +94,7 @@ jobs:
 
   rust:
     needs: scope
-    if: needs.scope.outputs.full == 'true'
+    if: needs.scope.outputs.rust == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -88,12 +104,14 @@ jobs:
           components: rustfmt, clippy
       - run: cargo fmt --manifest-path rust/Cargo.toml --all -- --check
       - name: Verify the standalone public A2A agent
+        if: needs.scope.outputs.a2a == 'true'
         env:
           CARGO_TARGET_DIR: ${{ github.workspace }}/rust/target
         run: |
           cargo test --locked --manifest-path modules/omnix_nexus/rust/Cargo.toml -p omnix-nexus --features a2a --test public_a2a_http
           cargo check --locked --manifest-path examples/public-a2a-agent/Cargo.toml
       - name: Check independent Knowledge contracts (no model or database downloads)
+        if: needs.scope.outputs.knowledge == 'true'
         run: |
           cargo fmt --manifest-path modules/omnix_knowledge/rust/backend/Cargo.toml -- --check
           cargo clippy --manifest-path modules/omnix_knowledge/rust/backend/Cargo.toml --all-targets -- -D warnings
@@ -106,6 +124,41 @@ jobs:
       - run: cargo test --manifest-path rust/Cargo.toml --workspace --features core-litertlm,nexus,storage,native-host
       - run: cargo fmt --manifest-path dart-api/Cargo.toml --all -- --check
       - run: cargo clippy --manifest-path dart-api/Cargo.toml --lib -- -D warnings
+
+  windows-native:
+    needs: scope
+    if: >-
+      needs.scope.outputs.workflow == 'true' || needs.scope.outputs.agent == 'true' ||
+      needs.scope.outputs.sqlite == 'true' || needs.scope.outputs.adapters == 'true'
+    runs-on: windows-latest
+    env:
+      OMNIX_CORE_LITERTLM_HOST_PACKAGING: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.98.1
+          components: rustfmt, clippy
+      - run: cargo test --locked --manifest-path modules/omnix_workflow/rust/backend/Cargo.toml
+        if: needs.scope.outputs.workflow == 'true'
+      - run: cargo test --locked --manifest-path modules/omnix_workflow/rust/backend/Cargo.toml --features sqlite
+        if: needs.scope.outputs.workflow == 'true'
+      - run: cargo fmt --manifest-path modules/omnix_agent/rust/backend/Cargo.toml -- --check
+        if: needs.scope.outputs.agent == 'true'
+      - run: cargo clippy --manifest-path modules/omnix_agent/rust/backend/Cargo.toml --all-targets --features litertlm -- -D warnings
+        if: needs.scope.outputs.agent == 'true'
+      - run: cargo test --manifest-path modules/omnix_agent/rust/backend/Cargo.toml --features litertlm
+        if: needs.scope.outputs.agent == 'true'
+      - run: cargo test --locked --manifest-path modules/storage/rust/Cargo.toml --no-default-features --features sqlite
+        if: needs.scope.outputs.sqlite == 'true'
+      - run: cargo test --locked --manifest-path modules/storage/rust/Cargo.toml --all-features
+        if: needs.scope.outputs.sqlite == 'true'
+      - name: Compile the Windows C adapters
+        if: needs.scope.outputs.adapters == 'true'
+        run: |
+          cargo check --locked --manifest-path modules/core/c-api/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo check --locked --manifest-path modules/omnix_agent/c-api/Cargo.toml
 
   workflow-native:
     needs: scope
@@ -126,32 +179,9 @@ jobs:
           components: rustfmt, clippy
       - run: dart pub get
         working-directory: dart-api
-      - run: cargo test --locked --manifest-path modules/omnix_workflow/rust/backend/Cargo.toml
-        if: needs.scope.outputs.full == 'true'
-      - run: cargo test --locked --manifest-path modules/omnix_workflow/rust/backend/Cargo.toml --features sqlite
-        if: needs.scope.outputs.full == 'true'
-      - run: cargo fmt --manifest-path modules/omnix_agent/rust/backend/Cargo.toml -- --check
-        if: needs.scope.outputs.full == 'true'
-      - run: cargo clippy --manifest-path modules/omnix_agent/rust/backend/Cargo.toml --all-targets --features litertlm -- -D warnings
-        if: needs.scope.outputs.full == 'true'
-      - run: cargo test --manifest-path modules/omnix_agent/rust/backend/Cargo.toml --features litertlm
-        if: needs.scope.outputs.full == 'true'
-      - run: cargo test --locked --manifest-path modules/storage/rust/Cargo.toml --no-default-features --features sqlite
-        if: needs.scope.outputs.full == 'true'
-      - run: cargo test --locked --manifest-path modules/storage/rust/Cargo.toml --all-features
-        if: needs.scope.outputs.full == 'true'
       - run: cargo clippy --manifest-path rust/Cargo.toml --lib --no-default-features --features core-litertlm,workflow-local,native-host -- -D warnings
-        if: needs.scope.outputs.full == 'true'
       - run: cargo test --manifest-path rust/Cargo.toml --lib --no-default-features --features core-litertlm,workflow-local,native-host
-        if: needs.scope.outputs.full == 'true'
       - run: cargo test --manifest-path dart-api/Cargo.toml --lib --no-default-features --features core-litertlm,workflow-local
-        if: needs.scope.outputs.full == 'true'
-      - name: Compile the Windows C adapters
-        if: needs.scope.outputs.full == 'true'
-        run: |
-          cargo check --locked --manifest-path modules/core/c-api/Cargo.toml
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo check --locked --manifest-path modules/omnix_agent/c-api/Cargo.toml
       - run: cargo build --manifest-path dart-api/Cargo.toml --no-default-features --features core-litertlm,workflow-local
       - name: Qualify the real Dart callback bridge without downloading a model
         shell: pwsh
@@ -162,7 +192,7 @@ jobs:
 
   knowledge-qdrant:
     needs: scope
-    if: needs.scope.outputs.full == 'true'
+    if: needs.scope.outputs.knowledge == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

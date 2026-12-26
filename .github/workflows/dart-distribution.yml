@@ -32,6 +32,7 @@ jobs:
   scope:
     runs-on: ubuntu-latest
     outputs:
+      mode: ${{ steps.plan.outputs.mode }}
       core_only: ${{ steps.plan.outputs.core_only }}
     steps:
       - uses: actions/checkout@v4
@@ -41,14 +42,27 @@ jobs:
       - id: plan
         run: python tool/ci/scope.py
       - run: python -B tool/sdk/dart/test_dart.py
+      - uses: dart-lang/setup-dart@v1
+        if: steps.plan.outputs.mode == 'android'
+        with:
+          sdk: '3.12.2'
+      - name: Verify the Android archive on Linux
+        if: steps.plan.outputs.mode == 'android'
+        working-directory: modules/core/dart-api
+        env:
+          OMNIX_VERIFY_ANDROID_DOWNLOAD: '1'
+        run: |
+          dart pub get --no-example
+          dart test/android_litertlm_bundle_test.dart
 
   bridges:
     needs: scope
+    if: needs.scope.outputs.mode == 'all' || needs.scope.outputs.mode == 'android'
     strategy:
       fail-fast: false
       matrix:
         module: ${{ fromJSON(needs.scope.outputs.core_only == 'true' && '["core"]' || '["core","storage"]') }}
-        target: [windows-x64, android-arm64]
+        target: ${{ fromJSON(needs.scope.outputs.mode == 'android' && '["android-arm64"]' || '["windows-x64","android-arm64"]') }}
     runs-on: ${{ matrix.target == 'windows-x64' && 'windows-2022' || 'ubuntu-24.04' }}
     timeout-minutes: 30
     steps:
@@ -92,6 +106,7 @@ jobs:
 
   apple:
     needs: scope
+    if: needs.scope.outputs.mode == 'all' || needs.scope.outputs.mode == 'apple'
     uses: ./.github/workflows/apple-distribution.yml
     with:
       core_only: ${{ needs.scope.outputs.core_only == 'true' }}
