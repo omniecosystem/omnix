@@ -6,6 +6,10 @@ on:
     paths:
       - '.github/workflows/dart-distribution.yml'
       - 'tool/sdk/dart/**'
+      - '.github/workflows/apple-storage.yml'
+      - 'tool/sdk/apple/**'
+      - 'modules/storage/dart-api/**'
+      - '!modules/storage/dart-api/**/*.md'
       - 'modules/*/dart-api/tool/src/prebuilt_bridge.dart'
       - 'modules/*/dart-api/tool/src/native_asset.dart'
       - 'modules/core/dart-api/tool/src/android_litertlm_bundle.dart'
@@ -67,8 +71,11 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+  apple-storage:
+    uses: ./.github/workflows/apple-storage.yml
+
   packages:
-    needs: bridges
+    needs: [bridges, apple-storage]
     runs-on: windows-2022
     timeout-minutes: 12
     steps:

@@ -20,7 +20,7 @@ class DistributionTest(unittest.TestCase):
         self.output = self.root / "sdk"
         crate = ROOT / "modules/storage/dart-api/rust/Cargo.toml"
         version = tomllib.loads(crate.read_text())["package"]["version"]
-        for target, filename in TARGETS.items():
+        for target, filename in (TARGETS | APPLE_TARGETS).items():
             folder = self.root / f"storage-{target}"
             key = f"{target}/sqlite"
             binary = folder / key / filename.format(package="omnix_storage")
@@ -92,7 +92,23 @@ class DistributionTest(unittest.TestCase):
         self.assertEqual(list(native.iterdir()), [native / "manifest.json"])
         manifest = json.loads((native / "manifest.json").read_text())
         self.assertEqual(manifest["schema"], 2)
-        self.assertEqual(len(list((self.root / "sdk-assets").iterdir())), 2)
+        expected = {"android-arm64", "windows-x64", "ios-arm64", "ios-sim-arm64", "macos-arm64"}
+        self.assertEqual(set(manifest["sha256"]), {f"{t}/sqlite" for t in expected})
+        self.assertEqual(len(list((self.root / "sdk-assets").iterdir())), len(expected))
+
+    def test_device_cannot_substitute_for_simulator(self):
+        device = self.root / "storage-ios-arm64/manifest.json"
+        simulator = self.root / "storage-ios-sim-arm64/manifest.json"
+        simulator.write_bytes(device.read_bytes())
+        with self.assertRaisesRegex(ValueError, "ios-sim-arm64"):
+            assemble("storage", self.root, self.output)
+        self.assertFalse(self.output.exists())
+
+    def test_missing_apple_artifact_blocks_release(self):
+        (self.root / "storage-macos-arm64/manifest.json").unlink()
+        with self.assertRaises(FileNotFoundError):
+            assemble("storage", self.root, self.output)
+        self.assertFalse(self.output.exists())
 
     def test_reject_incomplete_matrix(self):
         manifest = self.root / "storage-android-arm64/manifest.json"

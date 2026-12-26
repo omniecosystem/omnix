@@ -26,6 +26,10 @@ ANDROID_CPU = "litertlm-android-arm64-cpu.tar.gz"
 ANDROID_SHA = "3e660389486115dd7f7123d1d1593234ef5e8079cc9cde4dcc6b0e2e9f0e0c55"
 
 
+def release_targets(module):
+    return TARGETS | APPLE_TARGETS if module == "storage" else TARGETS
+
+
 def copy_verified(source, output, checksum):
     shutil.copyfile(source, output)
     with output.open("rb") as binary:
@@ -46,7 +50,7 @@ def copy_bridges(module, bundle, destination, assets, android_runtime):
         raise ValueError("An empty bundle cannot supply a prebuilt SDK")
     native = destination / "native"
     native.mkdir()
-    supported = TARGETS | APPLE_TARGETS if module == "storage" else TARGETS
+    supported = release_targets(module)
     for key, checksum in manifest["sha256"].items():
         target, profile = key.split("/")
         if target not in supported or profile not in PROFILES[module]:
@@ -105,7 +109,7 @@ def assemble(module, artifacts, output, android_runtime=None):
     with tempfile.TemporaryDirectory() as tmp:
         bundle = Path(tmp)
         merged = None
-        for target in TARGETS:
+        for target in release_targets(module):
             source = artifacts / f"{module}-{target}"
             manifest = json.loads((source / "manifest.json").read_text(encoding="utf8"))
             hashes = manifest.pop("sha256")
