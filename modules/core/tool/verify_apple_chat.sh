@@ -3,7 +3,10 @@
 # SPDX-License-Identifier: Apache-2.0
 set -euo pipefail
 
-example=$1
+target=$1
+profile=$2
+example="$profile/examples/litertlm_chat"
+test -x "$example"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
@@ -13,16 +16,39 @@ fetch() {
   echo "$3  $1" | shasum -a 256 --check
 }
 
-# Exercise Cargo's default lookup from an unrelated working directory.
-unset OMNIX_LITERTLM_LIBRARY
+case "$target" in
+  aarch64-apple-darwin)
+    # Exercise Cargo's default lookup from an unrelated working directory.
+    unset OMNIX_LITERTLM_LIBRARY
+    export OMNIX_LITERTLM_BACKEND=cpu
+    command=("$example")
+    ;;
+  aarch64-apple-ios-sim)
+    # Run an iOS executable under CoreSimulator. This checks the Rust API
+    # with a host-supplied library before app embedding and signing.
+    xcrun vtool -show-build "$example" | grep -E 'platform +IOSSIMULATOR[[:space:]]*$'
+    simulator=$(xcrun simctl list devices available -j | python3 -c '
+import json, sys
+devices = json.load(sys.stdin)["devices"]
+print(next(d["udid"] for runtime in reversed(list(devices)) if ".iOS-" in runtime
+           for d in devices[runtime] if d["name"].startswith("iPhone")))')
+    xcrun simctl bootstatus "$simulator" -b
+    export SIMCTL_CHILD_OMNIX_LITERTLM_BACKEND=cpu
+    export SIMCTL_CHILD_OMNIX_LITERTLM_LIBRARY="$profile/omnix-ios-runtime/libLiteRtLm.dylib"
+    export SIMCTL_CHILD_OMNIX_LITERTLM_CACHE_DIR="$work"
+    command=(xcrun simctl spawn "$simulator" "$example")
+    ;;
+  *) echo "Unsupported chat target: $target" >&2; exit 1 ;;
+esac
 
 fetch gemma.litertlm \
   https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/b3ca0d2f076785a8f4b2219ddbd2bdb99954eae1/gemma-4-E2B-it.litertlm \
   181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c
 
-OMNIX_LITERTLM_BACKEND=cpu "$example" "$PWD/gemma.litertlm" \
+"${command[@]}" "$PWD/gemma.litertlm" \
   'What is the capital of France? Reply with the city name only.' \
   'Which country is that city in? Reply with the country name only.' | tee result.txt
+grep -F 'Selected backend: Cpu' result.txt
 grep -Ei '^Turn 1: .*Paris' result.txt
 grep -Ei '^Turn 2: .*France' result.txt
 grep -F 'Conversation and engine released.' result.txt

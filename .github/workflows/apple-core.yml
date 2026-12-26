@@ -33,7 +33,7 @@ jobs:
           - target: aarch64-apple-darwin
             check: macOS Gemma CPU conversation
           - target: aarch64-apple-ios-sim
-            check: iOS Simulator compile and verify runtime
+            check: iOS Simulator Gemma CPU conversation
           - target: aarch64-apple-ios
             check: iPhone compile and verify runtime
     defaults:
@@ -74,7 +74,7 @@ jobs:
             xcrun vtool -show-build "$directory/$library" | grep -E "platform +$platform[[:space:]]*$"
           done
       - name: Run a real two-turn conversation
-        if: matrix.target == 'aarch64-apple-darwin'
+        if: matrix.target != 'aarch64-apple-ios'
         run: |
           cargo build --locked --target "$TARGET" --features litertlm --example litertlm_chat
-          bash "$GITHUB_WORKSPACE/modules/core/tool/verify_apple_chat.sh" "$PWD/target/$TARGET/debug/examples/litertlm_chat"
+          bash "$GITHUB_WORKSPACE/modules/core/tool/verify_apple_chat.sh" "$TARGET" "$PWD/target/$TARGET/debug"
