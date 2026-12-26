@@ -9,6 +9,7 @@ on:
       - 'modules/core/dart-api/hook/build.dart'
       - 'modules/core/dart-api/tool/src/apple_litertlm_bundle.dart'
       - 'modules/core/dart-api/tool/src/target_support.dart'
+      - 'modules/core/dart-api/rust/Cargo.*'
       - 'modules/core/dart-api/rust/src/api/core.rs'
 
 permissions:
