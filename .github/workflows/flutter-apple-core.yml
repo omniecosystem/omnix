@@ -1,0 +1,41 @@
+name: Flutter Apple Core
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/flutter-apple-core.yml'
+      - 'modules/core/tool/apple/**'
+      - 'modules/core/dart-api/hook/build.dart'
+      - 'modules/core/dart-api/tool/src/apple_litertlm_bundle.dart'
+      - 'modules/core/dart-api/tool/src/target_support.dart'
+      - 'modules/core/dart-api/rust/Cargo.*'
+      - 'modules/core/dart-api/rust/src/api/core.rs'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flutter-apple-core-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  flutter:
+    runs-on: macos-15
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [macos-arm64, ios-sim-arm64, ios-arm64]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.6'
+          channel: stable
+          architecture: arm64
+          cache: true
+      - name: Verify Core in a fresh Flutter project
+        run: bash modules/core/tool/apple/verify.sh "${{ matrix.target }}"

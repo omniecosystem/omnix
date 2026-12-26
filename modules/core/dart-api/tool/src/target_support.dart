@@ -20,7 +20,7 @@ void validateCoreTarget(
   bool legacyEmbeddings = false,
 }) {
   if (os == OS.windows && architecture == Architecture.x64) return;
-  if (os == OS.android &&
+  if ((os == OS.android || os == OS.macOS || os == OS.iOS) &&
       architecture == Architecture.arm64 &&
       features.length == 1 &&
       features.single == 'litertlm' &&
@@ -29,7 +29,7 @@ void validateCoreTarget(
   }
   throw UnsupportedError(
     'Omnix Core native execution and runtime delivery currently support '
-    'Windows x64, or Android arm64 with explicitly selected litertlm and '
+    'Windows x64, or Android, macOS and iOS arm64 with explicitly selected litertlm and '
     'embeddings: false. Requested target: ${os.name}/${architecture.name}. '
     'Android needs the pinned CPU C-API archive, API 31+, and extracted native '
     'libraries; llama.cpp and legacy tensor encoders remain unqualified there. '

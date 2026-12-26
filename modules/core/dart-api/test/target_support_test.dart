@@ -38,6 +38,29 @@ void main() {
     },
   );
 
+  test('Apple candidates only accept ARM64 LiteRT-LM', () {
+    for (final os in [OS.iOS, OS.macOS]) {
+      validateCoreTarget(os, Architecture.arm64, features: ['litertlm']);
+      expect(
+        () => validateCoreTarget(os, Architecture.x64, features: ['litertlm']),
+        throwsUnsupportedError,
+      );
+      expect(
+        () =>
+            validateCoreTarget(os, Architecture.arm64, features: ['llamacpp']),
+        throwsUnsupportedError,
+      );
+      expect(
+        () => validateCoreTarget(
+          os,
+          Architecture.arm64,
+          features: ['litertlm'],
+          legacyEmbeddings: true,
+        ),
+        throwsUnsupportedError,
+      );
+    }
+  });
   test('Android rejects unselected or unqualified components', () {
     expect(
       () => validateCoreTarget(OS.android, Architecture.arm64),

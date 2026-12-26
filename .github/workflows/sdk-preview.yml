@@ -10,6 +10,9 @@ on:
       - 'kotlin/**'
       - 'rust/**'
       - 'modules/core/**'
+      - '!modules/core/dart-api/**'
+      - '!modules/core/tool/apple/**'
+      - '!tool/sdk/apple/**'
   workflow_dispatch:
 
 concurrency:

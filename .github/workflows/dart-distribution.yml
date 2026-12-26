@@ -6,6 +6,8 @@ on:
     paths:
       - '.github/workflows/dart-distribution.yml'
       - 'tool/sdk/dart/**'
+      - 'tool/ci/scope.py'
+      - 'modules/core/dart-api/rust/Cargo.*'
       - '.github/workflows/apple-storage.yml'
       - 'tool/sdk/apple/**'
       - 'modules/storage/dart-api/**'
@@ -23,11 +25,25 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  scope:
+    runs-on: ubuntu-latest
+    outputs:
+      core_only: ${{ steps.plan.outputs.core_only }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: plan
+        run: python tool/ci/scope.py
+      - run: python -B tool/sdk/dart/test_dart.py
+
   bridges:
+    needs: scope
     strategy:
       fail-fast: false
       matrix:
-        module: [core, storage]
+        module: ${{ fromJSON(needs.scope.outputs.core_only == 'true' && '["core"]' || '["core","storage"]') }}
         target: [windows-x64, android-arm64]
     runs-on: ${{ matrix.target == 'windows-x64' && 'windows-2022' || 'ubuntu-24.04' }}
     timeout-minutes: 30
@@ -38,7 +54,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -B tool/sdk/dart/test_dart.py
       - name: Install only the selected Rust target
         shell: bash
         run: |
@@ -72,10 +87,15 @@ jobs:
           retention-days: 3
 
   apple-storage:
+    needs: scope
+    if: needs.scope.outputs.core_only != 'true'
     uses: ./.github/workflows/apple-storage.yml
 
   packages:
-    needs: [bridges, apple-storage]
+    needs: [scope, bridges, apple-storage]
+    if: >-
+      !cancelled() && needs.scope.result == 'success' && needs.bridges.result == 'success' &&
+      (needs.scope.outputs.core_only == 'true' || needs.apple-storage.result == 'success')
     runs-on: windows-2022
     timeout-minutes: 12
     steps:
@@ -100,8 +120,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dart test/android_litertlm_bundle_test.dart
       - name: Assemble and test standalone Dart packages
-        run: python tool/sdk/dart/verify_dart.py "${{ runner.temp }}/inputs" "${{ runner.temp }}/candidate"
+        run: python tool/sdk/dart/verify_dart.py "${{ runner.temp }}/inputs" "${{ runner.temp }}/candidate" ${{ needs.scope.outputs.core_only == 'true' && '--core-only' || '' }}
       - uses: actions/upload-artifact@v4
+        if: needs.scope.outputs.core_only != 'true'
         with:
           name: dart-candidates-${{ github.sha }}
           path: ${{ runner.temp }}/candidate/*.zip
