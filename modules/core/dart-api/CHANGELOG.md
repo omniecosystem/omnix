@@ -1,3 +1,10 @@
+## 0.2.2
+
+- Re-import an external model from its new location when the original
+  file is missing. You can also download a replacement. If the original
+  file still exists but has changed, its registration stays protected.
+- Update the native bridges to omnix-core 0.2.1.
+
 ## 0.2.1
 
 - Fetch and verify the Android ARM64 LiteRT-LM CPU runtime during the build.
