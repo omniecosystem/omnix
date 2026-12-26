@@ -11,7 +11,7 @@ For a LiteRT-LM model, select the runtime in your application's Cargo manifest.
 
 ```toml
 [dependencies]
-omnix-core = { version = "0.2.0", features = ["litertlm"] }
+omnix-core = { version = "0.2.1", features = ["litertlm"] }
 ```
 
 For GGUF text models on Windows, select `llamacpp`. With both providers
