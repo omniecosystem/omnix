@@ -47,13 +47,25 @@ jobs:
           channel: stable
           architecture: arm64
           cache: true
+      - name: Identify the Apple build environment
+        id: host
+        run: echo "sdk=$(xcodebuild -version -sdk | shasum -a 256 | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+      - name: Reuse matching Storage libraries for Dart-only changes
+        id: native
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/storage-ffi/*/inputs
+          key: storage-ffi-v1-${{ runner.arch }}-${{ inputs.storage_target }}-${{ inputs.storage_ffi }}-${{ steps.host.outputs.sdk }}-${{ hashFiles('modules/storage/c-api/Cargo.*', 'modules/storage/c-api/src/**', 'modules/storage/c-api/include/**', 'modules/storage/rust/**', 'modules/storage/dart-api/rust/rust-toolchain.toml', 'tool/sdk/dart/storage_ffi.py', 'tool/sdk/dart/build_bridges.py', 'tool/sdk/apple/storage_ffi.sh') }}
       - uses: actions/cache@v4
+        if: steps.native.outputs.cache-hit != 'true'
         with:
           path: |
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
           key: storage-ffi-apple-${{ inputs.storage_ffi }}-${{ hashFiles('modules/storage/c-api/Cargo.lock') }}
       - name: Test staged Storage without Core or publication
+        env:
+          NATIVE_CACHE_HIT: ${{ steps.native.outputs.cache-hit }}
         run: bash tool/sdk/apple/storage_ffi.sh "$TARGET" "$ENGINES" "$RUNNER_TEMP/storage-ffi"
 
   bridges:

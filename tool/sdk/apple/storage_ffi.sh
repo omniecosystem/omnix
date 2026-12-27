@@ -15,20 +15,26 @@ case "$2" in
 esac
 root=$3
 test "$(uname -m)" = arm64
-mkdir "$root"
-channel=$(awk -F'"' '/^channel = / {print $2}' modules/storage/dart-api/rust/rust-toolchain.toml)
-triples=$(cd tool/sdk/dart && python -B -c '
+mkdir -p "$root"
+if [[ "${NATIVE_CACHE_HIT:-}" != true ]]; then
+  channel=$(awk -F'"' '/^channel = / {print $2}' modules/storage/dart-api/rust/rust-toolchain.toml)
+  triples=$(cd tool/sdk/dart && python -B -c '
 from build_bridges import TRIPLES
 import sys
 print(",".join(TRIPLES[t] for t in sys.argv[1:]))' "${targets[@]}")
-rustup toolchain install "$channel" --profile minimal --target "$triples"
-export CARGO_TARGET_DIR="$root/target"
+  rustup toolchain install "$channel" --profile minimal --target "$triples"
+  export CARGO_TARGET_DIR="$root/target"
+fi
 
 for target in "${targets[@]}"; do
   echo "::group::Build $target ($2)"
   work="$root/$target"
   for engine in "${engines[@]}"; do
-    python -B tool/sdk/dart/storage_ffi.py "$target" "$work/inputs" --engine "$engine"
+    if [[ "${NATIVE_CACHE_HIT:-}" == true ]]; then
+      test -s "$work/inputs/$target/$engine/sha256"
+    else
+      python -B tool/sdk/dart/storage_ffi.py "$target" "$work/inputs" --engine "$engine"
+    fi
   done
   python -B tool/sdk/dart/storage_ffi.py stage "$work/inputs" --output "$work/candidate"
   echo "::endgroup::"
