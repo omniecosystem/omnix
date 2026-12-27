@@ -15,7 +15,7 @@ from stage_dart import APPLE_TARGETS, ROOT, copy_verified
 
 STORAGE = ROOT / "modules/storage"
 SDK = STORAGE / "dart-api"
-PROBE = STORAGE / "c-api/tests/dart/lib"
+BINDINGS = STORAGE / "c-api/bindings/dart/lib"
 TEMPLATE = Path(__file__).with_name("storage_ffi")
 LIBRARIES = {
     "windows-x64": "omnix_storage_c.dll",
@@ -79,16 +79,18 @@ def stage(inputs, output, asset_base=None):
         raise ValueError("No Storage libraries supplied")
     shutil.copytree(TEMPLATE, sdk, ignore=shutil.ignore_patterns(".dart_tool", "pubspec.lock"))
     shutil.copyfile(ROOT / "LICENSE", sdk / "LICENSE")
-    for name in ("sqlite_contract", "sqlite_database", "sqlite_statement", "sqlite_values",
+    for name in ("snapshots.dart", "graph.dart"):
+        shutil.copyfile(SDK / "lib" / name, sdk / "lib" / name)
+    for name in ("conversation_snapshot_store", "storage_contract", "sqlite_contract", "sqlite_database", "sqlite_statement", "sqlite_values",
                  "sqlite_codec", "graph", "graph_index", "vector_store", "vector_contract"):
         shutil.copyfile(SDK / f"lib/src/{name}.dart", sdk / f"lib/src/{name}.dart")
     (sdk / "tool/src").mkdir(parents=True, exist_ok=True)
-    for helper in ("bridge_target.dart", "native_asset.dart"):
+    for helper in ("bridge_target.dart", "component_selection.dart", "native_asset.dart"):
         shutil.copyfile(SDK / "tool/src" / helper, sdk / "tool/src" / helper)
-    for name in ("sqlite_worker.dart", "src/sqlite_connection.dart", "src/storage.g.dart",
+    for name in ("snapshot_store.dart", "sqlite_worker.dart", "src/sqlite_connection.dart", "src/storage.g.dart",
                  "src/bundled.g.dart", "src/vector.g.dart", "src/vector_connection.dart",
                  "src/storage_worker.dart", "src/native_connection.dart"):
-        shutil.copyfile(PROBE / name, sdk / "lib" / name)
+        shutil.copyfile(BINDINGS / name, sdk / "lib" / name)
     manifest = dict(schema=1, asset_base=asset_base, sha256=hashes)
     (sdk / "native").mkdir()
     (sdk / "native/manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf8")

@@ -11,7 +11,7 @@ crate-type = ["cdylib", "rlib"]
 
 [features]
 default = ["sqlite"]
-sqlite = ["omnix-storage/snapshots"]
+sqlite = ["omnix-storage/snapshots", "omnix-storage/graph"]
 qdrant = ["omnix-storage/qdrant", "dep:serde_json"]
 
 [dependencies]

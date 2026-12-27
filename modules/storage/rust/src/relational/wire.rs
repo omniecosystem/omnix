@@ -95,6 +95,13 @@ impl RelationalStore {
     /// Compatibility entry point for native bindings. Rust clients use typed operations.
     #[doc(hidden)]
     pub fn request(&mut self, operation: &str, payload: &str) -> Result<String, String> {
+        self.request_sql(operation, payload)
+            .map_err(|e| e.to_string())
+    }
+
+    /// SQLite bridge entry point that retains error categories for native consumers.
+    #[doc(hidden)]
+    pub fn request_sql(&mut self, operation: &str, payload: &str) -> Result<String, SqlError> {
         #[cfg(feature = "graph")]
         if matches!(
             operation,
@@ -104,15 +111,8 @@ impl RelationalStore {
                 | "memory-delete"
                 | "memory-index"
         ) {
-            return crate::graph::request(&mut self.0, operation, payload);
+            return crate::graph::request(&mut self.0, operation, payload).map_err(SqlError::Wire);
         }
-        self.request_sql(operation, payload)
-            .map_err(|e| e.to_string())
-    }
-
-    /// SQL-only bridge entry point that retains error categories for native consumers.
-    #[doc(hidden)]
-    pub fn request_sql(&mut self, operation: &str, payload: &str) -> Result<String, SqlError> {
         match operation {
             "backup" => {
                 let path: String =

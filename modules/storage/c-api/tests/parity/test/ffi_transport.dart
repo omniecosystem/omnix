@@ -1,5 +1,5 @@
 import 'package:omnix_storage/omnix_storage.dart';
-import 'package:storage_abi_probe/sqlite_worker.dart';
+import 'package:storage_c_bindings/sqlite_worker.dart';
 
 /// Test adapter for the existing Dart SDK. IDs never contain pointer addresses.
 final class FfiTransport implements OmnixSqliteTransport {

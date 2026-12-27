@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:storage_abi_probe/sqlite_worker.dart';
+import 'package:storage_c_bindings/sqlite_worker.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -20,7 +20,8 @@ void main() {
     final db = await SqliteWorker.open(library, path);
     addTearDown(db.close);
     await expectLater(db.request('query', '{'), failure(-2));
-    await expectLater(db.request('memory-init', '{}'), failure(-2));
+    await expectLater(db.request('unknown', '{}'), failure(-2));
+    expect(jsonDecode(await db.request('memory-init', '{}')), {'schema': 1});
     await expectLater(
       db.request(
         'query',

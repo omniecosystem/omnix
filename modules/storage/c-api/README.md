@@ -41,7 +41,7 @@ and `null` (omit `value`). An exceeded row limit fails the entire request.
 A nonzero status distinguishes invalid input, row limit, database, I/O and
 internal failures. Branch on the [status constants](include/omnix_storage.h).
 Free both result and optional diagnostic strings with `omnix_sqlite_free`.
-The [Dart consumer](tests/dart/README.md) demonstrates ownership and queuing.
+The [Dart consumer](bindings/dart/README.md) demonstrates ownership and queuing.
 
 ## Conversation snapshots
 
@@ -76,4 +76,7 @@ dimension, such as `{"id":"example","dimension":3}`. Supply your own vectors. No
 Serialize requests per handle. Free every returned string with
 `omnix_vector_free`. Closing flushes the index and consumes the handle.
 See the [wire contract](../rust/src/qdrant/wire.rs) for validation.
-Graph operations and Workflow journals have no dedicated C exports.
+Graph requests use the SQLite handle. The operations are `memory-init`,
+`memory-project`, `memory-neighborhood`, `memory-delete` and `memory-index`.
+See the [Rust graph handler](../rust/src/graph.rs) for their payloads.
+Workflow journals have no dedicated C exports.

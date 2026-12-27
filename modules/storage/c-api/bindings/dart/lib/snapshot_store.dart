@@ -5,7 +5,12 @@ import 'package:ffi/ffi.dart';
 
 import 'src/storage.g.dart';
 
-// This probe is synchronous. Run it on a worker isolate in a UI application.
+/// Native snapshot diagnostics, distinct from worker lifecycle failures.
+final class SnapshotFailure extends StateError {
+  SnapshotFailure(super.message);
+}
+
+/// Synchronous C callbacks. Use a worker isolate in a UI application.
 final class SnapshotStore {
   SnapshotStore._(this._api, this._handle);
 
@@ -13,7 +18,10 @@ final class SnapshotStore {
   Pointer<OmnixStorage> _handle;
 
   static SnapshotStore open(DynamicLibrary library, String path) {
-    final api = StorageApi(library);
+    return fromApi(StorageApi(library), path);
+  }
+
+  static SnapshotStore fromApi(StorageApi api, String path) {
     return using((arena) {
       final error = arena<Pointer<Char>>();
       final handle = api.omnix_storage_open(_input(path, arena), error);
@@ -30,7 +38,7 @@ final class SnapshotStore {
   static Never _fail(StorageApi api, Pointer<Char> message) {
     if (message == nullptr) throw StateError('Missing Storage error');
     try {
-      throw StateError(message.cast<Utf8>().toDartString());
+      throw SnapshotFailure(message.cast<Utf8>().toDartString());
     } finally {
       api.omnix_storage_error_free(message);
     }

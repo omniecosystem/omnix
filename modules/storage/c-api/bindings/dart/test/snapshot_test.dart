@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
-import 'package:storage_abi_probe/snapshot_store.dart';
+import 'package:storage_c_bindings/snapshot_store.dart';
 import 'package:test/test.dart';
 
 void main() {

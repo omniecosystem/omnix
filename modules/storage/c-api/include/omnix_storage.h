@@ -14,7 +14,8 @@ extern "C" {
  * Strings are NUL-terminated UTF-8. Provide distinct writable output slots.
  * On failure the result is NULL. error is optional. Free each returned
  * result and error exactly once with omnix_sqlite_free (NULL is allowed).
- * Operations: query, batch, read-batch, backup. See README for JSON schema. */
+ * Operations: query, batch, read-batch, backup and memory-* graph requests.
+ * See README for JSON schema. */
 typedef struct OmnixSqlite OmnixSqlite;
 enum { OMNIX_SQLITE_OK = 0, OMNIX_SQLITE_INTERNAL = -1, OMNIX_SQLITE_INVALID = -2,
        OMNIX_SQLITE_ROW_LIMIT = -3, OMNIX_SQLITE_DATABASE = -4, OMNIX_SQLITE_IO = -5 };

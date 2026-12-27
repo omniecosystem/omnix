@@ -5,8 +5,8 @@ environment:
 dev_dependencies:
   omnix_storage:
     path: ../../../dart-api
-  storage_abi_probe:
-    path: ../dart
+  storage_c_bindings:
+    path: ../../bindings/dart
   test: ^1.26.0
   path: ^1.9.1
   flutter_rust_bridge: ^2.13.0

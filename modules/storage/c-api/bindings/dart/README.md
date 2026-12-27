@@ -29,12 +29,12 @@ After the commands above, keep the same shell and run the comparison package.
 Only this second package requires the SDK and its FRB build hook.
 
 ```powershell
-Set-Location ../parity
+Set-Location ../../tests/parity
 dart pub get
 dart test test ../../../dart-api/test/native_sqlite_test.dart ../../../dart-api/test/sqlite_database_test.dart ../../../dart-api/test/sqlite_codec_test.dart
 ```
 
-The [comparison](../parity/test/transport_test.dart) injects an [FFI adapter](../parity/test/ffi_transport.dart)
+The [comparison](../../tests/parity/test/transport_test.dart) injects an [FFI adapter](../../tests/parity/test/ffi_transport.dart)
 into the SDK and runs the same cases with its default FRB transport.
 The FFI path is experimental. It requires an explicit library path, uses
 one isolate per connection and exercises SQLite. The vector comparison
@@ -42,7 +42,7 @@ below uses the SDK build hooks and independently packaged libraries.
 
 ## Windows x64 benchmark
 
-From `../parity` after `dart pub get`, run `./tool/benchmark.ps1` in
+From `../../tests/parity` after `dart pub get`, run `./tool/benchmark.ps1` in
 PowerShell 7. The script builds release DLLs against the same local Rust
 source and writes per-process JSON to a unique temporary directory. It
 keeps build artifacts there for inspection. Run on an idle machine.
@@ -68,7 +68,7 @@ the checkout.
 python tool/sdk/dart/compare_storage_vectors.py $frbDll $ffiDll "$work/vector-results"
 ```
 
-Both SDKs compile the [same Dart program](../parity/tool/vector_benchmark.dart)
+Both SDKs compile the [same Dart program](../../tests/parity/tool/vector_benchmark.dart)
 to native executables. In each direction, one process writes 256 deterministic
 384-dimensional vectors. A second process opens that index through the other
 transport, verifies ranking and metadata, filters, and deletes one point.
@@ -98,8 +98,12 @@ hooks:
 SQLite is the default. Enable Qdrant in the manual workflow or build the
 extra libraries below. Under `omnix_storage` beside `offline`, set
 `engines: [qdrant]` for vector search alone or `engines: [sqlite, qdrant]`
-for both. Selection happens at build time. The
-[vector example](../../../../../tool/sdk/dart/vector_consumer.dart)
+for both. Selection happens at build time. The candidate SQLite binary includes both
+graph and snapshot support. Existing `adapters` lists are validated, but
+omitting an adapter does not trim this experimental binary. Graph tables
+are created only by graph operations. Snapshots use a separate file.
+
+The [vector example](../../../../../tool/sdk/dart/vector_consumer.dart)
 uses fixed embeddings and a temporary index.
 
 Run the [SQLite consumer](../../../../../tool/sdk/dart/sqlite_consumer.dart) with
@@ -137,7 +141,9 @@ cannot be published. The normal SDK still uses FRB.
 
 In the manual Apple SDK distribution workflow, select `storage_ffi=sqlite`
 for the SQLite probe or `both` to include vector search. Choose one target
-to retry it or `all` to run sequentially on one Mac. These selections skip
+to retry it or `all` to run sequentially on one Mac. Exact native cache
+hits skip Rust installation and compilation. Staging still validates the
+hashes, and the Flutter apps are rebuilt and tested on every run. These selections skip
 the standard bridge jobs and publish nothing. Leave `storage_ffi` disabled
 to use the original distribution workflow.
 

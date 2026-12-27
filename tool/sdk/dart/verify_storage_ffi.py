@@ -13,7 +13,48 @@ import sys
 import tempfile
 import threading
 
-from storage_ffi import stage
+from storage_ffi import SDK, stage
+
+
+def test_sdk(dist):
+    """Run the shipping SDK tests with native assets resolved by the FFI hook."""
+    app = dist / "contract"
+    tests = app / "test"
+    tests.mkdir(parents=True)
+    (app / "pubspec.yaml").write_text("""name: storage_contract
+publish_to: none
+environment:
+  sdk: ^3.12.2
+dependencies:
+  omnix_storage:
+    path: ../omnix_storage
+dev_dependencies:
+  test: ^1.26.0
+  path: ^1.9.1
+hooks:
+  user_defines:
+    omnix_storage:
+      engines: [sqlite]
+      adapters: [snapshots, graph]
+      native_dir: ../assets
+      offline: true
+""", encoding="utf8")
+    for suite in ("native_graph", "native_sqlite", "native_storage", "graph_transport",
+                  "conversation_snapshot_store", "sqlite_database", "sqlite_codec", "vector_store"):
+        name = f"{suite}_test.dart"
+        shutil.copyfile(SDK / "test" / name, tests / name)
+    # Replace only FRB initialization. The tests still perform real database I/O.
+    (tests / "native_test_support.dart").write_text("""import 'dart:io';
+
+Future<void> loadTestBridge() async {
+  if (!File('.dart_tool/lib/omnix_storage_c.dll').existsSync()) {
+    throw StateError('Missing SQLite native asset');
+  }
+}
+""", encoding="utf8")
+    dart = shutil.which("dart")
+    subprocess.run([dart, "pub", "get"], cwd=app, check=True, stdout=subprocess.DEVNULL)
+    subprocess.run([dart, "test", "-r", "expanded"], cwd=app, check=True)
 
 
 def verify(inputs, root):
@@ -103,6 +144,7 @@ hooks:
     cached.write_bytes(b"broken")
     run("corrupt", "offline: true", "Checksum mismatch")
     run("mirror", "native_dir: ../assets")
+    test_sdk(dist)
 
 
 if __name__ == "__main__":

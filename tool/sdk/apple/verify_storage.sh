@@ -41,6 +41,7 @@ cp tool/sdk/apple/sqlite_test.dart "$tests/"
 if [[ "$mode" == bridge ]]; then
   cp tool/sdk/apple/probe.yaml "$work/storage_probe/pubspec.yaml"
 else
+  cp tool/sdk/apple/adapters_test.dart "$tests/"
   engines=sqlite
   if [[ "$mode" == both ]]; then
     engines="sqlite, qdrant"
@@ -51,6 +52,7 @@ else
       -e 's/omnix_storage-assets/assets/' tool/sdk/apple/probe.yaml > "$work/storage_probe/pubspec.yaml"
 fi
 entry=integration_test/sqlite_test.dart
+if [[ "$mode" == sqlite ]]; then entry=integration_test/adapters_test.dart; fi
 if [[ "$mode" == both ]]; then entry=integration_test/combined_test.dart; fi
 # The device job builds the same test code in AOT mode without launching it.
 cd "$work/storage_probe"

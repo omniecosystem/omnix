@@ -3,11 +3,11 @@
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'sqlite_test.dart' as sqlite;
+import 'adapters_test.dart' as adapters;
 import 'vector_consumer.dart' as vector;
 
 void main() {
-  sqlite.main();
+  adapters.main();
   testWidgets('Qdrant ranks, filters and reopens the same index', (
     tester,
   ) async {

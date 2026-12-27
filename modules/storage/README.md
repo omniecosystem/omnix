@@ -9,8 +9,10 @@ the schema and migrations. Choose the layer that fits your project.
 | C | [Preview contract](c-api/README.md) and [example](c-api/examples/sqlite.c) | [Relational](c-api/src/sqlite.rs) and [snapshots](c-api/src/snapshots.rs) |
 | Dart | [Package](dart-api/README.md) | [Async database](dart-api/lib/src/sqlite_database.dart) and [transport](dart-api/lib/src/sqlite_transport.dart) |
 
-The shipping Dart SDK uses Flutter Rust Bridge. The [FFI experiment](c-api/tests/dart/README.md)
+The shipping Dart SDK uses Flutter Rust Bridge. The [FFI experiment](c-api/bindings/dart/README.md)
 runs the same SQLite and vector store classes against separate C libraries.
+The [bindings](c-api/bindings/dart/lib/) own native calls and worker isolates.
+The [candidate package](../../tool/sdk/dart/storage_ffi/) adapts those bindings to the existing Dart contracts.
 See the [vector ABI](c-api/include/omnix_vector.h) and its [Rust implementation](c-api/src/vector.rs).
 The [tagged JSON codec](rust/src/relational/wire.rs) is shared by both paths.
 The standalone Android SQLite adapter lives in `android/native/`.

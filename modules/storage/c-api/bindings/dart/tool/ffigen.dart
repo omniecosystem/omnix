@@ -16,6 +16,16 @@ void main() {
   final sqlite = {
     for (final name in ['open', 'request', 'close', 'free'])
       'omnix_sqlite_$name',
+    for (final name in [
+      'open',
+      'close',
+      'read',
+      'records',
+      'write',
+      'delete',
+      'error_free',
+    ])
+      'omnix_storage_$name',
   };
   const notice = '''// Copyright 2026 The Omnix Authors
 // SPDX-License-Identifier: Apache-2.0
@@ -56,19 +66,7 @@ void main() {
   ).generate(libclangDylib: dll);
   FfiGenerator(
     headers: header,
-    functions: Functions.includeSet({
-      ...sqlite,
-      for (final name in [
-        'open',
-        'close',
-        'read',
-        'records',
-        'write',
-        'delete',
-        'error_free',
-      ])
-        'omnix_storage_$name',
-    }),
+    functions: Functions.includeSet(sqlite),
     output: Output(
       dartFile: File('lib/src/storage.g.dart').absolute.uri,
       style: const DynamicLibraryBindings(wrapperName: 'StorageApi'),

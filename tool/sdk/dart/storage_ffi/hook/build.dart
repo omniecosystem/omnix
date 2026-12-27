@@ -8,6 +8,7 @@ import 'package:code_assets/code_assets.dart';
 import 'package:hooks/hooks.dart';
 
 import '../tool/src/bridge_target.dart';
+import '../tool/src/component_selection.dart';
 import '../tool/src/native_asset.dart';
 
 void main(List<String> args) => build(args, (input, output) async {
@@ -35,13 +36,12 @@ void main(List<String> args) => build(args, (input, output) async {
           as Map<String, dynamic>;
   if (manifest['schema'] != 1)
     throw const FormatException('Invalid C asset manifest');
-  final engines = input.userDefines['engines'] ?? const ['sqlite'];
-  if (engines is! List ||
-      engines.isEmpty ||
-      engines.toSet().length != engines.length ||
-      !engines.every((e) => e == 'sqlite' || e == 'qdrant')) {
-    throw ArgumentError('Select sqlite, qdrant or both exactly once.');
-  }
+  // The C library supplies both SQLite adapters in a single binary.
+  final features = selectStorageFeatures({
+    'engines': input.userDefines['engines'] ?? const ['sqlite'],
+    'adapters': input.userDefines['adapters'],
+  });
+  final engines = features.where((e) => e == 'sqlite' || e == 'qdrant');
   final base = manifest['asset_base'] as String?;
   final offline = input.userDefines['offline'] ?? false;
   if (offline is! bool) throw ArgumentError('offline must be a boolean.');
