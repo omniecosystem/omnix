@@ -14,6 +14,17 @@ uses Core for text generation and Storage for local history.
 [Releases](https://github.com/omniecosystem/omnix/releases) ·
 [Architecture](doc/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md)
 
+## Choose a layer
+
+| Build with | Core | Storage |
+| --- | --- | --- |
+| Rust for typed operations and providers | [Crate](modules/core/rust/) | [Crate](modules/storage/rust/) |
+| C for native applications and language bindings | [Header](modules/core/c-api/include/omnix_core.h) | [Header](modules/storage/c-api/include/omnix_storage.h) |
+| Dart for apps and Flutter UI | [Package](modules/core/dart-api/) | [Package](modules/storage/dart-api/) |
+
+C coverage varies by module. The [Storage guide](modules/storage/README.md)
+distinguishes the published Dart path from the experimental C transport.
+
 ## Run your first local conversation
 
 | API | Where to start | Delivery |

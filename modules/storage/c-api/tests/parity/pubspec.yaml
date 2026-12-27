@@ -1,0 +1,12 @@
+name: storage_transport_parity
+publish_to: none
+environment:
+  sdk: ^3.12.2
+dev_dependencies:
+  omnix_storage:
+    path: ../../../dart-api
+  storage_abi_probe:
+    path: ../dart
+  test: ^1.26.0
+  path: ^1.9.1
+  flutter_rust_bridge: ^2.13.0

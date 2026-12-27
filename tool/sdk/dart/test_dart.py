@@ -9,6 +9,7 @@ import tomllib
 import unittest
 
 from build_bridges import REGISTRY, prepare, registry_lock
+from storage_ffi import stage as stage_storage_ffi
 from stage_dart import APPLE_TARGETS, ROOT, TARGETS, assemble, stage
 
 
@@ -29,6 +30,25 @@ class DistributionTest(unittest.TestCase):
             manifest = dict(schema=1, version=version, package="omnix_storage",
                             sha256={key: hashlib.sha256(b"sample").hexdigest()})
             (folder / "manifest.json").write_text(json.dumps(manifest))
+
+    def test_storage_ffi_separates_apple_targets_and_engines(self):
+        expected = {}
+        for target in ("macos-arm64", "ios-arm64", "ios-sim-arm64"):
+            for engine, stem in (("sqlite", "storage"), ("qdrant", "vector")):
+                folder = self.root / target / engine
+                folder.mkdir(parents=True)
+                data = f"{target}/{engine}".encode()
+                (folder / "libomnix_storage_c.dylib").write_bytes(data)
+                (folder / "sha256").write_text(hashlib.sha256(data).hexdigest())
+                expected[f"{target}-{engine}-c-libomnix_{stem}_c.dylib"] = data
+
+        stage_storage_ffi(self.root, self.output)
+        assets = self.output / "assets"
+        self.assertEqual({p.name: p.read_bytes() for p in assets.iterdir()}, expected)
+        manifest = json.loads((self.output / "omnix_storage/native/manifest.json").read_text())
+        for data in expected.values():
+            self.assertEqual(manifest["sha256"][data.decode() + "-c"],
+                             hashlib.sha256(data).hexdigest())
 
     def test_release_uses_registry_without_checkout_patch(self):
         for module in ("core", "storage"):
@@ -61,7 +81,7 @@ class DistributionTest(unittest.TestCase):
                     registry_lock("storage", lock, pin)
 
     def test_loader_parity(self):
-        for name in ("prebuilt_bridge.dart", "native_asset.dart"):
+        for name in ("prebuilt_bridge.dart", "native_asset.dart", "bridge_target.dart"):
             relative = f"dart-api/tool/src/{name}"
             modules = ROOT / "modules"
             self.assertEqual((modules / "core" / relative).read_text(),

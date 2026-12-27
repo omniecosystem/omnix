@@ -1,12 +1,19 @@
 # Omnix Storage
 
-Persist relational data, conversation snapshots and embedding vectors
-without an inference runtime. The independent `omnix-storage` Rust crate is in
-`rust`. Its [Dart package](dart-api/) owns the FRB bridge. The standalone
-Android SQLite adapter builds from `android/native/`.
+Store application data locally without loading a model. The application owns
+the schema and migrations. Choose the layer that fits your project.
 
-Native hosts can use the [Storage C API preview](c-api/README.md) for SQLite
-conversation snapshots.
+| Layer | Start here | SQLite implementation |
+| --- | --- | --- |
+| Rust | [Crate](rust/README.md) | [Typed queries and transactions](rust/src/relational.rs) |
+| C | [Preview contract](c-api/README.md) and [example](c-api/examples/sqlite.c) | [Relational](c-api/src/sqlite.rs) and [snapshots](c-api/src/snapshots.rs) |
+| Dart | [Package](dart-api/README.md) | [Async database](dart-api/lib/src/sqlite_database.dart) and [transport](dart-api/lib/src/sqlite_transport.dart) |
+
+The shipping Dart SDK uses Flutter Rust Bridge. The [FFI experiment](c-api/tests/dart/README.md)
+runs the same SQLite and vector store classes against separate C libraries.
+See the [vector ABI](c-api/include/omnix_vector.h) and its [Rust implementation](c-api/src/vector.rs).
+The [tagged JSON codec](rust/src/relational/wire.rs) is shared by both paths.
+The standalone Android SQLite adapter lives in `android/native/`.
 
 ## Select components
 

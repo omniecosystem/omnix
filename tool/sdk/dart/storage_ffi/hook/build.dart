@@ -1,0 +1,91 @@
+// Copyright 2026 The Omnix Authors
+// SPDX-License-Identifier: Apache-2.0
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:code_assets/code_assets.dart';
+import 'package:hooks/hooks.dart';
+
+import '../tool/src/bridge_target.dart';
+import '../tool/src/native_asset.dart';
+
+void main(List<String> args) => build(args, (input, output) async {
+  if (!input.config.buildCodeAssets) return;
+  final code = input.config.code;
+  final target = bridgeTarget(
+    code.targetOS,
+    code.targetArchitecture,
+    sdk: code.targetOS == OS.iOS ? code.iOS.targetSdk : null,
+  );
+  final sqliteName = switch (target) {
+    'windows-x64' => 'omnix_storage_c.dll',
+    'android-arm64' when code.android.targetNdkApi >= 31 =>
+      'libomnix_storage_c.so',
+    'macos-arm64' ||
+    'ios-arm64' ||
+    'ios-sim-arm64' => 'libomnix_storage_c.dylib',
+    _ => throw UnsupportedError(
+      'Unsupported Storage target $target. Android ARM64 requires API 31+.',
+    ),
+  };
+  final index = input.packageRoot.resolve('native/manifest.json');
+  final manifest =
+      jsonDecode(await File.fromUri(index).readAsString())
+          as Map<String, dynamic>;
+  if (manifest['schema'] != 1)
+    throw const FormatException('Invalid C asset manifest');
+  final engines = input.userDefines['engines'] ?? const ['sqlite'];
+  if (engines is! List ||
+      engines.isEmpty ||
+      engines.toSet().length != engines.length ||
+      !engines.every((e) => e == 'sqlite' || e == 'qdrant')) {
+    throw ArgumentError('Select sqlite, qdrant or both exactly once.');
+  }
+  final base = manifest['asset_base'] as String?;
+  final offline = input.userDefines['offline'] ?? false;
+  if (offline is! bool) throw ArgumentError('offline must be a boolean.');
+  Directory? configuredDirectory(String key) {
+    final value = input.userDefines[key];
+    if (value == null) return null;
+    if (value is! String || value.isEmpty) throw ArgumentError('Invalid $key');
+    return Directory(value).isAbsolute
+        ? Directory(value)
+        : Directory.fromUri(
+            input.userDefines.path(key) ??
+                (throw ArgumentError('Cannot resolve $key')),
+          );
+  }
+
+  output.dependencies.add(index);
+  for (final engine in engines) {
+    final hash = manifest['sha256']['$target/$engine-c'] as String?;
+    if (hash == null)
+      throw UnsupportedError('No staged $engine library for $target.');
+    final name = engine == 'sqlite'
+        ? sqliteName
+        : sqliteName.replaceFirst('storage_c', 'vector_c');
+    final asset = '$target-$engine-c-$name';
+    final source = await acquireAsset(
+      url: base == null ? Uri(path: asset) : Uri.parse('$base/$asset'),
+      offline: offline || base == null,
+      mirror: configuredDirectory('native_dir'),
+      cache: configuredDirectory('native_cache'),
+      name: name,
+      digest: hash,
+    );
+    final staged = await source.copy(
+      File.fromUri(input.outputDirectory.resolve(name)).path,
+    );
+    await verifyAsset(staged, hash);
+    output.dependencies.add(source.uri);
+    output.assets.code.add(
+      CodeAsset(
+        package: input.packageName,
+        name: engine == 'sqlite' ? 'src/bundled.g.dart' : 'src/vector.g.dart',
+        file: staged.uri,
+        linkMode: DynamicLoadingBundled(),
+      ),
+    );
+  }
+});

@@ -9,7 +9,13 @@ publish = false
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+[features]
+default = ["sqlite"]
+sqlite = ["omnix-storage/snapshots"]
+qdrant = ["omnix-storage/qdrant", "dep:serde_json"]
+
 [dependencies]
-omnix-storage = { path = "../rust", features = ["snapshots"] }
+serde_json = { version = "1", optional = true }
+omnix-storage = { path = "../rust", default-features = false }
 
 [workspace]

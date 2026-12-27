@@ -95,51 +95,56 @@ impl RelationalStore {
     /// Compatibility entry point for native bindings. Rust clients use typed operations.
     #[doc(hidden)]
     pub fn request(&mut self, operation: &str, payload: &str) -> Result<String, String> {
-        match operation {
-            #[cfg(feature = "graph")]
+        #[cfg(feature = "graph")]
+        if matches!(
+            operation,
             "memory-init"
-            | "memory-project"
-            | "memory-neighborhood"
-            | "memory-delete"
-            | "memory-index" => crate::graph::request(&mut self.0, operation, payload),
+                | "memory-project"
+                | "memory-neighborhood"
+                | "memory-delete"
+                | "memory-index"
+        ) {
+            return crate::graph::request(&mut self.0, operation, payload);
+        }
+        self.request_sql(operation, payload)
+            .map_err(|e| e.to_string())
+    }
 
+    /// SQL-only bridge entry point that retains error categories for native consumers.
+    #[doc(hidden)]
+    pub fn request_sql(&mut self, operation: &str, payload: &str) -> Result<String, SqlError> {
+        match operation {
             "backup" => {
-                let path: String = serde_json::from_str(payload).map_err(|e| e.to_string())?;
-                self.backup(Path::new(&path)).map_err(|e| e.to_string())?;
+                let path: String =
+                    serde_json::from_str(payload).map_err(|e| SqlError::Wire(e.to_string()))?;
+                self.backup(Path::new(&path))?;
                 Ok("null".into())
             }
             "query" => {
                 let cmd = serde_json::from_str::<Command>(payload)
-                    .map_err(|e| e.to_string())?
-                    .into_statement()?;
+                    .map_err(|e| SqlError::Wire(e.to_string()))?
+                    .into_statement()
+                    .map_err(SqlError::Wire)?;
                 if !cmd.query {
-                    return Err("Query requires query=true".into());
+                    return Err(SqlError::Invalid("Query requires query=true"));
                 }
-                self.execute_query(&cmd)
-                    .map(|r| result(r).to_string())
-                    .map_err(|e| e.to_string())
+                self.execute_query(&cmd).map(|r| result(r).to_string())
             }
             "batch" | "read-batch" => {
                 let cmds = serde_json::from_str::<Vec<Command>>(payload)
-                    .map_err(|e| e.to_string())?
+                    .map_err(|e| SqlError::Wire(e.to_string()))?
                     .into_iter()
                     .map(Command::into_statement)
-                    .collect::<Result<Vec<_>, _>>()?;
+                    .collect::<Result<Vec<_>, _>>()
+                    .map_err(SqlError::Wire)?;
                 let results = if operation == "read-batch" {
                     self.read_batch(&cmds)
                 } else {
                     self.batch(&cmds)
                 };
-                Ok(Value::Array(
-                    results
-                        .map_err(|e| e.to_string())?
-                        .into_iter()
-                        .map(result)
-                        .collect(),
-                )
-                .to_string())
+                Ok(Value::Array(results?.into_iter().map(result).collect()).to_string())
             }
-            _ => Err("Unknown relational storage operation".into()),
+            _ => Err(SqlError::Invalid("Unknown relational storage operation")),
         }
     }
 }

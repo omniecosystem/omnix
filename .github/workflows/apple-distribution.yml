@@ -2,6 +2,17 @@ name: Apple SDK distribution
 
 on:
   workflow_dispatch:
+    inputs:
+      storage_ffi:
+        description: Run only the experimental Storage C ABI checks
+        type: choice
+        options: [disabled, sqlite, both]
+        default: disabled
+      storage_target:
+        description: Apple targets for Storage FFI only
+        type: choice
+        options: [all, macos-arm64, ios-sim-arm64, ios-arm64]
+        default: all
   workflow_call:
     inputs:
       core_only:
@@ -16,7 +27,37 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  storage-ffi:
+    if: inputs.storage_ffi == 'sqlite' || inputs.storage_ffi == 'both'
+    runs-on: macos-15
+    timeout-minutes: ${{ inputs.storage_ffi == 'both' && 75 || 35 }}
+    env:
+      ENGINES: ${{ inputs.storage_ffi }}
+      TARGET: ${{ inputs.storage_target }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.6'
+          channel: stable
+          architecture: arm64
+          cache: true
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+          key: storage-ffi-apple-${{ inputs.storage_ffi }}-${{ hashFiles('modules/storage/c-api/Cargo.lock') }}
+      - name: Test staged Storage without Core or publication
+        run: bash tool/sdk/apple/storage_ffi.sh "$TARGET" "$ENGINES" "$RUNNER_TEMP/storage-ffi"
+
   bridges:
+    if: inputs.storage_ffi != 'sqlite' && inputs.storage_ffi != 'both'
     name: ${{ matrix.target }}
     runs-on: macos-15
     timeout-minutes: 45
