@@ -39,8 +39,8 @@ Separate native libraries do not automatically share registries.
 - Memory-pressure handling does not discard live context silently.
 
 Memory admission and idle release are separate from a total memory budget.
-See [execution admission](EXECUTION_ADMISSION.md) and
-[idle release](IDLE_RESOURCE_RELEASE.md).
+See [execution admission](history/EXECUTION_ADMISSION.md) and
+[idle release](history/IDLE_RESOURCE_RELEASE.md).
 
 ## Qualification
 

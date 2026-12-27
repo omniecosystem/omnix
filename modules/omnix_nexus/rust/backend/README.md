@@ -1,7 +1,7 @@
 # omnix-nexus Rust backend
 
 Use identity and protocol adapters without depending on Flutter, an inference
-model or the root Omnix crate. Your host supplies handlers, private storage,
+model. Your host supplies handlers, private storage,
 networking and access policy.
 
 ## Select components
@@ -22,8 +22,7 @@ A2A and Matter selections are independent. Native A2A and rs-matter adapters do
 not provide browser implementations. Selecting a feature does not acquire an
 Android SDK, Node runtime or official C++ controller distribution.
 
-Root Omnix can compose Nexus with other modules, but native consumers can use
-this crate directly. The separate bridge in the parent `rust` directory is not
+The separate bridge in the parent `rust` directory is not
 a dependency of this backend.
 
 ## Host a public A2A agent

@@ -16,7 +16,7 @@ Neither runtime is an implicit default.
 | Artifact integrity and installed state | Core installation |
 | Capture, file selection, permissions and playback | Host |
 | Retrieval and source attribution | Knowledge |
-| Durable conversation coordination | Root Omnix and selected persistence |
+| Durable conversation coordination | The application and its storage provider |
 
 Dart exposes the native contract rather than converting media to a textual
 description or running a second inference implementation.
@@ -82,4 +82,4 @@ general accuracy. Text-only tests do not qualify a multimodal agent loop.
 
 See [Core compatibility](CORE_PARITY.md),
 [EmbeddingGemma 2](EMBEDDINGGEMMA_2.md), and
-[live interaction direction](LIVE_INTERACTION_DIRECTION.md).
+[live interaction direction](history/LIVE_INTERACTION_DIRECTION.md).

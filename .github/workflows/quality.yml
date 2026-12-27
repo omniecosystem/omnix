@@ -30,15 +30,13 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       modules: ${{ steps.plan.outputs.modules }}
-      dart: ${{ steps.plan.outputs.dart }}
-      rust: ${{ steps.plan.outputs.rust }}
       a2a: ${{ steps.plan.outputs.a2a }}
       knowledge: ${{ steps.plan.outputs.knowledge }}
       workflow: ${{ steps.plan.outputs.workflow }}
       agent: ${{ steps.plan.outputs.agent }}
       sqlite: ${{ steps.plan.outputs.sqlite }}
       adapters: ${{ steps.plan.outputs.adapters }}
-      host: ${{ steps.plan.outputs.host }}
+      kotlin: ${{ steps.plan.outputs.kotlin }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -64,37 +62,23 @@ jobs:
           for path in files.decode().split("\0"):
               if path and "vendor" not in Path(path).parts:
                   validate(Path(path), tomllib.loads(Path(path).read_text(encoding="utf8")))
+      - name: Check module PowerShell build scripts
+        shell: pwsh
+        run: |
+          foreach ($file in (git ls-files 'modules/*/c-api/*.ps1')) {
+            $errors = $null
+            $null = [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file).Path, [ref]$null, [ref]$errors)
+            if ($errors) { throw "$file $errors" }
+          }
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
         run: python tool/ci/quality.py
       - run: python -m unittest discover -s tool/ci
 
-  dart:
-    needs: scope
-    if: needs.scope.outputs.dart == 'true'
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: dart-api
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.44.6'
-          channel: stable
-          cache: true
-      - uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: 1.98.1
-      - run: dart pub get
-      - run: dart format --output=none --set-exit-if-changed lib test example/lib example/integration_test hook
-      - run: dart analyze lib test hook
-      - run: dart test
-
   rust:
     needs: scope
-    if: needs.scope.outputs.rust == 'true'
+    if: needs.scope.outputs.a2a == 'true' || needs.scope.outputs.knowledge == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -102,13 +86,12 @@ jobs:
         with:
           toolchain: 1.98.1
           components: rustfmt, clippy
-      - run: cargo fmt --manifest-path rust/Cargo.toml --all -- --check
       - name: Verify the standalone public A2A agent
         if: needs.scope.outputs.a2a == 'true'
         env:
-          CARGO_TARGET_DIR: ${{ github.workspace }}/rust/target
+          CARGO_TARGET_DIR: ${{ github.workspace }}/build/a2a
         run: |
-          cargo test --locked --manifest-path modules/omnix_nexus/rust/Cargo.toml -p omnix-nexus --features a2a --test public_a2a_http
+          cargo test --locked --manifest-path modules/omnix_nexus/rust/Cargo.toml -p omnix-nexus --features a2a --test public_a2a_http --test a2a_http_loopback
           cargo check --locked --manifest-path examples/public-a2a-agent/Cargo.toml
       - name: Check independent Knowledge contracts (no model or database downloads)
         if: needs.scope.outputs.knowledge == 'true'
@@ -116,14 +99,6 @@ jobs:
           cargo fmt --manifest-path modules/omnix_knowledge/rust/backend/Cargo.toml -- --check
           cargo clippy --manifest-path modules/omnix_knowledge/rust/backend/Cargo.toml --all-targets -- -D warnings
           cargo test --manifest-path modules/omnix_knowledge/rust/backend/Cargo.toml
-      - name: Check lean foundation and independent Rust module composition
-        shell: pwsh
-        run: ./tool/test_module_composition.ps1
-      - run: cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings
-      - run: cargo clippy --manifest-path rust/Cargo.toml --all-targets --features core-litertlm,nexus,storage,native-host -- -D warnings
-      - run: cargo test --manifest-path rust/Cargo.toml --workspace --features core-litertlm,nexus,storage,native-host
-      - run: cargo fmt --manifest-path dart-api/Cargo.toml --all -- --check
-      - run: cargo clippy --manifest-path dart-api/Cargo.toml --lib -- -D warnings
 
   windows-native:
     needs: scope
@@ -156,39 +131,38 @@ jobs:
       - name: Compile the Windows C adapters
         if: needs.scope.outputs.adapters == 'true'
         run: |
+          $deps = cargo tree --locked --manifest-path modules/core/c-api/Cargo.toml --edges normal --prefix none
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($deps -match '^omnix-agent\s') { throw 'Default Core C API depends on Agent' }
           cargo check --locked --manifest-path modules/core/c-api/Cargo.toml
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo check --locked --manifest-path modules/omnix_agent/c-api/Cargo.toml
 
-  workflow-native:
+  kotlin:
     needs: scope
-    if: needs.scope.outputs.host == 'true'
+    if: needs.scope.outputs.kotlin == 'true'
     runs-on: windows-latest
     env:
       OMNIX_CORE_LITERTLM_HOST_PACKAGING: '1'
+    defaults:
+      run:
+        working-directory: kotlin/native
     steps:
       - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.44.6'
-          channel: stable
-          cache: true
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.98.1
           components: rustfmt, clippy
-      - run: dart pub get
-        working-directory: dart-api
-      - run: cargo clippy --manifest-path rust/Cargo.toml --lib --no-default-features --features core-litertlm,workflow-local,native-host -- -D warnings
-      - run: cargo test --manifest-path rust/Cargo.toml --lib --no-default-features --features core-litertlm,workflow-local,native-host
-      - run: cargo test --manifest-path dart-api/Cargo.toml --lib --no-default-features --features core-litertlm,workflow-local
-      - run: cargo build --manifest-path dart-api/Cargo.toml --no-default-features --features core-litertlm,workflow-local
-      - name: Qualify the real Dart callback bridge without downloading a model
+      - run: cargo fmt --all -- --check
+      - name: Verify the Core-only Android SDK dependency boundary
         shell: pwsh
-        working-directory: dart-api
         run: |
-          $env:OMNIX_WORKFLOW_NATIVE_TEST_DLL = (Resolve-Path target/debug/omnix_dart.dll).Path
-          dart test test/workflow_test.dart test/workflow_native_test.dart test/agent_extensions_test.dart
+          $tree = cargo tree --locked --target aarch64-linux-android --edges normal --features core-litertlm --prefix none --format '{p}'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $modules = $tree | Where-Object { $_ -match '^omnix-' } | ForEach-Object { ($_ -split ' ')[0] } | Sort-Object -Unique
+          if (Compare-Object @('omnix-core', 'omnix-kotlin') $modules) { throw "Unexpected Android dependencies: $modules" }
+      - run: cargo clippy --locked --all-targets --features core-litertlm,workflow-local,nexus-android-jni -- -D warnings
+      - run: cargo test --locked --lib --features core-litertlm,workflow-local,nexus-android-jni
 
   knowledge-qdrant:
     needs: scope

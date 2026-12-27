@@ -9,7 +9,7 @@ and follow the instructions for your API.
 | C ABI | [Windows C++ client](windows-c/) | [Windows x64 SDK](../tool/sdk/WINDOWS.md), Visual Studio C++ tools, CMake and PowerShell 7 |
 | Kotlin | [Android chat app](android-kotlin/) | [Kotlin AAR](../tool/sdk/README.md), Android toolchain and ARM64 device |
 | Rust | [LiteRT-LM chat](../modules/core/rust/examples/litertlm_chat.rs) | [Core build and run instructions](../modules/core/rust/README.md), Cargo and a compatible runtime |
-| Dart | [Flutter showcase](../dart-api/example/) | [Dart API](../dart-api/README.md), Flutter and the native build prerequisites |
+| Dart | [Core Flutter example](../modules/core/dart-api/example/) | [Dart API](../modules/core/dart-api/README.md), Flutter and the native build prerequisites |
 
 The Windows and Android examples can fetch and verify the pinned LiteRT-LM CPU
 runtime. For exact SDK downloads and model setup, see the [installation guide](../tool/sdk/README.md).
@@ -23,6 +23,6 @@ To host a public A2A agent, start with the [Nexus public agent example](public-a
 To try Nexus networking without downloading a model, run the
 [two-peer A2A walkthrough](../modules/omnix_nexus/rust/transport/README.md).
 
-For larger Rust integrations, see [agent composition](../rust/examples/),
+For larger Rust integrations, see [Agent](../modules/omnix_agent/),
 [knowledge and storage](../modules/omnix_knowledge/), and
 [durable workflow checkpoints](../modules/omnix_workflow/rust/backend/examples/checkpoint.rs).

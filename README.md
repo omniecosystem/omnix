@@ -1,12 +1,14 @@
 # Omnix
 
-Omnix is an open-source, Rust-first system for building on-device AI
-applications. Use Core to run a local model, or compose it with agents,
-knowledge retrieval, storage, workflows, and device connectivity. Each module
-can also be used independently.
+**Extended Mind**
 
-The host application owns the interface, permissions, and execution of external
-actions. OmniAsk uses Omnix as its on-device AI backend.
+Omnix gives a device an Extended Mind. It helps people express what they want
+in everyday language, draw on information they choose and use tools they
+authorize. Start with a local conversation. Add capabilities as the work demands.
+
+Omnix is open source and built in Rust. Your application selects individual
+modules and owns the interface, permissions and external actions. OmniAsk
+uses Core for text generation and Storage for local history.
 
 [Developer docs](https://omnix.omniecosystem.xyz/docs) · [Examples](examples/) ·
 [Releases](https://github.com/omniecosystem/omnix/releases) ·
@@ -22,7 +24,7 @@ actions. OmniAsk uses Omnix as its on-device AI backend.
 | Dart | [Dart and Flutter guide](modules/core/dart-api/README.md) and [example](modules/core/dart-api/example/README.md) | [omnix_core on pub.dev](https://pub.dev/packages/omnix_core) |
 
 For **Dart and Flutter on Windows x64**, run `dart pub add omnix_core` or
-`flutter pub add omnix_core`. Core 0.2.0 selects LiteRT-LM CPU by default.
+`flutter pub add omnix_core`. Core selects LiteRT-LM CPU by default.
 The first build fetches the verified bridge and runtime. Supply a compatible
 model separately. Android ARM64 requires a local runtime archive.
 See [native delivery](doc/SDK_DISTRIBUTION.md) for details.
@@ -34,7 +36,7 @@ ARM64. Download a compatible local model. The samples use
 (2.59 GB). The [SDK installation guide](tool/sdk/README.md) covers checksums,
 toolchains, and how the sample builds fetch and verify the pinned runtime.
 
-For source integrations, pin a Git tag or exact revision. See the [Core release record](releases/core/0.2.1/) for registry checksums. The older pub.dev `omnix` package
+For source integrations, pin a Git tag or exact revision. See the [Core release record](releases/core/) for registry checksums. The older pub.dev `omnix` package
 predates this implementation.
 
 ## Modules
@@ -49,7 +51,7 @@ predates this implementation.
 | [Nexus](modules/omnix_nexus/README.md) | [Rust A2A SDK](https://github.com/omniecosystem/omnix/releases/tag/nexus-v0.1.0) for public agents, plus paired exchanges and experimental Matter. |
 
 See the [module guide](doc/MODULES.md) for scope and the
-[composition guide](doc/MODULE_COMPOSITION.md) for how modules work together.
+[integration guide](doc/MODULE_COMPOSITION.md) for how modules work together.
 Runtime, model, and platform combinations determine which modalities and
 accelerators are available. The module guides document their validation scope.
 
@@ -57,17 +59,15 @@ accelerators are available. The module guides document their validation scope.
 
 | Path | Contents |
 | --- | --- |
-| [`rust/`](rust/Cargo.toml) | Aggregate Rust crate `omnix-system` |
 | [`modules/`](modules/) | Core and Storage use `rust/`. Other modules use `rust/backend/`. Language adapters sit alongside `rust/`. |
-| [`kotlin/`](kotlin/README.md) | Aggregate Kotlin API and the Rust JNI adapter in `kotlin/native/` |
-| [`dart-api/`](dart-api/README.md) | Aggregate Dart package and Flutter Rust Bridge adapter |
+| [`kotlin/`](kotlin/README.md) | Android Kotlin SDK and the Rust JNI adapter in `kotlin/native/` |
 | [`examples/`](examples/) | Native sample apps and links to package-specific examples |
 | [`website/`](website/README.md) | Developer website |
 
 Core, Agent, Knowledge, Storage, and Workflow have module C APIs under
 `c-api/`. Core, Knowledge, Storage, and Nexus also have module Dart packages
-under `dart-api/`. Agent and Workflow are exposed through the aggregate Dart
-package. The [language API layout](doc/ARCHITECTURE.md#language-api-layout) maps
+under `dart-api/`. Agent and Workflow have no standalone Dart SDK yet.
+The [language API layout](doc/ARCHITECTURE.md#language-api-layout) maps
 these adapters to their Rust owners.
 
 ## Contribute

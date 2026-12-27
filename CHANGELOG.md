@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Retire the repository-level Rust and Dart previews. See the [migration notes](doc/MODULE_COMPOSITION.md#migration).
+- The Kotlin SDK links directly to module crates and loads its own JNI library.
+
 ## Storage 0.2.0
 
 - Use SQLite and Qdrant Edge independently. Keep snapshot and graph support

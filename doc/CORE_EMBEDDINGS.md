@@ -97,8 +97,7 @@ no consumer database or installed app.
 
 The handwritten Dart embedding API and its generated bridge now exist, behind
 `omnix_core.embeddings: true` plus an explicit `litertlm` runtime selection.
-The root Flutter example composes this with the separate Knowledge bridge.
-See [Knowledge example and its packaged test](KNOWLEDGE_EXAMPLE.md).
+See the [Knowledge SDK](../modules/omnix_knowledge/) for indexing and retrieval.
 The older packaged Storage test qualifies vector storage, not this new execution
 path. EmbeddingGemma 2 text execution and packaged retrieval/generation are now
 qualified on Windows CPU via the separate v0.18 embedding engine; the original

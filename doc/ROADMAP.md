@@ -1,22 +1,16 @@
 # Omnix roadmap
 
-Omnix combines independently usable Rust modules into a Cognitive System.
-Its Dart API exposes native execution and orchestration; applications supply
-their interface, accounts, media capture and operating-system integrations.
+Omnix is an Extended Mind built from independently usable Rust modules.
+See the [project overview](../README.md) for current releases and examples.
 
-This roadmap describes development areas, not release dates or a platform
-support guarantee. See the [project overview](../README.md) for current
-integration requirements.
+## Engineering priorities
 
-## Developer preview
-
-Core, Storage, Knowledge, Nexus and Workflow have native Rust implementations.
-Root Omnix composes selected capabilities and provides sessions and an optional
-agent loop. The Flutter example demonstrates their integration.
-
-APIs and persistence formats remain in development. Package-registry
-publication is disabled; source integrations should pin a revision and verify
-their selected features, models and targets.
+- Keep each module independently useful, documented and tested.
+- Align module directories and language bindings as each SDK matures.
+- Review handwritten files for mixed responsibilities and enforce boundaries in tests.
+- Keep generated and third-party code separate from maintained provider code.
+- Verify native distribution from clean consumers and report platform limitations.
+- Keep CI scoped to affected consumers, including optional native features.
 
 ## Release priorities
 
@@ -33,7 +27,7 @@ coverage differs by target.
 ### Runtime coverage
 
 Core integrates LiteRT-LM and llama.cpp through their native C interfaces.
-Neither runtime is an implicit default. Image, audio, embedding, structured
+The published Core Dart package defaults to LiteRT-LM on supported targets. Image, audio, embedding, structured
 output and accelerator capabilities depend on the adapter, model and target.
 
 Further work expands tested coverage and exposes capability differences through
@@ -52,7 +46,7 @@ Hosts provide platform scheduling, permissions and execution callbacks.
 
 ### Extensible and live interaction
 
-Developers supply tools, skills and policies through root Omnix.
+Developers supply tools, skills and policies through the Agent module.
 The agent coordinates model requests and tool results without requiring
 application actions to be built into the engine.
 
@@ -77,7 +71,7 @@ compatibility.
 - Knowledge owns indexing and retrieval orchestration.
 - Workflow owns durable execution and recovery.
 - Nexus owns protocol and device connectivity.
-- Root Omnix owns composition and agent orchestration.
+- Agent owns the model and tool loop.
 - Hosts own product UI, accounts, capture and operating-system services.
 
 See [module responsibilities](MODULES.md) and the module READMEs for integration

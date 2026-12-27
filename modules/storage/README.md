@@ -176,7 +176,7 @@ From `dart-api/`, resolve the Dart dependencies with
 `dart pub get`. Flutter applications bundle their native library through the
 build hook. The separate example is in `dart-api/example/`.
 
-On Windows hosts, the Storage and root Omnix hooks recover once from the specific
+On Windows hosts, the Storage hook recovers once from the specific
 Cargo error where a temporary SQLite build cache has lost `out/bindgen.rs`.
 Recovery invalidates only SQLite compilation fingerprints and lets Cargo's build
 script regenerate the bindings. It preserves application databases, downloaded

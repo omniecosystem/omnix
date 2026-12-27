@@ -3,12 +3,12 @@ import { ApiQuickstart } from "@/components/api-quickstart";
 
 export const metadata: Metadata = {
   title: "Documentation",
-  description: "Explore the Omnix Rust-first, on-device Cognitive System.",
+  description: "Build an Extended Mind with independent Omnix modules.",
 };
 
-const install = `cd dart-api/example
-flutter pub get
-flutter run -d windows`;
+const install = `flutter pub add omnix_core
+# Optional local history
+flutter pub add omnix_storage`;
 
 const runtime = `Host app / service
     → Omnix API (Rust, Dart, C or Kotlin)
@@ -17,8 +17,8 @@ const runtime = `Host app / service
 
 const moduleRows = [
   ["Core", "Model execution, streamed text, cancellation, embeddings", "SDK available"],
-  ["Storage", "SQLite records and Qdrant vectors", "Native preview"],
-  ["Agents", "Optional root composition: model/tool loop, skills and host callbacks", "Native preview"],
+  ["Storage", "SQLite records and Qdrant vectors", "SDK available"],
+  ["Agent", "Model/tool loop, skills and host callbacks", "Native preview"],
   ["Workflow", "Durable steps, retry rules, results and recovery; host-owned triggers", "Native preview"],
   ["Knowledge", "Profile-bound indexes, attributed retrieval", "Rust and Windows C SDKs"],
   ["Nexus", "Public and paired A2A exchange; experimental Matter", "A2A SDK available"],
@@ -33,9 +33,9 @@ export default function DocsPage() {
       </aside>
       <article className="docs-content">
         <header className="docs-hero" id="overview">
-          <p className="eyebrow"><span className="pulse" /> OMNIX 0.1.0</p>
+          <p className="eyebrow"><span className="pulse" /> OMNIX SDKs</p>
           <h1>Build with Omnix.</h1>
-          <p>Omnix is a modular Cognitive System for OS-hosted applications and services. Rust owns reusable behavior. The host retains presentation, consent and OS integration. Its standalone Core module provides the Cognitive Engine for model execution.</p>
+          <p>Omnix is an Extended Mind for a device. Its open-source Rust modules let applications interpret requests locally, use information a person chooses to share and act through tools that person authorizes.</p>
         </header>
 
         <section className="docs-section" id="getting-started">
@@ -48,8 +48,8 @@ export default function DocsPage() {
           <p>Find toolchain requirements and build commands in the <a href="https://github.com/omniecosystem/omnix/blob/v0.1.0/tool/sdk/README.md">SDK installation guide</a>.</p>
           <ApiQuickstart />
           <p><a href="https://github.com/omniecosystem/omnix/tree/main/examples">Browse all examples in the repository</a>.</p>
-          <h3>Run the Flutter source example</h3>
-          <p>Start from a current source checkout with Flutter, Rust and Windows build tools installed. The Flutter showcase lets you explore local conversations and the available modules. You will need a compatible local model; follow the example README for model files and build prerequisites.</p>
+          <h3>Add the Flutter packages</h3>
+          <p>Add Core to your Flutter project and supply a compatible model. See the <a href="https://pub.dev/packages/omnix_core">Core guide</a> for platform requirements and a streaming example.</p>
           <pre><code>{install}</code></pre>
           <p>Core runtimes, Storage backends and Nexus protocols are explicitly selected. Rust modules can be consumed independently of their Flutter bindings.</p>
           <pre><code>{runtime}</code></pre>
@@ -57,29 +57,29 @@ export default function DocsPage() {
 
         <section className="docs-section" id="developer-path">
           <span className="kicker">SOURCE INTEGRATION</span><h2>Native control. Approachable APIs.</h2>
-          <p>Rust developers can use the independent module crates directly or select capabilities through the Omnix facade. You own lifecycle and host integration without depending on Dart or Flutter.</p>
-          <p>Dart developers can use individual module packages or the composed Omnix API. Both expose the same Rust implementation, including agent orchestration and workflow execution. In a Flutter application, you supply the interface, media capture, permissions and OS integration.</p>
-          <p>Start with Core for one local model. Add Storage, Knowledge, Workflow or Nexus when the application needs them. Choose Omnix when you want those capabilities composed behind one system API. No account or marketplace is required for standalone use.</p>
+          <p>Rust developers can add <code>omnix-core</code> or <code>omnix-storage</code> directly with Cargo.</p>
+          <p>Dart and Flutter apps import individual packages. Each package owns its native build hook. The app owns the interface, permissions and data paths.</p>
+          <p>Use Core for a first conversation. Add Storage to save messages between sessions.</p>
           <div className="notice"><strong>The API promise</strong><p>Choose your capabilities, receive streaming events and control resource lifecycles through explicit APIs. Unsupported operations return clear errors. Pre-1.0 module APIs and storage formats can still evolve. Check the runtime and platform notes when planning your integration.</p></div>
         </section>
 
         <section className="docs-section" id="architecture">
           <span className="kicker">02 / ARCHITECTURE</span><h2>Clear contracts, replaceable internals</h2>
           <div className="docs-callout"><strong>Host application</strong><span>&#8594;</span><strong>Omnix API</strong><span>&#8594;</span><strong>Provider adapters</strong><span>&#8594;</span><strong>Model runtime</strong></div>
-          <p>Public Dart contracts are handwritten, so you can use them without working with generated bridge code. Rust-only applications have no Flutter dependency. Omnix composes optional agent capabilities; Core runs models, Workflow manages durable tasks, and Nexus checks remote authority before dispatch.</p>
+          <p>Public Dart contracts are handwritten, so you can use them without working with generated bridge code. Rust-only applications have no Flutter dependency. Core runs models, Workflow manages durable tasks, and Nexus checks remote authority before dispatch.</p>
         </section>
 
         <section className="docs-section" id="extensions">
-          <span className="kicker">DEVELOPER GUIDE</span><h2>Build a Cognitive System</h2>
+          <span className="kicker">DEVELOPER GUIDE</span><h2>Give an agent tools</h2>
           <p>Embed Omnix in your application, service or device. Supply capabilities through public tool definitions and host callbacks, select skill instructions and grant access explicitly. Rust owns the agent loop; your host owns OS integration, consent and the interface. You do not need to understand generated bridge code or internal orchestration.</p>
-          <p>Use OmnixAgentExtensions to supply tools and skills for the optional agent capability. Tools execute callbacks provided by your host; skills describe how to use them. Skill instructions do not grant device permissions or install executable code. Character profiles and downloadable executable extensions are not currently available.</p>
+          <p>The Agent source preview supports tools and skills. Your host decides which actions need approval. Skill instructions grant no permissions.</p>
           <p>Build an end-user experience like OmniAsk, or embed Omnix in your own product. If your app accepts resources from Omnies or another catalog, validate their compatibility and request any required permissions in your host. Neither OmniAsk nor an Omnies account is required to embed Omnix.</p>
           <div className="notice"><strong>Integration notes</strong><p>You can combine media input and tools when your chosen model and runtime support them. Rust handles validation, execution bounds and session state; your host supplies callbacks, storage configuration, permissions and OS services. Background execution is subject to the target operating system&apos;s limits.</p></div>
         </section>
 
         <section className="docs-section" id="modules">
           <span className="kicker">03 / MODULES</span><h2>Capability boundaries</h2>
-          <p>Select the capabilities your application needs. Each module can be used independently or combined through the Omnix API.</p>
+          <p>Select the capabilities your application needs. Each module can be used independently or combined in your application.</p>
           <div className="module-table">
             {moduleRows.map(([name, responsibility, state]) => <div key={name}><strong>{name}</strong><span>{responsibility}</span><em>{state}</em></div>)}
           </div>
@@ -88,16 +88,16 @@ export default function DocsPage() {
         <section className="docs-section" id="roadmap">
           <span className="kicker">PLATFORM ROADMAP</span><h2>Beyond the current native integrations.</h2>
           <p>Linux and browsers are future OmniAsk targets. Planned browser integrations include JavaScript or WebAssembly model runtimes, with LiteRT-LM and llama.cpp as candidate paths, plus browser-compatible storage and networking.</p>
-          <p>A browser app is the first web milestone; an extension for browser automation is a later direction. iOS, macOS and Safari are also on the roadmap. These integrations are not yet available as supported end-to-end targets.</p>
-          <p>Nexus can run independently of Omnix Core. A2A handles the exchange of requests and results. The host configures endpoint exposure, identity and permissions. OmniAsk uses Nexus for paired local connections and Iroh for away access. <a href="/nexus">Explore Nexus and AI networks</a>.</p>
-          <p>Run the <a href="https://github.com/omniecosystem/omnix/tree/main/modules/omnix_nexus/rust/transport">two-peer Iroh walkthrough</a> to see a streamed A2A reply using the same transport as OmniAsk. It uses two local peers and a scripted answer, so it needs no model download.</p>
+          <p>Apple Silicon macOS and ARM64 iOS have a LiteRT-LM CPU text profile for Flutter. Test memory use on a physical iPhone before shipping.</p>
+          <p>Nexus can run independently of Omnix Core. A2A handles the exchange of requests and results. The host configures endpoint exposure, identity and permissions. Paired agents can communicate across networks through Iroh. <a href="/nexus">Explore Nexus and AI networks</a>.</p>
+          <p>Run the <a href="https://github.com/omniecosystem/omnix/tree/main/modules/omnix_nexus/rust/transport">two-peer Iroh walkthrough</a> to see a streamed A2A reply across two peers. It uses two local peers and a scripted answer, so it needs no model download.</p>
         </section>
 
         <section className="docs-section" id="status">
-          <span className="kicker">04 / RELEASE STATUS</span><h2>What Omnix 0.1.0 supports</h2>
-          <p>Both Core SDKs were tested with streamed Gemma 4 E2B text on CPU. Android qualification also verified a follow-up in the same conversation on an ARM64 device running Android 13. Other combinations depend on your model, runtime and device.</p>
+          <span className="kicker">04 / RELEASE STATUS</span><h2>Supported integrations</h2>
+          <p>The Windows C and Android Kotlin SDKs were tested with streamed Gemma 4 E2B text on CPU. Android qualification also verified a follow-up in the same conversation on an ARM64 device running Android 13. Other combinations depend on your model, runtime and device.</p>
           <div className="module-table">
-            <div><strong>Android</strong><span>LiteRT-LM powers the current OmniAsk integration, including compatible Gemma image/audio input and host tools. OS permissions and background limits still apply.</span><em>Kotlin SDK</em></div>
+            <div><strong>Android</strong><span>Use LiteRT-LM for local text conversations on supported ARM64 devices. OS permissions and background limits still apply.</span><em>Kotlin SDK</em></div>
             <div><strong>Windows</strong><span>Try native examples for LiteRT-LM and llama.cpp text generation, persistence and retrieval. Model and accelerator compatibility varies.</span><em>Core C SDK</em></div>
             <div><strong>CPU / GPU</strong><span>Select a backend where your runtime supports it. GPU availability and performance depend on your device. General NPU support is not yet available.</span><em>Device-dependent</em></div>
             <div><strong>Other targets</strong><span>iOS, macOS, Linux, web and embedded integrations are not currently supported end to end. Follow the platform roadmap for future availability.</span><em>Future integrations</em></div>

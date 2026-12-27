@@ -61,6 +61,6 @@ The Flutter example uses an OS-backed downloader adapter; other hosts can
 implement their own. Rust foreground transfer does not guarantee background
 survival, HTTP Range resume or platform scheduling.
 
-See [example transfers](EXAMPLE_MODEL_DOWNLOADS.md),
-[model preparation](CHAT_READINESS.md), and the
+See [example transfers](history/EXAMPLE_MODEL_DOWNLOADS.md),
+[model preparation](history/CHAT_READINESS.md), and the
 [Core module](../modules/core/README.md).

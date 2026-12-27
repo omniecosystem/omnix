@@ -4,11 +4,11 @@ import { RuntimeDiagram } from "@/components/runtime-diagram";
 
 const modules = [
   { index: "01", title: "Core", description: "Select LiteRT-LM or llama.cpp for local inference. Streaming, cancellation, runtime controls and embeddings; multimodal input depends on the model and adapter.", state: "SDK available" },
-  { index: "02", title: "Agents + capabilities", description: "Rust-owned streaming model/tool loops with host-supplied tools, skills and execution policies. Optional composition in Omnix, not a separate inference runtime.", state: "Preview" },
+  { index: "02", title: "Agent", description: "Run a model and tools in a loop. Your app supplies tools, skills and approval rules.", state: "Preview" },
   { index: "03", title: "Workflow", description: "Durable execution state, step results, retry rules and recovery. Hosts provide triggers and OS scheduling; Android has an example scheduling adapter.", state: "Preview" },
   { index: "04", title: "Knowledge", description: "Index local text and retrieve passages with source attribution. Use the Rust package or Windows x64 C SDK.", state: "SDK available" },
-  { index: "05", title: "Nexus", description: "Build and host a public A2A agent with the Rust SDK. Nexus also powers paired OmniAsk connections. Matter adapters are in preview.", state: "A2A SDK available" },
-  { index: "06", title: "Storage", description: "Persist structured records with SQLite and embedding vectors with Qdrant. Choose either backend independently or use both.", state: "Preview" },
+  { index: "05", title: "Nexus", description: "Build and host a public A2A agent with the Rust SDK. Connect paired agents across networks. Matter adapters are in preview.", state: "A2A SDK available" },
+  { index: "06", title: "Storage", description: "Persist structured records with SQLite and embedding vectors with Qdrant. Choose either backend independently or use both.", state: "SDK available" },
 ];
 
 export default function Home() {
@@ -16,14 +16,14 @@ export default function Home() {
     <>
       <section className="hero shell">
         <div className="hero-copy-block">
-          <p className="eyebrow"><span className="pulse" /> OPEN ON-DEVICE COGNITIVE SYSTEM</p>
+          <p className="eyebrow"><span className="pulse" /> OPEN SOURCE · EXTENDED MIND</p>
           <h1>Build AI that runs<br /><span>on your devices.</span></h1>
-          <p className="hero-copy">Embed local inference in your application. Start with the Core SDK for Android or Windows, then explore the Rust modules for knowledge, tools, workflows and networking.</p>
+          <p className="hero-copy">Omnix gives a device an Extended Mind. Run a model locally, let it draw on information you choose, and give it permission to act through your app.</p>
           <div className="hero-actions">
             <Link className="button" href="/docs#getting-started">Start building <span aria-hidden="true">&#8594;</span></Link>
             <a className="button quiet" href="https://github.com/omniecosystem/omnix" target="_blank" rel="noopener noreferrer" title="Opens in a new tab">Explore the source</a>
           </div>
-          <div className="release-note"><span>VERSION 0.1.0</span><p>Embed Core with the <a href="https://github.com/omniecosystem/omnix/releases/tag/v0.1.0">Windows C SDK or Android Kotlin AAR</a>.</p></div>
+          <div className="release-note"><span>DART &amp; FLUTTER</span><p>Install <a href="https://pub.dev/packages/omnix_core">Core</a> for conversations and <a href="https://pub.dev/packages/omnix_storage">Storage</a> for local history.</p></div>
         </div>
 
         <RuntimeDiagram />
@@ -45,13 +45,13 @@ export default function Home() {
 
       <section className="section shell" id="architecture">
         <div className="section-heading split-heading">
-          <div><span className="kicker">THE COGNITIVE SYSTEM</span><h2>Composable capabilities. Explicit boundaries.</h2></div>
+          <div><span className="kicker">ARCHITECTURE</span><h2>Choose what your device can do.</h2></div>
           <p>Choose the capabilities your application needs, with shared behavior implemented in Rust. Keep your own interface, consent flow and OS integration while Omnix coordinates local models, tools and tasks.</p>
         </div>
         <div className="architecture-flow">
           <article><span>HOST</span><strong>Your app or service</strong><p>Interface, consent, permissions and OS integration.</p></article>
           <div className="flow-arrow" aria-hidden="true">&#8594;</div>
-          <article className="active-layer"><span>SYSTEM</span><strong>Omnix composition</strong><p>Rust-owned orchestration over explicitly selected modules, exposed through Rust and Dart APIs.</p></article>
+          <article className="active-layer"><span>MODULES</span><strong>Omnix</strong><p>Core runs the model. Storage saves records. Nexus connects agents. Your app chooses which modules to install.</p></article>
           <div className="flow-arrow" aria-hidden="true">&#8594;</div>
           <article><span>BACKENDS</span><strong>Proven native libraries</strong><p>Explicitly selected model runtimes, stores and protocols.</p></article>
         </div>

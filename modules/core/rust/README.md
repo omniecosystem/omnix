@@ -108,8 +108,7 @@ Use streaming APIs for stoppable generation. Cancellation requests stop, but
 native callbacks must drain before their resources can be released. Closing a
 handle may therefore take longer than stopping visible output. The LiteRT-LM
 adapter retains up to 16 logical conversations per loaded model and switches
-one live native conversation between them by replaying owned history. Root Omnix
-adds session lifecycle and persistence above this boundary.
+one live native conversation between them by replaying owned history. The host manages persistence.
 
 History and checkpoints are versioned transcript records, not portable native
 KV caches. Restore operations require compatible settings and validate input

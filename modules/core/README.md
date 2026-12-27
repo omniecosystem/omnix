@@ -2,8 +2,7 @@
 
 Run local models through an independent Rust implementation with a Dart API.
 Core owns model execution, runtime resources, streaming, cancellation, embedding
-execution and optional model installation. It does not require root Omnix,
-Knowledge, Storage or Nexus.
+execution and optional model installation. It does not require Knowledge, Storage or Nexus.
 
 The backend crate is in `rust`. The [Dart package](dart-api/) and its FRB
 bridge live together and build through Flutter Native Assets.
@@ -118,8 +117,7 @@ pool; it does not merge conversation histories.
 
 The LiteRT-LM adapter retains up to 16 logical conversations per loaded model,
 with one live native conversation at a time. Switching conversations rebuilds
-native context from owned history while retaining model weights. Root Omnix
-adds session lifecycle and persistence above Core. GGUF conversations share
+native context from owned history while retaining model weights. The host manages persistence. GGUF conversations share
 weights while keeping separate text histories.
 
 The Rust tool-conversation `restart` operation allocates fresh logical state on

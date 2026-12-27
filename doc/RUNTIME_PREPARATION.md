@@ -12,8 +12,6 @@ Rust consumers can request preface prefill when configuring the provider:
 let provider = provider.with_prefill_on_init(true)?;
 ```
 
-The root Dart API exposes the same request through
-`OmnixLiteRtLmOptions(prefillOnInit: true)` when opening an Omnix instance.
 The default is `false` for compatibility with existing native distributions.
 An explicit request fails with `prefill-on-init-unsupported:litertlm` when the
 native library does not export the required C extension. There is no silent
@@ -46,7 +44,6 @@ support is implied for llama.cpp or other targets.
 ## Speculative decoding (MTP)
 
 `LiteRtLmProvider::with_speculative_decoding(Some(true))` requests native MTP.
-The root Dart equivalent is `OmnixLiteRtLmOptions(speculativeDecoding: true)`.
 Omitting the setting preserves native defaults; `false` explicitly disables it.
 This is a LiteRT-LM-specific setting, not a universal runtime capability.
 

@@ -64,4 +64,4 @@ A test with fixed vectors does not establish embedding quality.
 Native bridge tests do not qualify every platform or clean-machine packaging.
 
 See the [Storage module](../modules/storage/README.md) and
-[Knowledge integration](KNOWLEDGE_PLAN.md).
+[Knowledge integration](history/KNOWLEDGE_PLAN.md).

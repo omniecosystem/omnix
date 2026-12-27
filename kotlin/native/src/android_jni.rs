@@ -1,6 +1,6 @@
 // Copyright 2026 The Omnix Authors
 // SPDX-License-Identifier: Apache-2.0
-//! JNI transport for the same root handles used by the Flutter adapter.
+//! JNI transport for Kotlin-owned model and session handles.
 
 use crate::core as omnix_core;
 use crate::host_api::{

@@ -3,7 +3,7 @@
 Isolated Flutter controller host for the official Matter SDK's Java/JNI
 integration. Its application ID is
 `xyz.omniecosystem.qualification.omnix_matter_android_app`.
-It is not OmniAsk or the root Omnix example.
+It runs independently of OmniAsk.
 
 Android uses the C++ SDK, not Matter.js. The `android_light.mjs` fixture runs
 on a separate desktop host; its name identifies the test client.

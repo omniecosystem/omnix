@@ -3,10 +3,10 @@ import { OmniMark, OmniesLogo, OmnixLogo, OmnixusLogo } from "./logos";
 import styles from "./brand.module.css";
 
 const brands = {
-  Omni: { slogan: "From AI to EI", Logo: OmniMark },
-  Omnix: { slogan: "Cognitive System", Logo: OmnixLogo },
+  Omni: { slogan: "Superorganism", Logo: OmniMark },
+  Omnix: { slogan: "Extended Mind", Logo: OmnixLogo },
   Omnies: { slogan: "Cognitive Agents", Logo: OmniesLogo },
-  Omnixus: { slogan: "Cognitive Ecosystem", Logo: OmnixusLogo },
+  Omnixus: { slogan: "The Collective Mind", Logo: OmnixusLogo },
 } as const;
 
 export function Brand({ name, className = "" }: { name: keyof typeof brands; className?: string }) {

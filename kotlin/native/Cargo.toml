@@ -11,17 +11,26 @@ crate-type = ["cdylib"]
 
 [features]
 default = []
-core-litertlm = ["engine/core-litertlm"]
-agent = ["engine/agent"]
-workflow-local = ["agent", "storage-rusqlite", "engine/workflow-local"]
-knowledge-local = ["core-litertlm", "engine/knowledge-local", "storage-qdrant"]
-storage-rusqlite = ["engine/storage-rusqlite"]
-storage-qdrant = ["engine/storage-qdrant", "dep:sha2"]
-nexus-android-jni = ["engine/nexus-a2a", "dep:tokio"]
+core-litertlm = ["omnix-core/litertlm"]
+core-llamacpp = ["omnix-core/llamacpp"]
+agent = ["omnix-core/tools", "dep:omnix-agent"]
+workflow-local = ["agent", "storage-rusqlite", "dep:omnix-workflow", "omnix-workflow/sqlite", "dep:tokio"]
+knowledge-local = ["core-litertlm", "storage-qdrant", "dep:omnix-knowledge", "omnix-knowledge/qdrant", "omnix-knowledge/core-litertlm-embedding-engine"]
+storage-rusqlite = ["dep:omnix-storage", "omnix-storage/rusqlite"]
+storage-qdrant = ["dep:omnix-storage", "omnix-storage/qdrant", "dep:sha2"]
+nexus-android-jni = ["dep:omnix-nexus", "omnix-nexus/a2a", "dep:tokio"]
 
 [dependencies]
-engine = { package = "omnix-system", path = "../../rust", features = ["native-host", "core-model-installation"] }
+omnix-agent = { path = "../../modules/omnix_agent/rust/backend", version = "0.1.0", default-features = false, optional = true }
+omnix-core = { path = "../../modules/core/rust", version = "0.3.0", features = ["history", "model-installation"] }
+omnix-nexus = { path = "../../modules/omnix_nexus/rust/backend", version = "0.1.0", optional = true }
+omnix-knowledge = { path = "../../modules/omnix_knowledge/rust/backend", version = "0.1.0", optional = true }
+omnix-workflow = { path = "../../modules/omnix_workflow/rust/backend", version = "0.1.0", optional = true }
+omnix-storage = { path = "../../modules/storage/rust", version = "0.4.0", optional = true }
 jni = { version = "=0.21.1", default-features = false }
 serde_json = "1"
 sha2 = { version = "0.10", optional = true }
 tokio = { version = "1", features = ["rt-multi-thread"], optional = true }
+
+[dev-dependencies]
+tempfile = "3"

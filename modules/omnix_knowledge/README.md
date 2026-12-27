@@ -82,8 +82,7 @@ Future<List<OmnixKnowledgeMatch>> searchPublicPassages({
 }
 ```
 
-Root Omnix can compose Core embedding execution with Knowledge for indexing,
-retrieval and agent access through its system API. The standalone module example
+Use a compatible embedding provider for indexing and retrieval. The standalone module example
 is in `dart-api/example/`.
 
 ## Access and durability

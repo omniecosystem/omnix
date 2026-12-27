@@ -14,7 +14,7 @@ Each backend has its own target and packaging requirements.
 No implicit fallback may convert one Matter implementation into another.
 
 The Nexus bridge owns its identities, listeners and controller frontends.
-Do not pass those handles to root or companion library registries.
+Do not pass those handles to other library registries.
 
 ## A2A
 

@@ -16,11 +16,11 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Omnix | Cognitive System",
+    default: "Omnix | Extended Mind",
     template: "%s | Omnix",
   },
   description:
-    "An open, headless, Rust-first Cognitive System with C, Kotlin, Rust and Dart integration paths.",
+    "Build an Extended Mind with open-source Rust modules for local inference, storage and agent communication.",
   metadataBase: new URL("https://omnix.omniecosystem.xyz"),
 };
 
@@ -49,7 +49,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <div className="shell footer-grid">
             <div>
               <Brand name="Omnix" className="footer-brand" />
-              <p>Open infrastructure for private, on-device Cognitive Systems.</p>
+              <p>Open-source modules for building an Extended Mind on your device.</p>
             </div>
             <div className="footer-links">
               <div><strong>Build</strong><Link href="/docs">Documentation</Link><a href="https://github.com/omniecosystem/omnix" target="_blank" rel="noopener noreferrer" title="Opens in a new tab">Source</a></div>

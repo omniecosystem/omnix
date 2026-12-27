@@ -21,3 +21,16 @@ Before adding or publishing a module, answer these questions in its README and d
 ## Example for a future Core runtime
 
 A contributor adding ONNX should find the provider contract, a sibling implementation and a shared test suite. Keep model compatibility and routing separate from provider internals. Match model format and task, installed providers, hardware capabilities and caller constraints. Report why a candidate was selected or rejected. Never silently change an explicit selection. Test unsupported models and hardware alongside success cases. This is a design target, not a claim of ONNX support.
+
+## Module or provider?
+
+Name modules for stable capabilities. Name providers for the technology they
+adapt. Use short directory names and reserve the Omnix prefix for published
+crate and package names. A separate distribution artifact can deliver a
+large runtime without creating a second public conversation API.
+
+Keep LiteRT-LM and llama.cpp behind Core. Keep SQLite and Qdrant Edge under
+Storage with distinct relational and vector contracts. Evaluate protocols
+individually. A2A agent exchange and Matter device commissioning have different
+users, security boundaries and test requirements. Split a protocol into a
+package when an independent consumer, lifecycle and release process justify it.

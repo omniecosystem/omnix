@@ -1,8 +1,6 @@
 # Extending Omnix
 
-Omnix is a modular Cognitive System. Developers embed and configure it within
-applications, services or devices. Core supplies model execution; root Omnix
-coordinates selected capabilities. OmniAsk is one consumer, not a prerequisite.
+Applications choose the Omnix modules they need and control access to tools.
 
 ## Extension boundaries
 
@@ -19,9 +17,7 @@ not establish executable-code trust.
 
 ## Developer API
 
-Use the public root API to supply `OmnixAgentExtensions` with tool definitions,
-callbacks, skill instructions, selected skills and grants.
-See [tools and skills](AGENT_EXTENSIONS.md).
+Use the [Agent module](../modules/omnix_agent/) to register tools, callbacks and skills.
 
 This configuration extends Omnix's optional agent capability. It is not a
 universal plugin container for runtime backends, storage engines or character
@@ -66,6 +62,6 @@ on every target.
 Workflow provides durable execution primitives; the host supplies wakeups and
 executors. This is distinct from an always-running OS service.
 Knowledge supplies retrieval, Storage persists state, and Nexus supplies
-protocol/device connectivity. Root Omnix coordinates these selected modules.
+protocol/device connectivity. The application selects and coordinates its modules.
 
-See the [example architecture](EXAMPLE_ARCHITECTURE.md) for a host integration.
+See the [example architecture](history/EXAMPLE_ARCHITECTURE.md) for a host integration.

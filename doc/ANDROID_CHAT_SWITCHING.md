@@ -37,5 +37,5 @@ initial cause; increasing stack size is not a demonstrated repair.
 Use isolated test stores and a deliberate device deployment plan.
 Do not uninstall a consumer app or clear its data to run these checks.
 
-See [mixed-input chats](MIXED_INPUT_CHATS.md) and
-[tool availability](TOOL_CAPABILITY_SWITCHING.md).
+See [mixed-input chats](history/MIXED_INPUT_CHATS.md) and
+[tool availability](history/TOOL_CAPABILITY_SWITCHING.md).

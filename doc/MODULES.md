@@ -1,7 +1,6 @@
 # Omnix modules
 
-Use root Omnix for a coordinated Cognitive System, or consume its modules
-independently for custom composition.
+Choose modules by the task your application needs to perform.
 
 ## Responsibilities
 
@@ -13,34 +12,12 @@ independently for custom composition.
 | Workflow | Sequential execution, checkpoints, saved results and recovery |
 | Agent | Model/tool rounds, skills, agent events and host-supplied policy enforcement |
 | Nexus | Authenticated protocol exchanges and device connectivity |
-| Root Omnix | Sessions, agent orchestration and coordination of selected modules |
 
-Core's standalone model-execution role is the Cognitive Engine within the
-larger Omnix Cognitive System.
-
-## Composition
-
-Rust implements execution and cross-module orchestration. Dart APIs expose the
-native implementation rather than running a second orchestration system.
-Independent Rust crates do not require Dart or Flutter.
-
-The root Rust crate selects modules through Cargo features. Native Dart builds
-select components through build-hook configuration. Importing a Dart library
-cannot add a component omitted from the native build.
-
-Core, Storage, Knowledge and Nexus each include a Dart package, native bridge
-and standalone Flutter example. Their current Dart build integration requires
-the Flutter SDK. Root Omnix's Dart API is headless. Workflow is available as an
-independent Rust crate and through the root Dart API; a standalone Workflow
-Dart package is not yet available.
-
-See [the project layout](../README.md) and
-[module composition](MODULE_COMPOSITION.md).
+See [using modules together](MODULE_COMPOSITION.md) for integration choices.
 
 ## Agents, tools and skills
 
 The optional agent loop belongs to the independent Agent module, not Core or Workflow.
-Root Omnix composes it with the selected modules and exposes the integrated API.
 Core produces model responses; the agent coordinates tools and results.
 Workflow adds durable execution when work must survive beyond one interaction.
 
@@ -61,8 +38,7 @@ Matching vector dimensions alone do not establish embedding compatibility.
 
 Applications provide navigation, localization, accounts, entitlements, media
 capture, platform permission prompts and background-service integration.
-The Flutter example demonstrates adapters without making them mandatory
-engine dependencies.
+Each Flutter example demonstrates the adapters for its module.
 
 Module and runtime coverage varies by target. Refer to the module READMEs
 before selecting a deployment configuration; a portable contract does not

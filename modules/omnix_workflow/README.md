@@ -6,10 +6,7 @@ requires no model or Flutter runtime. By default, the host supplies a journal.
 Enable the crate's `sqlite` feature for `SqliteJournal`, which owns the
 checkpoint database, schema migration and exclusive execution lock.
 
-Use it directly with your own storage and executors, or select the `workflow`
-feature in root Omnix. Root Omnix also exposes its integrated Workflow execution
-through the Dart `OmnixWorkflow` API. A standalone Workflow Dart package is not
-currently available.
+Supply your own storage and executors. A standalone Dart package is not available.
 
 The [Workflow C API preview](c-api/README.md) pairs the runner with Omnix's
 SQLite journal for native hosts and accepts a host-authorized dispatcher.
@@ -98,7 +95,7 @@ executors and journals require their own integration tests.
 ## Integration responsibilities
 
 The crate executes explicit plans. Model-based planning and tool orchestration
-can be supplied through root Omnix or your own application. Your host is also
+can be supplied by your application. Your host is also
 responsible for wakeups, scheduling and operating-system background execution;
 creating a workflow does not keep an application process alive.
 
@@ -115,20 +112,12 @@ unrelated streams separate. Defaults are a five-second debounce, a thirty-second
 maximum delay and twelve snapshots per batch. The buffer never loads a model,
 accepts a task, or executes a tool.
 
-Root Omnix composes this buffer with `OmnixEventTasks`. `bufferEvent` retains only
-events matching an enabled, accepted task. `flushEvents` binds due batches through
-`/payload/events`, admits durable jobs, and removes the batches in one catalogue
-write. A failed admission leaves the stored buffer intact. `openJob` then uses the
-existing Workflow executor, checkpoints and recovery with fresh host grants.
-Stopping a task prevents future admission; already admitted jobs are unchanged.
-
 The host supplies trusted time and schedules flushes. Bounds are explicit: twenty
 snapshots per batch at most, thirty-two pending batches, a 384-KiB buffer budget,
 and eight batches per flush. Unflushed batches expire after twenty-four hours.
 Exact redelivery is tracked for the most recent 256 identities and all pending
 snapshots; this is bounded deduplication rather than an indefinite event archive.
-Store a snapshot and any resulting job admission atomically when using the buffer
-outside root Omnix. Keep event payloads in private storage and treat their content
+Store a snapshot and any resulting job admission atomically. Keep event payloads in private storage and treat their content
 as untrusted evidence, never instructions or authorization.
 
 
