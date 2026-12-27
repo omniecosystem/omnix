@@ -11,7 +11,7 @@ from pathlib import Path
 from scope import MODULES, changed_paths, git, plan
 from tested_merge import verified_merge
 
-CHECKS = {"a2a", "dart", "rust", "knowledge", "host", "agent", "workflow", "sqlite", "adapters"}
+CHECKS = {"a2a", "knowledge", "kotlin", "agent", "workflow", "sqlite", "adapters"}
 LOCAL = {"omnix-core", "omnix-storage", "omnix_core_bridge", "omnix_storage_bridge"}
 
 
@@ -58,8 +58,7 @@ def select(paths, metadata=version_only):
                      "dart-distribution")}:
             continue
         if metadata(path):
-            # Check dependency resolution on the shared Rust composition.
-            jobs.add("rust")
+            jobs.add("kotlin")
             if path in ("modules/core/rust/Cargo.toml", "modules/storage/rust/Cargo.toml",
                         "modules/core/dart-api/rust/Cargo.toml", "modules/storage/dart-api/rust/Cargo.toml"):
                 modules.add(path.split("/")[1])
@@ -72,35 +71,39 @@ def select(paths, metadata=version_only):
                 if distribution in ("android", "apple"):
                     continue
                 modules.add(module)
-                if (module != "omnix_nexus" and sub.startswith("dart-api/tool/") and
-                        sub != "dart-api/tool/src/apple_litertlm_bundle.dart"):
-                    jobs.update(["host", "dart"])
                 continue
         if path.startswith("modules/core/rust/"):
             modules.add("core")
-            jobs.update(["rust", "knowledge", "agent", "host", "adapters"])
+            jobs.update(["knowledge", "agent", "kotlin", "adapters"])
         elif path.startswith("modules/storage/rust/"):
             modules.add("storage")
-            jobs.update(["rust", "knowledge", "sqlite", "host"])
+            jobs.update(["knowledge", "sqlite", "kotlin"])
+        elif path.startswith("modules/omnix_nexus/rust/backend/tests/a2a_"):
+            jobs.add("a2a")
         elif path.startswith("modules/omnix_nexus/"):
             modules.add("omnix_nexus")
-            jobs.update(["rust", "a2a"])
+            jobs.update(["a2a", "kotlin"])
+        elif path == "modules/omnix_knowledge/c-api/build-windows.ps1":
+            # Packaging scripts are parsed in scope and do not change Rust code.
+            continue
         elif path.startswith("modules/omnix_knowledge/"):
-            jobs.update(["rust", "knowledge"])
+            jobs.update(["knowledge", "kotlin"])
         elif path.startswith("modules/omnix_agent/"):
-            jobs.update(["rust", "agent", "host", "adapters"])
+            jobs.update(["agent", "kotlin", "adapters"])
         elif path.startswith("modules/omnix_workflow/"):
-            jobs.update(["rust", "workflow", "host"])
+            jobs.update(["workflow", "kotlin"])
         elif path.startswith("modules/core/c-api/"):
             jobs.add("adapters")
-        elif path.startswith("dart-api/"):
-            jobs.update(["dart", "host", "rust"])
-        elif path.startswith("rust/"):
-            jobs.update(["rust", "host", "dart"])
+        elif path.startswith("kotlin/"):
+            jobs.add("kotlin")
+        elif (path.startswith(("dart-api/", "rust/")) or
+              path == "tool/test_module_composition.ps1") and not Path(path).exists():
+            # Removing the old root SDKs only affects their former JNI consumer.
+            jobs.add("kotlin")
+        elif path in {".gitignore", ".github/workflows/sdk-preview.yml"}:
+            continue
         else:
             full = True
-    if "host" in jobs:
-        jobs.add("dart")
     return {"modules": sorted(MODULES if full else modules),
             **{key: full or key in jobs for key in sorted(CHECKS)}}
 

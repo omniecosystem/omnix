@@ -1,6 +1,6 @@
 # Native generation controls
 
-The root Omnix API and standalone Core API accept optional sampler settings:
+The Core API accepts optional sampler settings:
 temperature (0–2), top-K (1–10000), top-P (greater than 0, at most 1), and
 seed (0–2147483647). Omission preserves existing native defaults; temperature
 zero explicitly selects greedy decoding. Equal settings do not promise equal
@@ -44,10 +44,8 @@ Unsupported transports and the current llama.cpp reasoning-channel adapter
 reject the request; no channel is guessed from prose or `<think>` tags.
 
 Core's typed stream carries `ConversationDelta::Text/Reasoning`; standalone
-Dart exposes `sendMessageEvents` with `OmnixCoreOutput`, and root Dart exposes
-`OmnixOutputDelta` and agent reasoning events. Existing text-only methods retain
-their visible-text behavior. Root Rust carries reasoning through both the first
-model turn and continuations after tool results. Complete tool calls remain
+Dart exposes `sendMessageEvents` with `OmnixCoreOutput`. Existing text-only methods retain
+their visible-text behavior. Complete tool calls remain
 validated and authorized before host execution. Reasoning is not tool authority.
 
 Native checkpoints preserve canonical assistant `reasoning_content` separately
@@ -60,7 +58,7 @@ explicitly supply the desired future thinking flag when restoring. Rust checks
 the saved flag and all other checkpoint invariants before changing only future
 generation behavior; Dart does not edit opaque checkpoints or discard history.
 
-Live `setThinking` updates are available through root and standalone Core APIs.
+Live `setThinking` updates are available through the Core API.
 LiteRT-LM retains model weights and owned history, releases only the current
 conversation, and replays that history when the next native turn begins. This
 is not a saved KV-tensor snapshot and does not execute historical tools. Busy
@@ -85,14 +83,6 @@ used the actual OmniAsk adapters and Windows GPU, not a mock transport.
 
 ## Agent round budgets
 
-Root Rust bounds agent orchestration to 1–32 tool-bearing model rounds per turn.
-`OmnixAgentExtensions.maxRounds` is passed through the native registration JSON;
-omission by older bridge callers retains four. OmniAsk's existing `maxSteps`
-configuration now reaches this control instead of being ignored. The limit does
-not measure tokens, individual calls inside a batch, or Workflow plan steps, and
-it does not grant tool authority. A Rust six-round sequence succeeds at ten and
-stops at four; invalid registration values fail before loading a model.
-
 ## Explicit context clearing
 
 Completed agent context can be explicitly cleared by importing an empty portable
@@ -105,7 +95,7 @@ undone or repeated by clearing context.
 
 ## Remaining parity gates
 
-- Backend selection and artifact qualification: root LiteRT-LM CPU/GPU/NPU
+- Backend selection and artifact qualification: LiteRT-LM CPU/GPU/NPU
   selection is explicit, and Windows GPU has real-model evidence. Android GPU
   packaging is implemented but device inference remains unqualified. NPU
   requires a compatible device/model/vendor dispatch distribution, which is

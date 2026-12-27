@@ -2766,6 +2766,7 @@ name = "omnix-core"
 version = "0.3.0"
 dependencies = [
  "base64 0.22.1",
+ "cmake",
  "libc",
  "libloading",
  "log",
@@ -2795,9 +2796,15 @@ name = "omnix-kotlin"
 version = "0.1.0"
 dependencies = [
  "jni",
- "omnix-system",
+ "omnix-agent",
+ "omnix-core",
+ "omnix-knowledge",
+ "omnix-nexus",
+ "omnix-storage",
+ "omnix-workflow",
  "serde_json",
  "sha2 0.10.9",
+ "tempfile",
  "tokio",
 ]
 
@@ -2832,20 +2839,6 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
-]
-
-[[package]]
-name = "omnix-system"
-version = "0.1.0"
-dependencies = [
- "omnix-agent",
- "omnix-core",
- "omnix-knowledge",
- "omnix-nexus",
- "omnix-storage",
- "omnix-workflow",
- "serde_json",
- "tokio",
 ]
 
 [[package]]

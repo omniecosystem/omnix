@@ -1,69 +1,39 @@
-# Module composition
+# Using modules together
 
-Use root Omnix when you want selected capabilities coordinated through one API.
-Consume module crates directly when you need your own composition.
+Select independent dependencies in your application. Start with the smallest
+working combination and add a module when a user task requires it.
 
-## One implementation, two entrypoints
+| Task | Modules | What the application supplies |
+| --- | --- | --- |
+| Chat offline | Core | Compatible model, cache directory and conversation lifecycle |
+| Resume a saved chat | Core and Storage | Message schema, history selection and replay policy |
+| Cite a document | Knowledge with an embedding provider and store | Document access, indexing scope and citations |
+| Execute a tool | Agent and a model provider | Tool definitions, approvals and execution |
+| Resume interrupted work | Workflow | Journal, recovery decisions and scheduling |
+| Serve an A2A endpoint | Nexus | Request handler, authentication and network policy |
 
-```text
-Rust host -> root Omnix or independent crates -> Rust implementations
-Dart host -> public facade -> native bridge -> Rust implementations
-```
+## Dart and Flutter
 
-Root Dart does not orchestrate companion Dart facades.
-The root Rust crate composes selected implementation crates and owns its handles.
-Independent Dart module packages expose alternative entrypoints.
+Run either command in a Flutter project. Install both for local chat with history.
 
-## Rust feature selection
+~~~sh
+flutter pub add omnix_core
+flutter pub add omnix_storage
+~~~
 
-Root Omnix has no default modules or Flutter bridge.
-Select a Core runtime explicitly, such as `core-litertlm` or `core-llamacpp`.
-Selecting the Core contract does not select an engine implicitly.
+See the [Core example](../modules/core/dart-api/README.md) and
+[Storage guide](../modules/storage/dart-api/README.md). Native components
+are chosen at build time. A Dart import cannot enable a missing native backend.
 
-Other features select Knowledge, Workflow, Storage and Nexus integrations.
-Compatibility aliases exist; consult `rust/Cargo.toml` for the complete set.
-Cargo features are additive across a dependency graph.
+## Rust
 
-```toml
-[dependencies]
-omnix = { package = "omnix-system", path = "path/to/omnix/rust", default-features = false, features = ["core-litertlm"] }
-```
+Use the [Core crate](../modules/core/rust/README.md) and
+[Storage crate](../modules/storage/rust/README.md) directly. Choose features
+in each dependency declaration. SDK and platform availability vary by module.
 
-Independent Rust modules do not depend on Dart or Flutter.
-Adding a module does not mean every backend or protocol must be included.
+## Migration
 
-## Dart and native packaging
-
-Dart has no Cargo-style optional pub dependencies. Native components are selected
-through build-hook configuration; omitting an import alone does not establish
-native-library exclusion.
-
-The root Dart API is headless. Current Core, Storage, Knowledge and Nexus package
-build integration requires the Flutter SDK. Workflow is an independent Rust
-crate and is exposed through root Dart, without a standalone Dart package.
-Agent follows the same arrangement: its independent Rust crate owns agent
-execution, while root Omnix currently exposes its Dart integration.
-
-Source-built artifacts require Rust and native target compiler tools.
-Precompiled public distribution is a separate delivery concern.
-
-## Ownership
-
-Do not transfer native handles between libraries or independently opened bridges.
-Each registry belongs to its creating implementation instance.
-
-Compatible build-time asset ownership can prevent duplicate runtime filenames,
-but does not merge model pools or handle registries.
-Selected module composition must preserve one owner for each live resource.
-
-## Host integration
-
-The Flutter example separates Core, Storage, Knowledge, Nexus and Workflow
-configuration from the shared Home interaction.
-UI features do not require independent agents or model instances.
-
-Hosts own accounts, entitlements, capture, OS permissions and background
-wakeups. Native execution and orchestration remain in Rust.
-
-See the [project overview](../README.md) and
-[example architecture](EXAMPLE_ARCHITECTURE.md).
+The former repository-level Rust and Dart previews were removed. Existing
+source integrations can consult the [last combined source tree](https://github.com/omniecosystem/omnix/tree/11a91d92bfe9d47cf5616a01c4274b38ee2d1fb8)
+while migrating. The published Core and Storage packages keep their existing
+names. Agent and Workflow have no independent Dart equivalents yet.

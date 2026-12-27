@@ -21,7 +21,7 @@ class QualityTest(unittest.TestCase):
                  "tool/ci/quality.py", "tool/sdk/dart/stage_dart.py"]
         result = select(paths, lambda p: p.endswith(("Cargo.toml", "Cargo.lock")))
         self.assertEqual(result["modules"], ["core", "storage"])
-        self.assertEqual({key for key in CHECKS if result[key]}, {"rust"})
+        self.assertEqual({key for key in CHECKS if result[key]}, {"kotlin"})
 
     def test_version_filter_keeps_feature_and_registry_changes(self):
         manifest = '[dependencies]\nomnix-core = {path="../core", version="0.3", features=["tools"]}'
@@ -35,11 +35,11 @@ class QualityTest(unittest.TestCase):
 
     def test_native_scopes(self):
         for module, needed, skipped in [
-            ("core", ["knowledge", "agent", "adapters", "host"], ["a2a", "workflow"]),
-            ("storage", ["sqlite", "knowledge", "host"], ["workflow", "agent"]),
-            ("omnix_nexus", ["a2a"], ["host", "agent", "knowledge"]),
-            ("omnix_workflow", ["host", "workflow"], ["agent", "knowledge"]),
-            ("omnix_agent", ["host", "agent", "adapters"], ["sqlite", "workflow"]),
+            ("core", ["knowledge", "agent", "adapters", "kotlin"], ["a2a", "workflow"]),
+            ("storage", ["sqlite", "knowledge", "kotlin"], ["workflow", "agent"]),
+            ("omnix_nexus", ["a2a", "kotlin"], ["agent", "knowledge"]),
+            ("omnix_workflow", ["kotlin", "workflow"], ["agent", "knowledge"]),
+            ("omnix_agent", ["kotlin", "agent", "adapters"], ["sqlite", "workflow"]),
         ]:
             with self.subTest(module=module):
                 result = select([f"modules/{module}/rust/src/lib.rs"])
@@ -57,12 +57,24 @@ class QualityTest(unittest.TestCase):
             self.assertFalse(any(select([path]).values()))
             self.assertIn("core", select([path, "modules/core/dart-api/lib/core.dart"])["modules"])
 
-    def test_shared_hook_and_independent_dart_api(self):
-        self.assertTrue(select(["dart-api/hook/build.dart"])["host"])
-        self.assertTrue(select(["modules/core/dart-api/tool/src/windows_crt.dart"])["host"])
+    def test_android_host_and_independent_dart_api(self):
+        for path in ["kotlin/native/Cargo.toml", "kotlin/native/src/lib.rs", "dart-api/hook/build.dart"]:
+            result = select([path])
+            self.assertEqual({key for key in CHECKS if result[key]}, {"kotlin"})
+            self.assertEqual(result["modules"], [])
+        self.assertFalse(select(["modules/core/dart-api/tool/src/windows_crt.dart"])["kotlin"])
         sdk = select(["modules/core/dart-api/lib/core.dart"])
-        self.assertFalse(sdk["host"])
+        self.assertFalse(sdk["kotlin"])
         self.assertEqual(sdk["modules"], ["core"])
+
+    def test_loopback_test_only(self):
+        jobs = select(["modules/omnix_nexus/rust/backend/tests/a2a_http_loopback.rs"])
+        self.assertEqual({key for key in jobs if jobs[key]}, {"a2a"})
+
+    def test_knowledge_packaging_does_not_rebuild_backends(self):
+        script = "modules/omnix_knowledge/c-api/build-windows.ps1"
+        self.assertFalse(any(select([script]).values()))
+        self.assertTrue(select([script, "modules/omnix_knowledge/rust/backend/src/lib.rs"])["knowledge"])
 
     def test_ci_only(self):
         jobs = select(["tool/ci/quality.py", ".github/workflows/quality.yml"])

@@ -32,4 +32,4 @@ need explicit integration tests; a signed loopback pass is not every network's
 security or availability guarantee.
 
 See the [Nexus module](../modules/omnix_nexus/README.md) and
-[A2A demonstration](NEXUS_A2A_DEMO.md).
+[A2A demonstration](history/NEXUS_A2A_DEMO.md).

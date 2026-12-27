@@ -31,11 +31,10 @@ applies to providers registered with the Rust registry.
 ## Explicit inclusion
 
 Select `litertlm`, `llamacpp` or both for standalone Core.
-Root Omnix exposes corresponding `core-litertlm` and `core-llamacpp` features.
 
 Dart consumers select runtimes through native build-hook configuration.
-At least one runtime is required for a Core execution build; neither is a
-default. Selection during inference cannot add a compiled-out backend.
+The published Dart package defaults to LiteRT-LM on supported targets.
+Rust callers select the runtime features explicitly. Selection during inference cannot add a compiled-out backend.
 
 ## Artifact validation
 
@@ -85,8 +84,8 @@ Flutter delivery or clean-machine runtime dependencies.
 
 ## Native packaging
 
-Configure one compatible asset owner for each runtime library when root and
-standalone bridges coexist. Asset sharing does not merge handle registries
+Configure one compatible asset owner for each runtime library when multiple
+bridges coexist. Asset sharing does not merge handle registries
 or loaded model instances across libraries.
 
 Keep source revisions, archive checksums and redistribution notices with the

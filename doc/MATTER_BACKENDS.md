@@ -48,5 +48,5 @@ Public fixture credentials and software-light results are not production
 attestation or commercial-device certification.
 
 See [the host contract](MATTER_HOST_CONTRACT.md),
-[example setup](MATTER_EXAMPLE.md), and
+[example setup](history/MATTER_EXAMPLE.md), and
 [official-source Android builds](../tool/matter_android_sdk/README.md).

@@ -1,6 +1,6 @@
 # Omnix website
 
-Developer portal for the Omnix Rust-first, on-device Cognitive System.
+Developer portal for Omnix, the open-source Extended Mind.
 
 ## Development
 

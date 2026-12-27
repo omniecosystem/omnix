@@ -1,5 +1,5 @@
 param(
-    [string]$TargetDirectory = (Join-Path $PSScriptRoot '../../../rust/target'),
+    [string]$TargetDirectory = (Join-Path $PSScriptRoot '../rust/target'),
     [string]$OutputDirectory = (Join-Path $PSScriptRoot '../../../build/knowledge-c-api/windows-x64')
 )
 

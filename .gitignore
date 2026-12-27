@@ -23,7 +23,6 @@ migrate_working_dir/
 
 # Flutter/Dart/Pub related
 # Libraries should not include pubspec.lock, per https://dart.dev/guides/libraries/private-files#pubspeclock.
-/dart-api/pubspec.lock
 **/doc/api/
 .dart_tool/
 .flutter-plugins-dependencies
@@ -36,8 +35,6 @@ migrate_working_dir/
 /tool/matter_android_sdk/resolver_test/.gradle/
 .local-native/
 .local-tools/
-/rust/target/
-/dart-api/target/
 /kotlin/.gradle/
 /kotlin/build/
 /kotlin/native/target/
@@ -49,15 +46,3 @@ migrate_working_dir/
 /OMNIX_VISION.md
 /OMNI_VISION.md
 /website/ROADMAP.md
-
-# Example app machine-local and generated platform state
-/dart-api/example/.dart_tool/
-/dart-api/example/build/
-/dart-api/example/android/build/
-/dart-api/example/android/local.properties
-/dart-api/example/ios/Flutter/ephemeral/
-/dart-api/example/ios/Flutter/flutter_export_environment.sh
-/dart-api/example/ios/Flutter/Generated.xcconfig
-/dart-api/example/macos/Flutter/ephemeral/
-/dart-api/example/macos/Flutter/flutter_export_environment.sh
-/dart-api/example/macos/Flutter/Flutter-Generated.xcconfig

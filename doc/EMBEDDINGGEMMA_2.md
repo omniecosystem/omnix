@@ -81,5 +81,5 @@ speech or cross-modal quality. Validate resource coexistence and lifecycle
 on actual deployment devices.
 
 See [Core embeddings](CORE_EMBEDDINGS.md),
-[Knowledge examples](KNOWLEDGE_EXAMPLE.md), and
+[Knowledge examples](history/KNOWLEDGE_EXAMPLE.md), and
 [multimodal input](CORE_MULTIMODALITY.md).

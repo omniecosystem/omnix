@@ -22,18 +22,18 @@ Run a standalone module's Dart tests from its `dart-api/example/` directory
 with `dart test ../test` so the build hooks receive the example's feature
 selection.
 
-To check the aggregate Dart package from the repository root:
+Run checks from the module you changed. This Core example starts at the repository root.
 
-```sh
-cd dart-api
-dart pub get
-dart analyze lib test hook
-dart test
-```
+~~~sh
+cd modules/core/dart-api/example
+flutter pub get
+dart analyze ../lib ../test ../hook
+dart test ../test
+~~~
 
 Run `flutter_rust_bridge_codegen generate` with version 2.13.0 after changing
 bridge declarations. Native tests may require runtime and model paths.
-See [integration validation](doc/MIGRATION_QUALIFICATION.md) for test scope and
+See [integration validation](doc/history/MIGRATION_QUALIFICATION.md) for test scope and
 [SDK builds](tool/sdk/README.md#build-the-sdk-artifacts) for packaging.
 
 GitHub Actions runs the native and Dart Quality suite for code changes. Changes

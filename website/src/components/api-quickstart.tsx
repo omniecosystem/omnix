@@ -58,20 +58,22 @@ println!("{}", conversation.send("Say hello.")?);`,
   {
     label: "Dart",
     file: "main.dart",
-    setup: "Dart source integration · Use package:omnix and select LiteRT-LM in the native-assets hook.",
-    source: `${repo}/tree/main/dart-api/example`,
-    code: `final engine = await OmnixCognitiveEngine.open(runtimes: ['litertlm']);
-try {
-  final chat = await engine.startSession(modelPath: modelPath);
+    setup: "Run dart pub add omnix_core and supply a compatible local model file.",
+    source: `${repo}/tree/main/modules/core/dart-api`,
+    code: `import 'package:omnix_core/omnix_core.dart';
+
+Stream<String> ask(String modelPath, String question) async* {
+  final model = await OmnixCore().loadModel(modelPath: modelPath);
   try {
-    await for (final text in chat.sendStream('Say hello.')) {
-      print(text);
+    final chat = await model.startConversation();
+    try {
+      yield* chat.sendStream(question);
+    } finally {
+      await chat.close();
     }
   } finally {
-    await chat.close();
+    await model.close();
   }
-} finally {
-  await engine.close();
 }`,
   },
 ];

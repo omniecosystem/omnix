@@ -1,6 +1,6 @@
 # Omnix Kotlin host
 
-The Kotlin host calls the Omnix system through the JNI crate in `native/`. It has no Flutter
+The Kotlin host calls individual Omnix modules through the JNI crate in `native/`. It has no Flutter
 or Android framework dependency. Android applications can use it from a native
 Activity, service or worker. The application supplies worker threads and UI
 dispatch.
@@ -15,8 +15,6 @@ cargo build --locked --release --manifest-path kotlin/native/Cargo.toml --target
 
 Add `agent,storage-rusqlite` for Agent tools and relational storage. Query
 `OmnixRuntime.hasAgentAndStorage()` before selecting that application host.
-The Flutter adapter can embed the JNI transport when both APIs need to share a
-native handle registry in the same process.
 
 Select `nexus-android-jni` to call a paired A2A receiver with `OmnixNexus`.
 Create an identity once in an app-private absolute directory, and give the
@@ -30,9 +28,7 @@ to the same trusted HTTPS origin and returns the matching display code and
 approval status. Approval is made by the receiver host before a task can run.
 
 The application must supply its Android NDK toolchain and package the qualified
-LiteRT-LM runtime and dependencies alongside `libomnix_kotlin.so`. The existing
-Omnix Dart native-assets hook includes these JNI entrypoints in
-`libomnix_dart.so` when a root runtime is selected for a Flutter Android host.
+LiteRT-LM runtime and dependencies alongside `libomnix_kotlin.so`.
 Android build systems that consume this SDK directly must
 provide their own native-library build and packaging integration.
 
@@ -122,7 +118,7 @@ runtime.openAgent(configuration, registrationJson, imageBeforeText = true) { req
 Structured events retain `turnStarted`, text, reasoning, progress, tool activity,
 authoritative completed replies and cancellation recovery metadata. Follow
 `recoverable` and `interruptionRetained` when deciding which context to save or
-restore. Agent checkpoints use the root adapter's existing versioned model/context
+restore. Agent checkpoints use the JNI adapter's existing versioned model/context
 envelope. A product can wrap them with its own transcript/configuration identity.
 `imageBeforeText` lets the host select the input ordering its model requires.
 Agent media support comes from the registration's `images` and `audio` flags.

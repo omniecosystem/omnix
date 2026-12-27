@@ -12,15 +12,7 @@ internal object NativeBindings {
         if (explicitLibrary != null) {
             System.load(explicitLibrary)
         } else {
-            try {
-                System.loadLibrary("omnix_kotlin")
-            } catch (_: UnsatisfiedLinkError) {
-                try {
-                    System.loadLibrary("omnix_dart")
-                } catch (_: UnsatisfiedLinkError) {
-                    System.loadLibrary("omnix_system")
-                }
-            }
+            System.loadLibrary("omnix_kotlin")
         }
         check(abiVersion() == 1) { "Unsupported Omnix native host ABI" }
     }

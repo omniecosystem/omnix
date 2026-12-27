@@ -2,8 +2,7 @@
 
 This is an opt-in build helper, not an Android plugin or a cross-platform
 controller implementation. Applying `matter_sdk.gradle` alone does not download
-anything or enable Matter. The [aggregate Dart example](../../../dart-api/example/)
-explicitly invokes its resolver.
+anything or enable Matter.
 
 For the reusable SDK command host, verified-pairing catalogue provider,
 Descriptor discovery, JNI keep rules and Dart queries, see [HOST.md](HOST.md).
