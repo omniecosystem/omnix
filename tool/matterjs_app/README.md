@@ -38,4 +38,4 @@ need review before shipping a binary. Passing this harness does not qualify
 BLE provisioning, production attestation or hostile-process isolation.
 
 See [the controller fixture](../matterjs_spike/README.md) and
-[Nexus backend boundaries](../../modules/omnix_nexus/README.md).
+[Nexus backend boundaries](../../modules/nexus/README.md).

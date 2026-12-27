@@ -4,13 +4,13 @@ on:
   push:
     branches: [main]
     paths:
-      - 'modules/omnix_nexus/rust/backend/**'
-      - 'modules/omnix_nexus/rust/transport/**'
+      - 'modules/nexus/rust/backend/**'
+      - 'modules/nexus/rust/transport/**'
       - '.github/workflows/nexus-transport.yml'
   pull_request:
     paths:
-      - 'modules/omnix_nexus/rust/backend/**'
-      - 'modules/omnix_nexus/rust/transport/**'
+      - 'modules/nexus/rust/backend/**'
+      - 'modules/nexus/rust/transport/**'
       - '.github/workflows/nexus-transport.yml'
 
 permissions:
@@ -23,7 +23,7 @@ jobs:
       CARGO_PROFILE_DEV_DEBUG: '0'
     defaults:
       run:
-        working-directory: modules/omnix_nexus/rust/transport
+        working-directory: modules/nexus/rust/transport
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@master

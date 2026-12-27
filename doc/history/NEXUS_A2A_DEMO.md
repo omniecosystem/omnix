@@ -7,7 +7,7 @@ demonstration uses static public answers; no Dart subprocess is started.
 For the current Flutter controls, see [the example](https://github.com/omniecosystem/omnix/tree/11a91d92bfe9d47cf5616a01c4274b38ee2d1fb8/dart-api/example/README.md).
 
 The A2A adapter lives in the `omnix-nexus` workspace crate at
-`modules/omnix_nexus/rust/backend/src/a2a`. The root native crate re-exports it through
+`modules/nexus/rust/backend/src/a2a`. The root native crate re-exports it through
 the existing `omnix::nexus` path when the `nexus` feature is enabled.
 The sample exposes synthetic or public Knowledge only. It is not production
 pairing, private-data access, or remote-action authority.
@@ -103,5 +103,5 @@ Knowledge or actions. Revoke a grant with `identity deny` and restart the
 receiving server.
 
 For actual native Knowledge and host callbacks, use the root Flutter example or
-the [standalone Nexus example](../../modules/omnix_nexus/dart-api/example/README.md).
+the [standalone Nexus example](../../modules/nexus/dart-api/example/README.md).
 The obsolete `OMNIXUS_DEMO_OMNIX_EXAMPLE` subprocess route is no longer supported.

@@ -31,7 +31,7 @@ commercial-device pairing.
 
 Android uses the official SDK through Java/JNI, not Matter.js.
 Build the [pinned SDK artifact](../../tool/matter_android_sdk/README.md) and follow
-the [module resolver contract](../../modules/omnix_nexus/android/README.md).
+the [module resolver contract](../../modules/nexus/android/README.md).
 
 A clean checkout needs a compatible local artifact, verified cache or an
 explicitly configured artifact URL. No default public release URL is supplied.

@@ -16,8 +16,8 @@ class QualityTest(unittest.TestCase):
 
     def test_local_version_rollout(self):
         paths = ["modules/core/rust/Cargo.toml", "modules/storage/rust/Cargo.toml",
-                 "modules/omnix_nexus/dart-api/rust/Cargo.lock",
-                 "modules/omnix_agent/rust/backend/Cargo.toml", "rust/Cargo.toml",
+                 "modules/nexus/dart-api/rust/Cargo.lock",
+                 "modules/agent/rust/backend/Cargo.toml", "rust/Cargo.toml",
                  "tool/ci/quality.py", "tool/sdk/dart/stage_dart.py"]
         result = select(paths, lambda p: p.endswith(("Cargo.toml", "Cargo.lock")))
         self.assertEqual(result["modules"], ["core", "storage"])
@@ -37,9 +37,9 @@ class QualityTest(unittest.TestCase):
         for module, needed, skipped in [
             ("core", ["knowledge", "agent", "adapters", "kotlin"], ["a2a", "workflow"]),
             ("storage", ["sqlite", "knowledge", "kotlin"], ["workflow", "agent"]),
-            ("omnix_nexus", ["a2a", "kotlin"], ["agent", "knowledge"]),
-            ("omnix_workflow", ["kotlin", "workflow"], ["agent", "knowledge"]),
-            ("omnix_agent", ["kotlin", "agent", "adapters"], ["sqlite", "workflow"]),
+            ("nexus", ["a2a", "kotlin"], ["agent", "knowledge"]),
+            ("workflow", ["kotlin", "workflow"], ["agent", "knowledge"]),
+            ("agent", ["kotlin", "agent", "adapters"], ["sqlite", "workflow"]),
         ]:
             with self.subTest(module=module):
                 result = select([f"modules/{module}/rust/src/lib.rs"])
@@ -47,8 +47,8 @@ class QualityTest(unittest.TestCase):
                 self.assertFalse(any(result[key] for key in skipped))
 
     def test_combined_changes_keep_all_affected_checks(self):
-        jobs = select(["modules/omnix_nexus/rust/src/lib.rs", "modules/storage/rust/src/lib.rs"])
-        self.assertEqual(jobs["modules"], ["omnix_nexus", "storage"])
+        jobs = select(["modules/nexus/rust/src/lib.rs", "modules/storage/rust/src/lib.rs"])
+        self.assertEqual(jobs["modules"], ["nexus", "storage"])
         self.assertTrue(jobs["a2a"] and jobs["sqlite"])
 
     def test_platform_loader_uses_distribution_checks(self):
@@ -68,13 +68,22 @@ class QualityTest(unittest.TestCase):
         self.assertEqual(sdk["modules"], ["core"])
 
     def test_loopback_test_only(self):
-        jobs = select(["modules/omnix_nexus/rust/backend/tests/a2a_http_loopback.rs"])
+        jobs = select(["modules/nexus/rust/backend/tests/a2a_http_loopback.rs"])
         self.assertEqual({key for key in jobs if jobs[key]}, {"a2a"})
 
     def test_knowledge_packaging_does_not_rebuild_backends(self):
-        script = "modules/omnix_knowledge/c-api/build-windows.ps1"
+        script = "modules/knowledge/c-api/build-windows.ps1"
         self.assertFalse(any(select([script]).values()))
-        self.assertTrue(select([script, "modules/omnix_knowledge/rust/backend/src/lib.rs"])["knowledge"])
+        self.assertTrue(select([script, "modules/knowledge/rust/backend/src/lib.rs"])["knowledge"])
+
+    def test_module_moves_cover_both_paths(self):
+        for name in ["agent", "workflow", "knowledge", "nexus"]:
+            path = f"modules/{name}/rust/backend/src/lib.rs"
+            old = f"modules/omnix_{name}/rust/backend/src/lib.rs"
+            self.assertEqual(select([old, path]), select([path]))
+            self.assertFalse({"core", "storage"} & set(select([old, path])["modules"]))
+        mixed = select([old, path, "modules/core/rust/build.rs", "modules/storage/rust/src/lib.rs"])
+        self.assertEqual(mixed["modules"], ["core", "nexus", "storage"])
 
     def test_ci_only(self):
         jobs = select(["tool/ci/quality.py", ".github/workflows/quality.yml"])

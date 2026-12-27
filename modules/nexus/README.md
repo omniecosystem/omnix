@@ -106,7 +106,7 @@ adapters.
 
 ## Development
 
-Run from `modules/omnix_nexus/`:
+Run from `modules/nexus/`:
 
 ```sh
 cargo test --manifest-path rust/Cargo.toml --workspace --features a2a

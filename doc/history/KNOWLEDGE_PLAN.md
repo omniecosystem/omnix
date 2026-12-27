@@ -34,7 +34,7 @@ document-format decoding and product-specific upload interfaces are host
 integrations, not prerequisites for using native retrieval.
 
 For a complete integration example, see the
-[Knowledge module](../../modules/omnix_knowledge/README.md).
+[Knowledge module](../../modules/knowledge/README.md).
 
 ## Workflow integration
 
@@ -47,7 +47,7 @@ Core inference-resource arbitration is separate from Workflow scheduling:
 one controls access to a runtime, while the other tracks when durable work
 is eligible to execute.
 
-See the [Workflow module](../../modules/omnix_workflow/README.md) for checkpoint
+See the [Workflow module](../../modules/workflow/README.md) for checkpoint
 and recovery behavior.
 
 ## Agent integration

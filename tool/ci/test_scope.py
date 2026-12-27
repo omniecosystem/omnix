@@ -40,6 +40,9 @@ class ScopeTest(unittest.TestCase):
             (["tool/sdk/dart/build_bridges.py"], "all", False),
             ([".github/workflows/dart-distribution.yml", "tool/ci/scope.py"], "policy", False),
             (["tool/ci/scope.py", android], "all", False),
+            (["tool/ci/scope.py", "modules/omnix_nexus/rust/Cargo.toml",
+              "modules/nexus/rust/Cargo.toml", "modules/core/c-api/src/lib.rs"], "policy", False),
+            (["modules/nexus/rust/Cargo.toml", "modules/storage/dart-api/hook/build.dart"], "all", False),
             (["unclassified"], "all", False),
         ]:
             with self.subTest(paths=paths):

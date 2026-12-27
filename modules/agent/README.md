@@ -14,7 +14,7 @@ create a tool conversation returns an unsupported-operation error.
 
 ```toml
 [dependencies]
-omnix-agent = { path = "path/to/omnix/modules/omnix_agent/rust/backend", features = ["litertlm"] }
+omnix-agent = { path = "path/to/omnix/modules/agent/rust/backend", features = ["litertlm"] }
 ```
 
 Register `ToolDefinition` values and `ToolExecutor` implementations through

@@ -25,7 +25,7 @@ messages with Storage and SQLite. Neither part requires a network of agents.
 
 | Surface | Location | Purpose |
 | --- | --- | --- |
-| Rust | modules/{core,storage}/rust/ or modules/omnix_NAME/rust/backend/ | Public contracts and implementation |
+| Rust | modules/{core,storage}/rust/ or modules/NAME/rust/backend/ | Public contracts and implementation |
 | Dart | modules/NAME/dart-api/ | Package, build hook and Rust bridge for one module |
 | C | modules/NAME/c-api/ | Module-specific ABI and handle ownership |
 | Kotlin | kotlin/ | Android SDK with a JNI adapter that selects modules directly |

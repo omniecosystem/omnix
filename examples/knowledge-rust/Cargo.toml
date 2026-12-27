@@ -8,7 +8,7 @@ default-run = "omnix-knowledge-example"
 [workspace]
 
 [dependencies]
-omnix-knowledge = { path = "../../modules/omnix_knowledge/rust/backend", features = ["qdrant"] }
+omnix-knowledge = { path = "../../modules/knowledge/rust/backend", features = ["qdrant"] }
 [features]
 public-agent = [
     "dep:omnix-core",
@@ -30,7 +30,7 @@ features = ["litertlm-embedding-engine"]
 optional = true
 
 [dependencies.omnix-nexus]
-path = "../../modules/omnix_nexus/rust/backend"
+path = "../../modules/nexus/rust/backend"
 default-features = false
 features = ["a2a"]
 optional = true

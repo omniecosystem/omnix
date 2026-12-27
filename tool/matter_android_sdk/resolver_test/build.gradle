@@ -1,5 +1,5 @@
 def omnixRoot = new File(rootDir, '../../..').canonicalFile
-def sdkDirectory = new File(omnixRoot, 'modules/omnix_nexus/android')
+def sdkDirectory = new File(omnixRoot, 'modules/nexus/android')
 apply from: new File(sdkDirectory, 'matter_sdk.gradle')
 
 tasks.register('verifyResolver') {

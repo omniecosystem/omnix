@@ -91,14 +91,14 @@ jobs:
         env:
           CARGO_TARGET_DIR: ${{ github.workspace }}/build/a2a
         run: |
-          cargo test --locked --manifest-path modules/omnix_nexus/rust/Cargo.toml -p omnix-nexus --features a2a --test public_a2a_http --test a2a_http_loopback
+          cargo test --locked --manifest-path modules/nexus/rust/Cargo.toml -p omnix-nexus --features a2a --test public_a2a_http --test a2a_http_loopback
           cargo check --locked --manifest-path examples/public-a2a-agent/Cargo.toml
       - name: Check independent Knowledge contracts (no model or database downloads)
         if: needs.scope.outputs.knowledge == 'true'
         run: |
-          cargo fmt --manifest-path modules/omnix_knowledge/rust/backend/Cargo.toml -- --check
-          cargo clippy --manifest-path modules/omnix_knowledge/rust/backend/Cargo.toml --all-targets -- -D warnings
-          cargo test --manifest-path modules/omnix_knowledge/rust/backend/Cargo.toml
+          cargo fmt --manifest-path modules/knowledge/rust/backend/Cargo.toml -- --check
+          cargo clippy --manifest-path modules/knowledge/rust/backend/Cargo.toml --all-targets -- -D warnings
+          cargo test --manifest-path modules/knowledge/rust/backend/Cargo.toml
 
   windows-native:
     needs: scope
@@ -114,15 +114,15 @@ jobs:
         with:
           toolchain: 1.98.1
           components: rustfmt, clippy
-      - run: cargo test --locked --manifest-path modules/omnix_workflow/rust/backend/Cargo.toml
+      - run: cargo test --locked --manifest-path modules/workflow/rust/backend/Cargo.toml
         if: needs.scope.outputs.workflow == 'true'
-      - run: cargo test --locked --manifest-path modules/omnix_workflow/rust/backend/Cargo.toml --features sqlite
+      - run: cargo test --locked --manifest-path modules/workflow/rust/backend/Cargo.toml --features sqlite
         if: needs.scope.outputs.workflow == 'true'
-      - run: cargo fmt --manifest-path modules/omnix_agent/rust/backend/Cargo.toml -- --check
+      - run: cargo fmt --manifest-path modules/agent/rust/backend/Cargo.toml -- --check
         if: needs.scope.outputs.agent == 'true'
-      - run: cargo clippy --manifest-path modules/omnix_agent/rust/backend/Cargo.toml --all-targets --features litertlm -- -D warnings
+      - run: cargo clippy --manifest-path modules/agent/rust/backend/Cargo.toml --all-targets --features litertlm -- -D warnings
         if: needs.scope.outputs.agent == 'true'
-      - run: cargo test --manifest-path modules/omnix_agent/rust/backend/Cargo.toml --features litertlm
+      - run: cargo test --manifest-path modules/agent/rust/backend/Cargo.toml --features litertlm
         if: needs.scope.outputs.agent == 'true'
       - run: cargo test --locked --manifest-path modules/storage/rust/Cargo.toml --no-default-features --features sqlite
         if: needs.scope.outputs.sqlite == 'true'
@@ -136,7 +136,7 @@ jobs:
           if ($deps -match '^omnix-agent\s') { throw 'Default Core C API depends on Agent' }
           cargo check --locked --manifest-path modules/core/c-api/Cargo.toml
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo check --locked --manifest-path modules/omnix_agent/c-api/Cargo.toml
+          cargo check --locked --manifest-path modules/agent/c-api/Cargo.toml
 
   kotlin:
     needs: scope
@@ -174,13 +174,13 @@ jobs:
         with:
           toolchain: 1.98.1
           components: rustfmt, clippy
-      - run: cargo fmt --manifest-path modules/omnix_knowledge/rust/backend/Cargo.toml -- --check
-      - run: cargo clippy --manifest-path modules/omnix_knowledge/rust/backend/Cargo.toml --all-targets --features qdrant -- -D warnings
-      - run: cargo test --manifest-path modules/omnix_knowledge/rust/backend/Cargo.toml --features qdrant
+      - run: cargo fmt --manifest-path modules/knowledge/rust/backend/Cargo.toml -- --check
+      - run: cargo clippy --manifest-path modules/knowledge/rust/backend/Cargo.toml --all-targets --features qdrant -- -D warnings
+      - run: cargo test --manifest-path modules/knowledge/rust/backend/Cargo.toml --features qdrant
       - name: Check opt-in Core and Knowledge composition without downloading models
         run: |
-          cargo clippy --manifest-path modules/omnix_knowledge/rust/backend/Cargo.toml --all-targets --features qdrant,core-litertlm-embeddings -- -D warnings
-          cargo test --manifest-path modules/omnix_knowledge/rust/backend/Cargo.toml --features qdrant,core-litertlm-embeddings
+          cargo clippy --manifest-path modules/knowledge/rust/backend/Cargo.toml --all-targets --features qdrant,core-litertlm-embeddings -- -D warnings
+          cargo test --manifest-path modules/knowledge/rust/backend/Cargo.toml --features qdrant,core-litertlm-embeddings
 
   modules:
     needs: scope
@@ -215,13 +215,13 @@ jobs:
         shell: pwsh
         run: '"CARGO_TARGET_DIR=$env:RUNNER_TEMP/core-target" >> $env:GITHUB_ENV'
       - run: cargo fmt --manifest-path rust/Cargo.toml --all -- --check
-      - run: cargo clippy --manifest-path rust/Cargo.toml --workspace --all-targets --features ${{ matrix.module == 'core' && 'litertlm' || matrix.module == 'omnix_nexus' && 'a2a' || 'sqlite' }} -- -D warnings
-      - run: cargo test --manifest-path rust/Cargo.toml --workspace --features ${{ matrix.module == 'core' && 'litertlm' || matrix.module == 'omnix_nexus' && 'a2a' || 'sqlite' }}
+      - run: cargo clippy --manifest-path rust/Cargo.toml --workspace --all-targets --features ${{ matrix.module == 'core' && 'litertlm' || matrix.module == 'nexus' && 'a2a' || 'sqlite' }} -- -D warnings
+      - run: cargo test --manifest-path rust/Cargo.toml --workspace --features ${{ matrix.module == 'core' && 'litertlm' || matrix.module == 'nexus' && 'a2a' || 'sqlite' }}
       - name: Test independent Rust backend
         run: |
           cargo fmt --manifest-path ../rust/Cargo.toml --all -- --check
-          cargo clippy --manifest-path ../rust/Cargo.toml --workspace --all-targets --features ${{ matrix.module == 'core' && 'litertlm' || matrix.module == 'omnix_nexus' && 'a2a' || 'rusqlite' }} -- -D warnings
-          cargo test --manifest-path ../rust/Cargo.toml --workspace --features ${{ matrix.module == 'core' && 'litertlm' || matrix.module == 'omnix_nexus' && 'a2a' || 'rusqlite' }}
+          cargo clippy --manifest-path ../rust/Cargo.toml --workspace --all-targets --features ${{ matrix.module == 'core' && 'litertlm' || matrix.module == 'nexus' && 'a2a' || 'rusqlite' }} -- -D warnings
+          cargo test --manifest-path ../rust/Cargo.toml --workspace --features ${{ matrix.module == 'core' && 'litertlm' || matrix.module == 'nexus' && 'a2a' || 'rusqlite' }}
       - name: Check the optional GGUF provider without downloading models
         if: matrix.module == 'core'
         run: |
@@ -250,16 +250,16 @@ jobs:
           cargo build --locked --manifest-path rust/Cargo.toml --features qdrant
           dart test
       - name: Prepare native libraries for the Nexus Dart test runner
-        if: matrix.module == 'omnix_nexus'
+        if: matrix.module == 'nexus'
         run: cargo build --release --manifest-path rust/Cargo.toml --features a2a
       - run: flutter pub get
         if: matrix.module != 'core'
         working-directory: modules/${{ matrix.module }}/dart-api/example
       - run: dart test ../test
-        if: matrix.module == 'omnix_nexus'
-        working-directory: modules/omnix_nexus/dart-api/example
+        if: matrix.module == 'nexus'
+        working-directory: modules/nexus/dart-api/example
         env:
-          LD_LIBRARY_PATH: ${{ github.workspace }}/modules/omnix_nexus/dart-api/rust/target/release
+          LD_LIBRARY_PATH: ${{ github.workspace }}/modules/nexus/dart-api/rust/target/release
       - run: flutter test
         if: matrix.module != 'core'
         working-directory: modules/${{ matrix.module }}/dart-api/example

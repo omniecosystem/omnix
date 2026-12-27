@@ -14,12 +14,12 @@ Future<void> main(List<String> args) async {
       std: 'c++17',
       flags: [if (input.config.code.targetOS == OS.windows) '/EHsc'],
       sources: [
-        '../../modules/omnix_nexus/rust/backend/native/matter_cpp/controller.cpp',
+        '../../modules/nexus/rust/backend/native/matter_cpp/controller.cpp',
         'native/contract.cpp',
       ],
       includes: [
         'native/doubles',
-        '../../modules/omnix_nexus/rust/backend/native/matter_cpp',
+        '../../modules/nexus/rust/backend/native/matter_cpp',
       ],
     ).run(input: input, output: output);
   });

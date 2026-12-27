@@ -2,7 +2,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
 #[cfg(feature = "legacy-knowledge-agent")]
-#[path = "../../../omnix_agent/c-api/src/knowledge_agent.rs"]
+#[path = "../../../agent/c-api/src/knowledge_agent.rs"]
 mod knowledge_agent;
 
 use omnix_core::litertlm::LiteRtLmProvider;

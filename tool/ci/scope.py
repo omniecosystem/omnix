@@ -7,7 +7,31 @@ import os
 import subprocess
 from pathlib import Path
 
-MODULES = {"core", "omnix_nexus", "storage"}
+# These consumers and independent modules do not supply inputs to the
+# published Core and Storage Dart bridges. Unknown paths keep full coverage.
+CONSUMERS = (
+    "examples/", "kotlin/", "modules/core/c-api/", "tool/matter_",
+    "tool/test_matter", "tool/stage_matter", "tool/sdk/pack-knowledge-",
+    ".github/workflows/nexus-transport.yml",
+)
+INDEPENDENT = {"agent", "knowledge", "nexus", "workflow"}
+
+
+def module_path(path):
+    # The complete PR diff includes deletions under the old directory names.
+    parts = path.split("/", 2)
+    if len(parts) == 3 and parts[0] == "modules" and parts[1].startswith("omnix_"):
+        short = parts[1].removeprefix("omnix_")
+        if short in INDEPENDENT:
+            return f"modules/{short}/{parts[2]}"
+    return path
+
+
+def outside_distribution(path):
+    path = module_path(path)
+    return path.startswith(CONSUMERS) or any(
+        path.startswith(f"modules/{name}/") for name in INDEPENDENT
+    )
 
 
 def git(*args):
@@ -34,7 +58,7 @@ def plan(paths):
     if not paths:
         return dict(mode="all", core_only=False)
     changes = [p for p in paths if not p.endswith(".md") and not p.startswith("website/")]
-    if all(p.startswith("tool/ci/") or p in {
+    if all(p.startswith("tool/ci/") or outside_distribution(p) or p in {
         ".github/workflows/quality.yml", ".github/workflows/dart-distribution.yml"
     } for p in changes):
         return dict(mode="policy", core_only=False)

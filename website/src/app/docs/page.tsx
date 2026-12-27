@@ -90,7 +90,7 @@ export default function DocsPage() {
           <p>Linux and browsers are future OmniAsk targets. Planned browser integrations include JavaScript or WebAssembly model runtimes, with LiteRT-LM and llama.cpp as candidate paths, plus browser-compatible storage and networking.</p>
           <p>Apple Silicon macOS and ARM64 iOS have a LiteRT-LM CPU text profile for Flutter. Test memory use on a physical iPhone before shipping.</p>
           <p>Nexus can run independently of Omnix Core. A2A handles the exchange of requests and results. The host configures endpoint exposure, identity and permissions. Paired agents can communicate across networks through Iroh. <a href="/nexus">Explore Nexus and AI networks</a>.</p>
-          <p>Run the <a href="https://github.com/omniecosystem/omnix/tree/main/modules/omnix_nexus/rust/transport">two-peer Iroh walkthrough</a> to see a streamed A2A reply across two peers. It uses two local peers and a scripted answer, so it needs no model download.</p>
+          <p>Run the <a href="https://github.com/omniecosystem/omnix/tree/main/modules/nexus/rust/transport">two-peer Iroh walkthrough</a> to see a streamed A2A reply across two peers. It uses two local peers and a scripted answer, so it needs no model download.</p>
         </section>
 
         <section className="docs-section" id="status">

@@ -44,5 +44,5 @@ completion, attribute readback and persistent reconnect are separate checks.
 The repository includes tooling for
 [repeatable SDK builds](../tool/matter_cpp_sdk/README.md).
 Its fixtures and qualification hosts are not a general production controller
-distribution. Consult [Nexus](../modules/omnix_nexus/README.md) for current
+distribution. Consult [Nexus](../modules/nexus/README.md) for current
 backend boundaries.
