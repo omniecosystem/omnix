@@ -17,7 +17,7 @@ not establish executable-code trust.
 
 ## Developer API
 
-Use the [Agent module](../modules/omnix_agent/) to register tools, callbacks and skills.
+Use the [Agent module](../modules/agent/) to register tools, callbacks and skills.
 
 This configuration extends Omnix's optional agent capability. It is not a
 universal plugin container for runtime backends, storage engines or character

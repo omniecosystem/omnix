@@ -18,7 +18,7 @@ try {
     } finally { Pop-Location }
     Push-Location -LiteralPath $repository
     try {
-        & cargo +1.93.1 test --manifest-path modules/omnix_nexus/rust/Cargo.toml -p omnix-nexus `
+        & cargo +1.93.1 test --manifest-path modules/nexus/rust/Cargo.toml -p omnix-nexus `
             --no-default-features --features matter-cpp --test matter_cpp_contract -- --ignored --nocapture
         if ($LASTEXITCODE -ne 0) { throw 'Native C++ contract test failed.' }
     } finally { Pop-Location }

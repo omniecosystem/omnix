@@ -30,7 +30,7 @@ in the host do not make every model compatible with every adapter.
 From the repository root:
 
 ```powershell
-cd modules/omnix_knowledge/dart-api/example
+cd modules/knowledge/dart-api/example
 flutter pub get
 flutter run -d windows
 ```
@@ -71,4 +71,4 @@ explicit data-safety plan.
 
 See [Core embedding conventions](../CORE_EMBEDDINGS.md),
 [Knowledge integration](KNOWLEDGE_PLAN.md), and the
-[Knowledge module](../../modules/omnix_knowledge/README.md).
+[Knowledge module](../../modules/knowledge/README.md).

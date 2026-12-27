@@ -118,8 +118,8 @@ visibility. Stored payloads are not encrypted by the package.
 Run from the repository root:
 
 ```sh
-cargo test --manifest-path modules/omnix_knowledge/rust/backend/Cargo.toml --locked
-cargo test --manifest-path modules/omnix_knowledge/rust/backend/Cargo.toml --locked --features qdrant
+cargo test --manifest-path modules/knowledge/rust/backend/Cargo.toml --locked
+cargo test --manifest-path modules/knowledge/rust/backend/Cargo.toml --locked --features qdrant
 ```
 
 Contract tests use in-memory providers; Qdrant tests use disposable stores.

@@ -112,4 +112,4 @@ through host-supplied adapters. Local SQLite ownership is protected by an OS
 lock. Platform scheduling and UI integration require host adapters; this does
 not imply distributed leases or all-platform background execution. See
 [the composed API testing guide](WORKFLOW_INTEGRATION.md).
-See [Workflow scope and restart demonstration](../../modules/omnix_workflow/README.md).
+See [Workflow scope and restart demonstration](../../modules/workflow/README.md).

@@ -9,7 +9,7 @@ $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
 $output = [IO.Path]::GetFullPath($OutputDirectory)
 if (Test-Path -LiteralPath $output) { throw 'Choose a new Knowledge SDK output directory.' }
 
-$knowledge = Join-Path $root 'modules/omnix_knowledge/c-api'
+$knowledge = Join-Path $root 'modules/knowledge/c-api'
 $manifest = Join-Path $knowledge 'Cargo.toml'
 $version = [regex]::Match((Get-Content -LiteralPath $manifest -Raw), '(?m)^version = "([0-9]+\.[0-9]+\.[0-9]+)"').Groups[1].Value
 if (!$version) { throw 'Unable to determine the Knowledge SDK version.' }

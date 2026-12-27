@@ -45,7 +45,7 @@ These tests do not build the SDK or qualify controller/device interoperability.
 
 ## Consumer resolution
 
-The [module SDK resolver](../../modules/omnix_nexus/android/README.md) supports
+The [module SDK resolver](../../modules/nexus/android/README.md) supports
 checksum-verified local artifacts, cache reuse and explicitly configured HTTPS
 downloads. A public default release URL is not currently supplied.
 

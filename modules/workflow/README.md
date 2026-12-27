@@ -64,7 +64,7 @@ From the repository root, choose an unused absolute path for the demo database:
 
 ```powershell
 $journal = Join-Path $env:TEMP "omnix-workflow-demo.sqlite"
-cargo run --manifest-path modules/omnix_workflow/rust/backend/Cargo.toml --locked --features sqlite --example checkpoint -- $journal
+cargo run --manifest-path modules/workflow/rust/backend/Cargo.toml --locked --features sqlite --example checkpoint -- $journal
 ```
 
 The first run completes `inspect` and simulates lost confirmation for `handoff`.
@@ -74,7 +74,7 @@ Run the same command again: `inspect` is skipped, and `handoff` enters
 Confirm the simulated handoff to allow the final step to run:
 
 ```powershell
-cargo run --manifest-path modules/omnix_workflow/rust/backend/Cargo.toml --locked --features sqlite --example checkpoint -- $journal --confirm-demo-handoff
+cargo run --manifest-path modules/workflow/rust/backend/Cargo.toml --locked --features sqlite --example checkpoint -- $journal --confirm-demo-handoff
 ```
 
 The confirmation flag applies only to this simulation; it does not verify any
@@ -85,7 +85,7 @@ results and are not encrypted by this crate.
 ## Test
 
 ```shell
-cargo test --manifest-path modules/omnix_workflow/rust/backend/Cargo.toml --locked
+cargo test --manifest-path modules/workflow/rust/backend/Cargo.toml --locked
 ```
 
 The tests exercise recovery, cancellation, failed checkpoint writes, result

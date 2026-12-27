@@ -56,7 +56,7 @@ readback and platform initialization must be supplied separately.
 From the repository root:
 
 ```sh
-cargo test --locked --manifest-path modules/omnix_nexus/rust/backend/Cargo.toml --no-default-features --features matter-cpp --lib
+cargo test --locked --manifest-path modules/nexus/rust/backend/Cargo.toml --no-default-features --features matter-cpp --lib
 ```
 
 These tests cover the Rust ABI checks and a deterministic function-table double.

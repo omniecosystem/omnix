@@ -30,7 +30,7 @@ Windows x64 CPU is the first exercised C host configuration. The ABI is a
 preview and currently covers streamed conversation turns. Apple packaging
 remains to be qualified.
 
-For document-aware Agent turns, use the [Agent C API](../../omnix_agent/c-api/README.md).
+For document-aware Agent turns, use the [Agent C API](../../agent/c-api/README.md).
 Existing hosts that need the previous Core export can rebuild with
 `--features legacy-knowledge-agent` and compile with
 `OMNIX_CORE_ENABLE_LEGACY_KNOWLEDGE_AGENT` defined. New Core builds use the

@@ -33,7 +33,7 @@ export default function Nexus() {
         <p>Install the Rust server starter with Cargo, or download the editable project from the <a href="https://github.com/omniecosystem/omnix/releases/tag/nexus-v0.1.0">Nexus A2A SDK release</a>.</p>
         <ul>
           <li><a href="https://github.com/omniecosystem/omnix/tree/main/examples/public-a2a-agent">Build and deploy a public A2A agent</a></li>
-          <li><a href="https://github.com/omniecosystem/omnix/tree/main/modules/omnix_nexus/rust/transport">Run the two-peer Iroh walkthrough</a></li>
+          <li><a href="https://github.com/omniecosystem/omnix/tree/main/modules/nexus/rust/transport">Run the two-peer Iroh walkthrough</a></li>
           <li><a href="https://a2a-protocol.org/latest/">Read the A2A specification</a></li>
         </ul>
       </section>

@@ -9,7 +9,7 @@ if ($LASTEXITCODE -ne 0 -or $revision -ne '0fa0eb338e20dad90b269149581c693a970a0
 }
 $repository = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).ProviderPath
 $qualification = Join-Path $PSScriptRoot 'matter_cpp_sdk'
-$wrapper = Join-Path $repository 'modules\omnix_nexus\rust\backend\native\matter_cpp'
+$wrapper = Join-Path $repository 'modules\nexus\rust\backend\native\matter_cpp'
 $volume = 'omnix-matter-sdk-qualification'
 $container = 'omnix-matter-sdk-' + [Guid]::NewGuid().ToString('N').Substring(0, 12)
 Write-Output 'Development-only SDK bootstrap: downloads SDK dependencies; cache is retained in a dedicated Docker volume.'

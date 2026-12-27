@@ -8,9 +8,10 @@ import subprocess
 import tomllib
 from pathlib import Path
 
-from scope import MODULES, changed_paths, git, plan
+from scope import changed_paths, git, module_path, plan
 from tested_merge import verified_merge
 
+MODULES = {"core", "nexus", "storage"}
 CHECKS = {"a2a", "knowledge", "kotlin", "agent", "workflow", "sqlite", "adapters"}
 LOCAL = {"omnix-core", "omnix-storage", "omnix_core_bridge", "omnix_storage_bridge"}
 
@@ -63,6 +64,7 @@ def select(paths, metadata=version_only):
                         "modules/core/dart-api/rust/Cargo.toml", "modules/storage/dart-api/rust/Cargo.toml"):
                 modules.add(path.split("/")[1])
             continue
+        path = module_path(path)
         if path.startswith("modules/") and path.count("/") >= 2:
             _, module, sub = path.split("/", 2)
             if module in MODULES and sub.startswith("dart-api/"):
@@ -78,22 +80,28 @@ def select(paths, metadata=version_only):
         elif path.startswith("modules/storage/rust/"):
             modules.add("storage")
             jobs.update(["knowledge", "sqlite", "kotlin"])
-        elif path.startswith("modules/omnix_nexus/rust/backend/tests/a2a_"):
+        elif path.startswith("modules/nexus/rust/backend/tests/a2a_"):
             jobs.add("a2a")
-        elif path.startswith("modules/omnix_nexus/"):
-            modules.add("omnix_nexus")
+        elif path.startswith("modules/nexus/"):
+            modules.add("nexus")
             jobs.update(["a2a", "kotlin"])
-        elif path == "modules/omnix_knowledge/c-api/build-windows.ps1":
+        elif path == "modules/knowledge/c-api/build-windows.ps1":
             # Packaging scripts are parsed in scope and do not change Rust code.
             continue
-        elif path.startswith("modules/omnix_knowledge/"):
+        elif path.startswith("modules/knowledge/"):
             jobs.update(["knowledge", "kotlin"])
-        elif path.startswith("modules/omnix_agent/"):
+        elif path.startswith("modules/agent/"):
             jobs.update(["agent", "kotlin", "adapters"])
-        elif path.startswith("modules/omnix_workflow/"):
+        elif path.startswith("modules/workflow/"):
             jobs.update(["workflow", "kotlin"])
         elif path.startswith("modules/core/c-api/"):
             jobs.add("adapters")
+        elif path.startswith(("examples/public-a2a-agent/", "tool/matter_", "tool/test_matter",
+                              "tool/stage_matter", ".github/workflows/nexus-transport.yml")):
+            modules.add("nexus")
+            jobs.add("a2a")
+        elif path.startswith(("examples/knowledge-rust/", "tool/sdk/pack-knowledge-")):
+            jobs.add("knowledge")
         elif path.startswith("kotlin/"):
             jobs.add("kotlin")
         elif (path.startswith(("dart-api/", "rust/")) or

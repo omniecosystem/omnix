@@ -11,7 +11,7 @@ From the Omnix root, build the SDK with the Rust MSVC toolchain and Visual
 Studio C++ build tools:
 
 ```powershell
-.\modules\omnix_knowledge\c-api\build-windows.ps1
+.\modules\knowledge\c-api\build-windows.ps1
 ```
 
 The output in `build/knowledge-c-api/windows-x64` contains the C header,
@@ -35,7 +35,7 @@ run without Cargo using the SDK binaries:
 
 ```powershell
 Set-Location .\build\knowledge-c-api\windows-x64
-cl /nologo /I. ..\..\..\modules\omnix_knowledge\c-api\examples\smoke.c omnix_knowledge_c.dll.lib
+cl /nologo /I. ..\..\..\modules\knowledge\c-api\examples\smoke.c omnix_knowledge_c.dll.lib
 .\smoke.exe (Resolve-Path .\litert-lm.dll).Path 'C:\models\embeddinggemma-2-740m.litertlm' (Join-Path (Get-Location) 'smoke-index')
 ```
 

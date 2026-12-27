@@ -161,7 +161,7 @@ Applications using only the Dart API can omit it.
 
 Select the Rust feature snapshots for ConversationStore and graph for graph operations. Both include sqlite. Applications using rusqlite keep both adapters. The SQL wire format and on-disk schemas are unchanged.
 
-For workflow checkpoints, enable sqlite on [Omnix Workflow](../omnix_workflow/) and replace WorkflowStore with SqliteJournal. Keep the original journal and its .owner sidecar together. See the [Rust API guide](rust/) for more details.
+For workflow checkpoints, enable sqlite on [Omnix Workflow](../workflow/) and replace WorkflowStore with SqliteJournal. Keep the original journal and its .owner sidecar together. See the [Rust API guide](rust/) for more details.
 
 ## Build and test
 

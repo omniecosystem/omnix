@@ -81,7 +81,7 @@ destroyed merely because a frontend timed out.
 From the repository root:
 
 ```powershell
-cargo test --manifest-path modules/omnix_nexus/rust/Cargo.toml -p omnix-nexus --no-default-features --features matter-host --test matter_host_contract
+cargo test --manifest-path modules/nexus/rust/Cargo.toml -p omnix-nexus --no-default-features --features matter-host --test matter_host_contract
 ```
 
 Contract doubles do not qualify real SDK operation.

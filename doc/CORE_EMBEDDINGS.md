@@ -86,7 +86,7 @@ borrowing a mutable Core model without taking lifecycle ownership. The ordinary
 Qdrant/vector-only Knowledge feature remains independent of Core.
 
 ```powershell
-cargo +1.98.1 test --manifest-path modules/omnix_knowledge/rust/backend/Cargo.toml --features qdrant,core-litertlm-embeddings --test native_core -- --ignored --nocapture
+cargo +1.98.1 test --manifest-path modules/knowledge/rust/backend/Cargo.toml --features qdrant,core-litertlm-embeddings --test native_core -- --ignored --nocapture
 ```
 
 That test indexes text with real Core vectors into its own disposable Qdrant
@@ -97,7 +97,7 @@ no consumer database or installed app.
 
 The handwritten Dart embedding API and its generated bridge now exist, behind
 `omnix_core.embeddings: true` plus an explicit `litertlm` runtime selection.
-See the [Knowledge SDK](../modules/omnix_knowledge/) for indexing and retrieval.
+See the [Knowledge SDK](../modules/knowledge/) for indexing and retrieval.
 The older packaged Storage test qualifies vector storage, not this new execution
 path. EmbeddingGemma 2 text execution and packaged retrieval/generation are now
 qualified on Windows CPU via the separate v0.18 embedding engine; the original

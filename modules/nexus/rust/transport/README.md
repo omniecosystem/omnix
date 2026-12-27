@@ -11,7 +11,7 @@ and signed audience.
 Use Rust 1.98.1 with the platform’s native linker. From the repository root:
 
 ```sh
-cargo +1.98.1 test --locked --manifest-path modules/omnix_nexus/rust/transport/Cargo.toml --test a2a_world streams_paired_a2a_with_relays_disabled -- --nocapture
+cargo +1.98.1 test --locked --manifest-path modules/nexus/rust/transport/Cargo.toml --test a2a_world streams_paired_a2a_with_relays_disabled -- --nocapture
 ```
 
 The walkthrough starts two distinct Iroh endpoints and a loopback HTTPS A2A

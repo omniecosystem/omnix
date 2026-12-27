@@ -7,7 +7,7 @@ this one tool contract. The Rust Agent API also supports general host tools,
 skills and longer-lived sessions.
 
 ```sh
-cargo build --locked --release --manifest-path modules/omnix_agent/c-api/Cargo.toml
+cargo build --locked --release --manifest-path modules/agent/c-api/Cargo.toml
 ```
 
 Include [`omnix_agent.h`](include/omnix_agent.h) and add both the Agent and

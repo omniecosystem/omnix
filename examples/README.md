@@ -21,8 +21,8 @@ The Rust example also shows how to serve an explicitly public corpus through Nex
 To host a public A2A agent, start with the [Nexus public agent example](public-a2a-agent/).
 
 To try Nexus networking without downloading a model, run the
-[two-peer A2A walkthrough](../modules/omnix_nexus/rust/transport/README.md).
+[two-peer A2A walkthrough](../modules/nexus/rust/transport/README.md).
 
-For larger Rust integrations, see [Agent](../modules/omnix_agent/),
-[knowledge and storage](../modules/omnix_knowledge/), and
-[durable workflow checkpoints](../modules/omnix_workflow/rust/backend/examples/checkpoint.rs).
+For larger Rust integrations, see [Agent](../modules/agent/),
+[knowledge and storage](../modules/knowledge/), and
+[durable workflow checkpoints](../modules/workflow/rust/backend/examples/checkpoint.rs).
