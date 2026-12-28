@@ -19,7 +19,7 @@ TARGETS = {
 APPLE_TARGETS = dict.fromkeys(
     ("macos-arm64", "ios-arm64", "ios-sim-arm64"), "lib{package}_bridge.dylib"
 )
-PROFILES = {"core": {"litertlm", "litertlm+model-installation"}, "storage": {"sqlite"}}
+PROFILES = {"core": {"litertlm", "litertlm+model-installation"}, "storage": {"sqlite", "qdrant"}}
 
 
 ANDROID_CPU = "litertlm-android-arm64-cpu.tar.gz"
@@ -44,12 +44,21 @@ def copy_verified(source, output, checksum):
             raise ValueError(f"Checksum mismatch for {source.name}")
 
 
+def library_name(module, target, profile):
+    name = RELEASE_TARGETS[target].format(package=f"omnix_{module}")
+    if module == "storage":
+        stem = {"sqlite": "omnix_storage_c", "qdrant": "omnix_vector_c"}[profile]
+        return name.replace("omnix_storage_bridge", stem)
+    return name
+
+
 def copy_bridges(module, bundle, destination, assets, android_runtime):
     package = f"omnix_{module}"
     manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf8"))
     if manifest["schema"] != 1 or manifest["package"] != package:
         raise ValueError("Wrong bridge manifest")
-    crate = tomllib.loads((destination / "rust/Cargo.toml").read_text(encoding="utf8"))
+    source = ROOT / "modules/storage/c-api" if module == "storage" else destination / "rust"
+    crate = tomllib.loads((source / "Cargo.toml").read_text(encoding="utf8"))
     version = crate["package"]["version"]
     if manifest["version"] != version:
         raise ValueError(f"Expected bridge version {version}")
@@ -61,13 +70,18 @@ def copy_bridges(module, bundle, destination, assets, android_runtime):
         target, profile = key.split("/")
         if profile not in profiles_for(module, target):
             raise ValueError(f"Unsupported bridge configuration {key}")
-        relative = Path(key) / RELEASE_TARGETS[target].format(package=package)
+        relative = Path(key) / library_name(module, target, profile)
         source = bundle / relative
         if not source.resolve().is_relative_to(bundle.resolve()):
             raise ValueError(f"Invalid input path {source}")
         name = f"{target}-{profile.replace('+', '-')}-{relative.name}"
+        if module == "storage":
+            name = f"{target}-{profile}-c-{relative.name}"
         copy_verified(source, assets / name, checksum)
     manifest = dict(schema=2, package=package, version=version, sha256=manifest["sha256"])
+    if module == "storage":
+        manifest = dict(schema=1, sha256={f"{k}-c": v for k, v in manifest["sha256"].items()},
+                        asset_base=f"https://github.com/omniecosystem/omnix/releases/download/dart-storage-v{version}")
     if android_runtime is not None:
         if module != "core":
             raise ValueError("Only Core can stage the Android runtime")

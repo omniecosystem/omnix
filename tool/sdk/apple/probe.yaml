@@ -16,6 +16,5 @@ hooks:
   user_defines:
     omnix_storage:
       engines: [sqlite]
-      bridge: prebuilt
       offline: true
       native_dir: ../omnix_storage-assets

@@ -7,19 +7,26 @@ Store application data in SQLite from Dart or Flutter. Your app chooses the data
 In a Dart 3.12.2+ project, add the published package with
 `dart pub add omnix_storage`. For Flutter, use `flutter pub add omnix_storage`.
 
-Starting with 0.3.0, the default SQLite profile uses a precompiled native
-bridge on Windows x64 and Android ARM64 (API 31+). Version 0.4.0 adds
-Flutter builds for Apple Silicon macOS and ARM64 iOS devices and simulators.
-The first build fetches
-the matching library, verifies its SHA-256 digest and caches it. No Rust
-toolchain is needed for this profile. Your application supplies the database
-path and schema. The package does not import or migrate existing data.
+The 0.5.0 candidate uses Dart FFI. On the first build the hook acquires
+the selected native libraries, verifies their SHA-256 digests and caches
+them. The application bundles the libraries and can run offline. Applications
+using a published package need no Rust installation. The release matrix
+targets Windows x64, Android ARM64 (API 31+), Apple Silicon macOS and ARM64
+iOS devices and simulators. No browser backend is included.
 
-Qdrant Edge, graph and snapshot adapters require a source build with Rust
-1.98.1 and native build tools. To require prebuilt libraries, set
-`bridge: prebuilt` under `hooks.user_defines.omnix_storage`. An unavailable
-profile then fails immediately. See the [distribution guide](https://github.com/omniecosystem/omnix/blob/main/doc/SDK_DISTRIBUTION.md)
-for local candidates, offline builds and source selection.
+SQLite is the default. Select both engines in your application's pubspec
+when you need vector search too.
+
+```yaml
+hooks:
+  user_defines:
+    omnix_storage:
+      engines: [sqlite, qdrant]
+```
+
+To build offline, add `native_dir` pointing to the extracted release assets
+and `offline: true` alongside `engines`. A missing or damaged library fails
+the build. Source checkouts need the contributor setup below.
 
 ## Save an answer
 
@@ -56,38 +63,18 @@ This example uses an unencrypted database. Browser storage is outside its scope.
 
 Use `engines: [sqlite]` for relational data such as conversations. Use `engines: [qdrant]` for Qdrant Edge vector persistence, or `engines: [sqlite, qdrant]` for both. The host supplies vectors. Storage needs no embedding model. Knowledge handles indexing, retrieval policy and source attribution when you need those capabilities.
 
-### Android Java and Kotlin callbacks
+## Migrating from 0.4
 
-The Dart SQLite API needs no Gradle changes. Starting with 0.3.0, Flutter no longer registers the optional Java helper automatically.
-Apps using `NativeSqlite.request` from Android code must explicitly include
-the wrapper when upgrading from 0.2.0. Keep the SQLite engine enabled.
-
-After running `flutter pub get`, add this to `android/settings.gradle.kts`.
-
-```kotlin
-val packagesFile = file("../.dart_tool/package_config.json")
-val config = groovy.json.JsonSlurper().parse(packagesFile) as Map<*, *>
-val storage = (config["packages"] as List<*>).map { it as Map<*, *> }
-    .single { it["name"] == "omnix_storage" }
-include(":omnix_storage_jni")
-project(":omnix_storage_jni").projectDir =
-    File(File(packagesFile.toURI().resolve(storage["rootUri"] as String)), "android")
-```
-
-Add the dependency in `android/app/build.gradle.kts`.
-
-```kotlin
-dependencies { implementation(project(":omnix_storage_jni")) }
-```
-
-This uses the package location resolved by pub and includes the JNI consumer
-rules. The bridge itself still comes from Dart native assets.
-
+Existing application databases stay in their current locations. Back up
+your data before upgrading. Remove the old `bridge` build option. Apps
+that depended on the Android Gradle subproject or Java callbacks should
+keep their previous version until they have integrated the separate native
+Android SDK. This package supplies the Dart API only.
 
 ## Optional SQLite adapters
 
-Applications with their own schema need only `engines: [sqlite]`. To migrate
-from the old combined API, add only the adapters you use to your app manifest.
+The SQLite library includes both adapters. Existing adapter selections
+remain valid. Omitting an adapter does not shrink the SQLite binary.
 
 ~~~yaml
 hooks:
@@ -106,3 +93,26 @@ hooks:
   snapshot format. Give it a dedicated file separate from your app database.
 
 Workflow checkpoints belong to Omnix Workflow. Neither SQLite adapter requires a model.
+
+
+## Contributor setup
+
+From the Omnix repository root, build the native inputs once with Rust
+1.98.1 and the host compiler. Use a fresh directory outside the repository.
+For Windows x64, run these commands in PowerShell.
+
+```powershell
+$inputs = Join-Path $env:TEMP ([guid]::NewGuid().ToString())
+python tool/sdk/dart/storage_ffi.py windows-x64 $inputs --engine sqlite
+python tool/sdk/dart/storage_ffi.py windows-x64 $inputs --engine qdrant
+python tool/sdk/dart/storage_ffi.py local $inputs
+Set-Location modules/storage/dart-api
+dart pub get
+$env:OMNIX_STORAGE_TEST_VECTOR = "1"
+dart test
+```
+
+Repeat the native build after Rust or ABI changes. The local setup writes
+only to `.dart_tool/omnix`. Generate bindings after changing the public
+headers with `dart tool/ffigen.dart` and libclang. Never publish directly
+from this checkout. Release staging supplies the reviewed asset manifest.

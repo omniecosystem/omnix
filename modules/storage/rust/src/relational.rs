@@ -23,6 +23,8 @@ pub use rusqlite::types::Value as SqlValue;
 pub enum SqlError {
     Invalid(&'static str),
     RowLimitExceeded,
+    /// Invalid serialized command received from a language binding.
+    Wire(String),
     Database(rusqlite::Error),
     Io(std::io::Error),
 }
@@ -36,6 +38,7 @@ impl From<rusqlite::Error> for SqlError {
 impl std::fmt::Display for SqlError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::Wire(message) => f.write_str(message),
             Self::Invalid(message) => f.write_str(message),
             Self::RowLimitExceeded => {
                 f.write_str("SQLite row limit exceeded; use LIMIT and pagination")

@@ -2,8 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'dart:convert';
-import 'rust/api/vector.dart' as native;
-import 'rust_initialization.dart';
+import 'vector_contract.dart';
+import 'vector_transport.dart';
+
+export 'vector_contract.dart';
+export 'vector_transport.dart' show NativeOmnixVectorTransport;
 
 final class OmnixVectorProfile {
   OmnixVectorProfile({required this.id, required this.dimension}) {
@@ -28,26 +31,6 @@ final class OmnixVectorHit {
   final BigInt id;
   final double similarity;
   final Map<String, Object?> metadata;
-}
-
-abstract interface class OmnixVectorTransport {
-  Future<BigInt> open(String path, String profile);
-  Future<String> request(BigInt handle, String operation, String payload);
-  Future<void> close(BigInt handle);
-}
-
-final class NativeOmnixVectorTransport implements OmnixVectorTransport {
-  @override
-  Future<BigInt> open(String path, String profile) async {
-    await ensureRustInitialized();
-    return native.vectorOpen(path: path, profile: profile);
-  }
-
-  @override
-  Future<String> request(BigInt handle, String operation, String payload) =>
-      native.vectorRequest(id: handle, operation: operation, payload: payload);
-  @override
-  Future<void> close(BigInt handle) => native.vectorClose(id: handle);
 }
 
 final class OmnixVectorStore {

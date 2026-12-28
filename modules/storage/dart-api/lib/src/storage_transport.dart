@@ -1,32 +1,60 @@
-import 'rust/api/storage.dart' as native;
-import 'rust_initialization.dart';
+// Copyright 2026 The Omnix Authors
+// SPDX-License-Identifier: Apache-2.0
 
-/// The transport to a single native Storage bridge and its handle registry.
-///
-/// Handles must not be transferred between different bridge libraries.
-abstract interface class OmnixStorageTransport {
-  /// Opens a dedicated, absolute database file path.
-  Future<BigInt> open(String path);
+import 'snapshot_store.dart';
+import 'storage_contract.dart';
+import 'storage_worker.dart';
+import 'worker_registry.dart';
 
-  /// Executes a snapshot operation without exposing SQL.
-  Future<String> request(BigInt id, String operation, String payload);
+export 'storage_contract.dart';
 
-  /// Releases a handle owned by this transport.
-  Future<void> close(BigInt id);
-}
-
-/// The native transport used by standalone and coordinated Storage consumers.
-final class NativeOmnixStorageTransport implements OmnixStorageTransport {
-  @override
-  Future<BigInt> open(String path) async {
-    await ensureRustInitialized();
-    return native.storageOpen(path: path);
+final class NativeOmnixStorageTransport
+    with WorkerRegistry
+    implements OmnixStorageTransport {
+  // Preserve the existing string diagnostics for snapshot callers only.
+  Future<T> _compat<T>(Future<T> result) async {
+    try {
+      return await result;
+    } on SnapshotFailure catch (error, stack) {
+      Error.throwWithStackTrace(error.message, stack);
+    }
   }
 
   @override
-  Future<String> request(BigInt id, String operation, String payload) =>
-      native.storageRequest(id: id, operation: operation, payload: payload);
+  Future<BigInt> open(String path) async =>
+      register(await _compat(StorageWorker.start(() => _Snapshots(path))));
 
   @override
-  Future<void> close(BigInt id) => native.storageClose(id: id);
+  Future<String> request(BigInt id, String operation, String payload) =>
+      _compat(super.request(id, operation, payload));
+
+  @override
+  Future<void> close(BigInt id) => _compat(super.close(id));
+}
+
+final class _Snapshots implements StorageConnection {
+  _Snapshots(String path) : _store = SnapshotStore.open(path);
+
+  final SnapshotStore _store;
+
+  @override
+  String request(String operation, String payload) {
+    switch (operation) {
+      case 'records':
+        return '[${_store.records().join(',')}]';
+      case 'read':
+        return _store.read(payload) ?? 'null';
+      case 'write':
+        _store.write(payload);
+        return 'null';
+      case 'delete':
+        _store.delete(payload);
+        return 'null';
+      default:
+        throw ArgumentError.value(operation, 'operation');
+    }
+  }
+
+  @override
+  void close() => _store.close();
 }

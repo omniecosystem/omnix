@@ -15,6 +15,8 @@ use qdrant_edge::{
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+mod wire;
+
 const HEADER: &str = "omnix-vector-profile.json";
 const LOCK: &str = ".omnix-vector-lock";
 

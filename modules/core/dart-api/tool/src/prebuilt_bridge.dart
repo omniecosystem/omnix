@@ -7,7 +7,10 @@ import 'dart:io';
 import 'package:code_assets/code_assets.dart';
 import 'package:flutter_rust_bridge_hooks/flutter_rust_bridge_hooks.dart';
 
+import 'bridge_target.dart';
 import 'native_asset.dart';
+
+export 'bridge_target.dart';
 
 /// A distribution may contain a subset of the possible bridge builds.
 /// Source checkouts retain the normal Rust builder.
@@ -81,16 +84,6 @@ Uri? configuredPath(BuildInput input, String key) {
 Directory? nativeMirror(BuildInput input) {
   final uri = configuredPath(input, 'native_dir');
   return uri == null ? null : Directory.fromUri(uri);
-}
-
-// ARM64 devices and Apple Silicon simulators use different Mach-O platforms.
-String bridgeTarget(OS os, Architecture architecture, {IOSSdk? sdk}) {
-  if (os == OS.iOS) {
-    if (sdk == IOSSdk.iPhoneSimulator) return 'ios-sim-${architecture.name}';
-    if (sdk != IOSSdk.iPhoneOS) throw ArgumentError('Missing iOS SDK.');
-    return 'ios-${architecture.name}';
-  }
-  return '${os.name}-${architecture.name}';
 }
 
 String bridgeName(String target, String package) => switch (target) {

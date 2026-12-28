@@ -1,30 +1,16 @@
-import 'rust/api/relational.dart' as native;
-import 'rust_initialization.dart';
+// Copyright 2026 The Omnix Authors
+// SPDX-License-Identifier: Apache-2.0
 
-/// The bridge to a Rust-owned relational SQLite connection registry.
-abstract interface class OmnixSqliteTransport {
-  /// Opens an unencrypted database at an absolute file path.
-  Future<BigInt> open(String path);
+import 'sqlite_worker.dart';
+import 'sqlite_contract.dart';
+import 'worker_registry.dart';
 
-  /// Executes a serialized relational query or atomic batch.
-  Future<String> request(BigInt id, String operation, String payload);
+export 'sqlite_contract.dart';
 
-  /// Releases the connection after accepted work has completed.
-  Future<void> close(BigInt id);
-}
-
-/// The native SQLite transport, independent of inference initialization.
-final class NativeOmnixSqliteTransport implements OmnixSqliteTransport {
+final class NativeOmnixSqliteTransport
+    with WorkerRegistry
+    implements OmnixSqliteTransport {
   @override
-  Future<BigInt> open(String path) async {
-    await ensureRustInitialized();
-    return native.sqliteOpen(path: path);
-  }
-
-  @override
-  Future<String> request(BigInt id, String operation, String payload) =>
-      native.sqliteRequest(id: id, operation: operation, payload: payload);
-
-  @override
-  Future<void> close(BigInt id) => native.sqliteClose(id: id);
+  Future<BigInt> open(String path) async =>
+      register(await SqliteWorker.open(path));
 }

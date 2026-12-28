@@ -5,15 +5,16 @@ writes a version-1 conversation snapshot into its own temporary SQLite database,
 closes it, reopens it and verifies recovery. It then removes only its own
 temporary directory. No consumer database or account is used.
 
-The example selects SQLite with the snapshot adapter and Qdrant. Consumers can select either engine alone. From this directory, with Flutter, Rust 1.98.1 and Windows compiler tools:
+The example selects SQLite with the snapshot adapter and Qdrant. Consumers can select either engine alone. After the [contributor setup](../README.md#contributor-setup), run from this directory:
 
 ```powershell
 flutter pub get
 flutter run -d windows
 ```
 
-Click **Run local demo**. Native Assets builds and bundles the module bridge;
-there is no manual DLL environment variable. See the [module README](../../README.md).
+On Android, use an ARM64 device running Android 12 (API 31) or later.
+
+Click **Run local demo**. The build hook bundles both selected native libraries.
 
 Packaged Windows regression:
 

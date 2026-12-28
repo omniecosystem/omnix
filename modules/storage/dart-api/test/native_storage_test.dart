@@ -5,13 +5,10 @@ import 'package:omnix_storage/snapshots.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
-import 'native_test_support.dart';
-
 void main() {
   test(
     'native snapshot survives closing and reopening the standalone bridge',
     () async {
-      await loadTestBridge();
       final directory = await Directory.systemTemp.createTemp(
         'omnix-storage-test-',
       );

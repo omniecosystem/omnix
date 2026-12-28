@@ -214,9 +214,12 @@ jobs:
         if: matrix.module == 'core'
         shell: pwsh
         run: '"CARGO_TARGET_DIR=$env:RUNNER_TEMP/core-target" >> $env:GITHUB_ENV'
-      - run: cargo fmt --manifest-path rust/Cargo.toml --all -- --check
-      - run: cargo clippy --manifest-path rust/Cargo.toml --workspace --all-targets --features ${{ matrix.module == 'core' && 'litertlm' || matrix.module == 'nexus' && 'a2a' || 'sqlite' }} -- -D warnings
-      - run: cargo test --manifest-path rust/Cargo.toml --workspace --features ${{ matrix.module == 'core' && 'litertlm' || matrix.module == 'nexus' && 'a2a' || 'sqlite' }}
+      - if: matrix.module != 'storage'
+        run: cargo fmt --manifest-path rust/Cargo.toml --all -- --check
+      - if: matrix.module != 'storage'
+        run: cargo clippy --manifest-path rust/Cargo.toml --workspace --all-targets --features ${{ matrix.module == 'core' && 'litertlm' || matrix.module == 'nexus' && 'a2a' || 'sqlite' }} -- -D warnings
+      - if: matrix.module != 'storage'
+        run: cargo test --manifest-path rust/Cargo.toml --workspace --features ${{ matrix.module == 'core' && 'litertlm' || matrix.module == 'nexus' && 'a2a' || 'sqlite' }}
       - name: Test independent Rust backend
         run: |
           cargo fmt --manifest-path ../rust/Cargo.toml --all -- --check
@@ -242,12 +245,18 @@ jobs:
         run: |
           cargo clippy --manifest-path ../rust/Cargo.toml -p omnix-core --all-targets --features litertlm-embeddings -- -D warnings
           cargo test --manifest-path ../rust/Cargo.toml -p omnix-core --features litertlm-embeddings
-      - name: Test Storage with the package hooks and a Qdrant bridge
+      - name: Verify Storage C bindings and SDK on Linux x64
         if: matrix.module == 'storage'
         env:
-          OMNIX_STORAGE_VECTOR_LIBRARY: ${{ github.workspace }}/modules/storage/dart-api/rust/target/debug/libomnix_storage_bridge.so
+          OMNIX_STORAGE_TEST_VECTOR: '1'
+          CARGO_TARGET_DIR: ${{ runner.temp }}/storage-target
         run: |
-          cargo build --locked --manifest-path rust/Cargo.toml --features qdrant
+          cargo fmt --manifest-path ../c-api/Cargo.toml -- --check
+          cargo clippy --manifest-path ../c-api/Cargo.toml --locked --all-features -- -D warnings
+          for engine in sqlite qdrant; do
+            python3 ../../../tool/sdk/dart/storage_ffi.py linux-x64 "$RUNNER_TEMP/inputs" --engine "$engine"
+          done
+          python3 ../../../tool/sdk/dart/storage_ffi.py local "$RUNNER_TEMP/inputs"
           dart test
       - name: Prepare native libraries for the Nexus Dart test runner
         if: matrix.module == 'nexus'

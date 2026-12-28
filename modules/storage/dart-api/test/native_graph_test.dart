@@ -4,13 +4,10 @@ import 'package:omnix_storage/graph.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
-import 'native_test_support.dart';
-
 void main() {
   test(
     'native graph projection traverses and retracts evidence through Dart',
     () async {
-      await loadTestBridge();
       final directory = await Directory.systemTemp.createTemp(
         'omnix-memory-test-',
       );

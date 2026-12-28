@@ -1,0 +1,65 @@
+name: Storage FFI candidate
+
+on:
+  workflow_dispatch:
+    inputs:
+      qdrant:
+        description: Include Qdrant Edge and test combined delivery
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    runs-on: windows-2022
+    timeout-minutes: ${{ inputs.qdrant && 75 || 25 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: '3.12.2'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'ndk;28.2.13676358'
+      - name: Prepare ARM64 and Windows toolchains
+        run: |
+          $channel = python -c 'import tomllib; print(tomllib.load(open("modules/storage/c-api/rust-toolchain.toml","rb"))["toolchain"]["channel"])'
+          rustup toolchain install $channel --profile minimal --target aarch64-linux-android --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE) { exit 1 }
+          "ANDROID_NDK_HOME=$env:ANDROID_HOME/ndk/28.2.13676358" >> $env:GITHUB_ENV
+      - name: Build both targets using the locked C crate
+        run: |
+          $engines = @('sqlite')
+          if ('${{ inputs.qdrant }}' -eq 'true') { $engines += 'qdrant' }
+          foreach ($target in 'windows-x64', 'android-arm64') {
+            foreach ($engine in $engines) {
+              python tool/sdk/dart/storage_ffi.py $target "$env:RUNNER_TEMP/inputs" --engine $engine
+              if ($LASTEXITCODE) { exit 1 }
+            }
+          }
+      - name: Stage and analyze the private SDK
+        run: |
+          python tool/sdk/dart/storage_ffi.py stage "$env:RUNNER_TEMP/inputs" --output "$env:RUNNER_TEMP/candidate"
+          if ($LASTEXITCODE) { exit 1 }
+          Set-Location "$env:RUNNER_TEMP/candidate/omnix_storage"
+          dart pub get
+          if ($LASTEXITCODE) { exit 1 }
+          dart analyze
+      - name: Test Windows delivery with isolated consumers
+        run: python tool/sdk/dart/verify_storage_ffi.py "$env:RUNNER_TEMP/inputs"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: storage-ffi-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/candidate/
+            !${{ runner.temp }}/candidate/omnix_storage/.dart_tool/
+            !${{ runner.temp }}/candidate/omnix_storage/pubspec.lock
+          if-no-files-found: error
+          retention-days: 7

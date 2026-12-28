@@ -8,6 +8,23 @@
 extern "C" {
 #endif
 
+/* Relational SQLite preview. Trusted host SQL only. Use an absolute path
+ * and read_only = 0 (create/open) or 1 (existing file). Calls block.
+ * Serialize all calls for each handle. Close consumes it even on failure.
+ * Strings are NUL-terminated UTF-8. Provide distinct writable output slots.
+ * On failure the result is NULL. error is optional. Free each returned
+ * result and error exactly once with omnix_sqlite_free (NULL is allowed).
+ * Operations: query, batch, read-batch, backup and memory-* graph requests.
+ * See README for JSON schema. */
+typedef struct OmnixSqlite OmnixSqlite;
+enum { OMNIX_SQLITE_OK = 0, OMNIX_SQLITE_INTERNAL = -1, OMNIX_SQLITE_INVALID = -2,
+       OMNIX_SQLITE_ROW_LIMIT = -3, OMNIX_SQLITE_DATABASE = -4, OMNIX_SQLITE_IO = -5 };
+int32_t omnix_sqlite_open(const char *path, int32_t read_only, OmnixSqlite **out, char **error);
+int32_t omnix_sqlite_request(OmnixSqlite *db, const char *operation, const char *payload,
+                             char **out, char **error);
+int32_t omnix_sqlite_close(OmnixSqlite *db, char **error);
+void omnix_sqlite_free(char *text);
+
 typedef struct OmnixStorage OmnixStorage;
 enum { OMNIX_STORAGE_OK = 0, OMNIX_STORAGE_NOT_FOUND = 1, OMNIX_STORAGE_ERROR = -1 };
 typedef void (*OmnixStorageVisit)(void *user, const uint8_t *json, size_t size);
