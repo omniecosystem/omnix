@@ -68,6 +68,10 @@ pub struct LiteRtLmEmbeddingApi {
         ) -> *mut LiteRtLmEmbeddingEngineSettings,
     pub litert_lm_embedding_engine_settings_delete:
         unsafe extern "C" fn(settings: *mut LiteRtLmEmbeddingEngineSettings),
+    pub litert_lm_embedding_engine_settings_set_cache_dir: unsafe extern "C" fn(
+        settings: *mut LiteRtLmEmbeddingEngineSettings,
+        cache_dir: *const ::std::os::raw::c_char,
+    ),
     pub litert_lm_embedding_engine_settings_set_max_input_length: unsafe extern "C" fn(
         settings: *mut LiteRtLmEmbeddingEngineSettings,
         max_input_length: ::std::os::raw::c_int,
@@ -136,6 +140,9 @@ impl LiteRtLmEmbeddingApi {
         let litert_lm_embedding_engine_settings_delete = __library
             .get(b"litert_lm_embedding_engine_settings_delete\0")
             .map(|sym| *sym)?;
+        let litert_lm_embedding_engine_settings_set_cache_dir = __library
+            .get(b"litert_lm_embedding_engine_settings_set_cache_dir\0")
+            .map(|sym| *sym)?;
         let litert_lm_embedding_engine_settings_set_max_input_length = __library
             .get(b"litert_lm_embedding_engine_settings_set_max_input_length\0")
             .map(|sym| *sym)?;
@@ -184,6 +191,7 @@ impl LiteRtLmEmbeddingApi {
             litert_lm_input_data_delete,
             litert_lm_embedding_engine_settings_create,
             litert_lm_embedding_engine_settings_delete,
+            litert_lm_embedding_engine_settings_set_cache_dir,
             litert_lm_embedding_engine_settings_set_max_input_length,
             litert_lm_embedding_engine_settings_set_activation_data_type,
             litert_lm_embedding_options_create,
@@ -230,6 +238,13 @@ impl LiteRtLmEmbeddingApi {
         settings: *mut LiteRtLmEmbeddingEngineSettings,
     ) {
         (self.litert_lm_embedding_engine_settings_delete)(settings)
+    }
+    pub unsafe fn litert_lm_embedding_engine_settings_set_cache_dir(
+        &self,
+        settings: *mut LiteRtLmEmbeddingEngineSettings,
+        cache_dir: *const ::std::os::raw::c_char,
+    ) {
+        (self.litert_lm_embedding_engine_settings_set_cache_dir)(settings, cache_dir)
     }
     pub unsafe fn litert_lm_embedding_engine_settings_set_max_input_length(
         &self,

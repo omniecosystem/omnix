@@ -295,6 +295,10 @@ impl Worker {
             settings.0,
             ffi::LiteRtLmActivationDataType_kLiteRtLmActivationDataTypeFloat32,
         );
+        // Windows may throw across the C ABI when it chooses an implicit
+        // cache beside the model. This API has no host-supplied cache path.
+        #[cfg(windows)]
+        (api.litert_lm_embedding_engine_settings_set_cache_dir)(settings.0, c":nocache".as_ptr());
         (api.litert_lm_embedding_engine_settings_set_max_input_length)(settings.0, 8192);
         let engine = Resource::new(
             (api.litert_lm_embedding_engine_create)(settings.0),
