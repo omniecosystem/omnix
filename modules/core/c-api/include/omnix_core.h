@@ -30,6 +30,27 @@ typedef struct {
 enum { OMNIX_TEXT = 0, OMNIX_IMAGE = 1, OMNIX_AUDIO = 2 };
 enum { OMNIX_COMPLETED = 0, OMNIX_CANCELLED = 1, OMNIX_ERROR = -1 };
 
+#ifdef OMNIX_CORE_ENABLE_MODEL_INSTALLATION
+/* Requires the model-installation build feature. Blocking calls with borrowed
+ * UTF-8 arguments. Use an absolute private root. A spec is JSON with filename,
+ * sha256, bytes and role (chat or embedding). Free each non-NULL returned
+ * string and error with omnix_string_free. Failure returns NULL.
+ * Progress is synchronous on the caller. Only omnix_cancel may be called
+ * concurrently on the same operation. Keep all inputs alive until return. */
+enum { OMNIX_TRANSFERRING = 0, OMNIX_VERIFYING = 1 };
+typedef void (*OmnixProgressCallback)(void *user, uint32_t phase, uint64_t received, uint64_t total);
+/* Import an absolute file path with network=false and token=NULL, or download
+ * an HTTPS URL with network=true and an optional bearer token. Returns a path. */
+char *omnix_install_model(const char *root, const char *spec, const char *source,
+                          bool network, const char *token, const OmnixCancellation *cancel,
+                          OmnixProgressCallback progress, void *user, char **error);
+/* JSON array of {spec, path} records. */
+char *omnix_list_models(const char *root, char **error);
+/* Release model handles first. Returns JSON null for a managed copy, or a JSON
+ * string containing the preserved external path for an adopted file. */
+char *omnix_remove_model(const char *root, const char *spec, char **error);
+#endif
+
 /* Preview C ABI. Strings are UTF-8. On error, release *error with omnix_string_free.
  * Model and conversation operations require exclusive access. Conversations can outlive
  * their model handle. The blocking send owns no caller memory after returning.

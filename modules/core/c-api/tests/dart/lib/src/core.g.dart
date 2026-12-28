@@ -20,6 +20,140 @@ class Core {
     ffi.Pointer<T> Function<T extends ffi.NativeType>(String symbolName) lookup,
   ) : _lookup = lookup;
 
+  ffi.Pointer<ffi.Char> omnix_install_model(
+    ffi.Pointer<ffi.Char> root,
+    ffi.Pointer<ffi.Char> spec,
+    ffi.Pointer<ffi.Char> source,
+    bool network,
+    ffi.Pointer<ffi.Char> token,
+    ffi.Pointer<OmnixCancellation> cancel,
+    ffi.Pointer<
+      ffi.NativeFunction<
+        ffi.Void Function(
+          ffi.Pointer<ffi.Void> user,
+          ffi.Uint32 phase,
+          ffi.Uint64 received,
+          ffi.Uint64 total,
+        )
+      >
+    >
+    progress,
+    ffi.Pointer<ffi.Void> user,
+    ffi.Pointer<ffi.Pointer<ffi.Char>> error,
+  ) {
+    return _omnix_install_model(
+      root,
+      spec,
+      source,
+      network,
+      token,
+      cancel,
+      progress,
+      user,
+      error,
+    );
+  }
+
+  late final _omnix_install_modelPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<ffi.Char> Function(
+            ffi.Pointer<ffi.Char>,
+            ffi.Pointer<ffi.Char>,
+            ffi.Pointer<ffi.Char>,
+            ffi.Bool,
+            ffi.Pointer<ffi.Char>,
+            ffi.Pointer<OmnixCancellation>,
+            ffi.Pointer<
+              ffi.NativeFunction<
+                ffi.Void Function(
+                  ffi.Pointer<ffi.Void> user,
+                  ffi.Uint32 phase,
+                  ffi.Uint64 received,
+                  ffi.Uint64 total,
+                )
+              >
+            >,
+            ffi.Pointer<ffi.Void>,
+            ffi.Pointer<ffi.Pointer<ffi.Char>>,
+          )
+        >
+      >('omnix_install_model');
+  late final _omnix_install_model = _omnix_install_modelPtr
+      .asFunction<
+        ffi.Pointer<ffi.Char> Function(
+          ffi.Pointer<ffi.Char>,
+          ffi.Pointer<ffi.Char>,
+          ffi.Pointer<ffi.Char>,
+          bool,
+          ffi.Pointer<ffi.Char>,
+          ffi.Pointer<OmnixCancellation>,
+          ffi.Pointer<
+            ffi.NativeFunction<
+              ffi.Void Function(
+                ffi.Pointer<ffi.Void> user,
+                ffi.Uint32 phase,
+                ffi.Uint64 received,
+                ffi.Uint64 total,
+              )
+            >
+          >,
+          ffi.Pointer<ffi.Void>,
+          ffi.Pointer<ffi.Pointer<ffi.Char>>,
+        )
+      >();
+
+  ffi.Pointer<ffi.Char> omnix_list_models(
+    ffi.Pointer<ffi.Char> root,
+    ffi.Pointer<ffi.Pointer<ffi.Char>> error,
+  ) {
+    return _omnix_list_models(root, error);
+  }
+
+  late final _omnix_list_modelsPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<ffi.Char> Function(
+            ffi.Pointer<ffi.Char>,
+            ffi.Pointer<ffi.Pointer<ffi.Char>>,
+          )
+        >
+      >('omnix_list_models');
+  late final _omnix_list_models = _omnix_list_modelsPtr
+      .asFunction<
+        ffi.Pointer<ffi.Char> Function(
+          ffi.Pointer<ffi.Char>,
+          ffi.Pointer<ffi.Pointer<ffi.Char>>,
+        )
+      >();
+
+  ffi.Pointer<ffi.Char> omnix_remove_model(
+    ffi.Pointer<ffi.Char> root,
+    ffi.Pointer<ffi.Char> spec,
+    ffi.Pointer<ffi.Pointer<ffi.Char>> error,
+  ) {
+    return _omnix_remove_model(root, spec, error);
+  }
+
+  late final _omnix_remove_modelPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<ffi.Char> Function(
+            ffi.Pointer<ffi.Char>,
+            ffi.Pointer<ffi.Char>,
+            ffi.Pointer<ffi.Pointer<ffi.Char>>,
+          )
+        >
+      >('omnix_remove_model');
+  late final _omnix_remove_model = _omnix_remove_modelPtr
+      .asFunction<
+        ffi.Pointer<ffi.Char> Function(
+          ffi.Pointer<ffi.Char>,
+          ffi.Pointer<ffi.Char>,
+          ffi.Pointer<ffi.Pointer<ffi.Char>>,
+        )
+      >();
+
   ffi.Pointer<OmnixModel> omnix_model_open(
     ffi.Pointer<ffi.Char> path,
     ffi.Pointer<ffi.Char> cache_dir,

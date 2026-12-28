@@ -10,11 +10,17 @@ void main() {
   FfiGenerator(
     headers: Headers(
       entryPoints: [File('../../include/omnix_core.h').absolute.uri],
-      compilerOptions: [if (include != null) '-I$include'],
+      compilerOptions: [
+        '-DOMNIX_CORE_ENABLE_MODEL_INSTALLATION',
+        if (include != null) '-I$include',
+      ],
     ),
     structs: Structs.includeSet({'OmnixPart', 'OmnixSampling'}),
     functions: Functions.includeSet({
       'omnix_model_open',
+      'omnix_install_model',
+      'omnix_list_models',
+      'omnix_remove_model',
       'omnix_model_pool_new',
       'omnix_model_pool_open',
       'omnix_model_pool_count',

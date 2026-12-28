@@ -5,6 +5,9 @@
 #[path = "../../../agent/c-api/src/knowledge_agent.rs"]
 mod knowledge_agent;
 
+#[cfg(feature = "model-installation")]
+pub mod installation;
+
 mod models;
 pub use models::{
     omnix_model_close, omnix_model_open, omnix_model_pool_close, omnix_model_pool_count,

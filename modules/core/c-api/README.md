@@ -50,6 +50,32 @@ Existing hosts that need the previous Core export can rebuild with
 `OMNIX_CORE_ENABLE_LEGACY_KNOWLEDGE_AGENT` defined. New Core builds use the
 inference API by default.
 
+## Optional model installation
+
+Enable Cargo feature `model-installation` and define
+`OMNIX_CORE_ENABLE_MODEL_INSTALLATION` before including the header.
+These blocking calls belong on a worker thread. Use a private absolute root,
+and supply a trusted model specification such as the following test fixture.
+
+```json
+{"filename":"probe.gguf","bytes":8,"role":"chat","sha256":"527ee9a8eac07fc69af277c264ea5bf5c0f037c442b5c3336c18aa10d2096bd6"}
+```
+
+The fixture contains only a header. A successful integrity check does not
+establish inference compatibility. Get the digest and size for a real model
+from a trusted manifest.
+
+- `omnix_install_model` copies an absolute local path or downloads from HTTPS
+  when explicitly requested. The optional bearer token is for downloads only.
+  Use a fresh cancellation handle per operation. Progress is borrowed for
+  the duration of each synchronous callback. Verified reuse may skip progress.
+- `omnix_list_models` returns the installed records as JSON.
+- `omnix_remove_model` removes the managed copy or unregisters an adopted
+  external file. Release all handles to the model first.
+
+Release output strings with `omnix_string_free`. The caller owns the store
+and coordinates access. No generation call initiates a download.
+
 ## Sharing loaded models
 
 Use `omnix_model_open` for an independent load. To share compatible loads
@@ -99,6 +125,10 @@ dual-provider build above for both commands. Place runtime DLLs beside it.
 
 ```sh
 dart pub get
+# Requires the installation feature. Uses a temporary store.
+dart run bin/install.dart <library>
+# Requires both providers. Replays a completed exchange using a new engine.
+dart run bin/handoff.dart <library> <gguf-model> <litertlm-model> <cache-directory>
 dart run bin/pool.dart <library> <gguf-model>
 dart run bin/pool.dart <library> <litertlm-model> <cache-directory>
 dart run bin/probe.dart <library> <gguf-model> llamacpp-cpu
