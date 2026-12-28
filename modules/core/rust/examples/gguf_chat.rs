@@ -1,6 +1,6 @@
 // Copyright 2026 The Omnix Authors
 // SPDX-License-Identifier: Apache-2.0
-use omnix_core::{llamacpp::LlamaCppProvider, *};
+use omnix_core::{ConversationOptions, LocalModels};
 use std::{
     path::PathBuf,
     sync::{atomic::AtomicBool, Arc},
@@ -11,19 +11,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .nth(1)
             .ok_or("Provide an absolute trusted GGUF path")?,
     );
-    let mut registry = RuntimeRegistry::default();
-    registry.register(Box::new(LlamaCppProvider::new(2048)?))?;
-    let model = registry.load(
-        &ModelRequest {
-            format: probe_model_format(&path)?,
-            platform: TargetPlatform::Windows,
-            input_modalities: [InputModality::Text].into(),
-            thinking: false,
-            tools: false,
-            preferred_provider: None,
-        },
-        &path,
-    )?;
+    let model = LocalModels::default().load(&path, Default::default())?;
     let mut chat = model.start_conversation(ConversationOptions {
         thinking: false,
         system_prompt: None,

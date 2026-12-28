@@ -5,11 +5,9 @@
 #[path = "../../../agent/c-api/src/knowledge_agent.rs"]
 mod knowledge_agent;
 
-use omnix_core::litertlm::LiteRtLmProvider;
 use omnix_core::{
-    Conversation, ConversationOptions, CoreError, CoreMessage, InputModality, LoadedModel,
-    MessagePart, ModelFormat, ModelRequest, RuntimeProvider, RuntimeRegistry, SamplingOptions,
-    StreamOutcome,
+    Conversation, ConversationOptions, CoreError, CoreMessage, LoadedModel, LocalModelOptions,
+    LocalModels, MessagePart, SamplingOptions, StreamOutcome,
 };
 use std::ffi::{c_char, c_void, CStr, CString};
 use std::path::Path;
@@ -95,40 +93,18 @@ pub unsafe extern "C" fn omnix_model_open(
 ) -> *mut OmnixModel {
     result(unsafe { error.as_mut() }, null_mut(), || {
         let path = Path::new(unsafe { utf8(path)? });
-        let mut modalities = [InputModality::Text]
-            .into_iter()
-            .collect::<std::collections::BTreeSet<_>>();
-        if images {
-            modalities.insert(InputModality::Image);
-        }
-        if audio {
-            modalities.insert(InputModality::Audio);
-        }
-        let mut provider =
-            LiteRtLmProvider::from_bundled_with_modalities(context_tokens, modalities.clone())?;
-        if !cache_dir.is_null() {
-            provider = provider.with_cache_directory(Path::new(unsafe { utf8(cache_dir)? }))?;
-        }
-        let platform = provider
-            .descriptor()
-            .platforms
-            .iter()
-            .next()
-            .copied()
-            .ok_or(CoreError::NoCompatibleProvider)?;
-        let mut registry = RuntimeRegistry::default();
-        registry.register(Box::new(provider))?;
-        let model = registry.load(
-            &ModelRequest {
-                format: ModelFormat::LiteRtLm,
-                platform,
-                input_modalities: modalities,
-                thinking: false,
-                tools: false,
-                preferred_provider: None,
+        let options = LocalModelOptions {
+            context_tokens,
+            images,
+            audio,
+            cache_directory: if cache_dir.is_null() {
+                None
+            } else {
+                Some(Path::new(unsafe { utf8(cache_dir)? }).to_owned())
             },
-            path,
-        )?;
+            shared: false,
+        };
+        let model = LocalModels::default().load(path, options)?;
         Ok(Box::into_raw(Box::new(OmnixModel(model))))
     })
 }

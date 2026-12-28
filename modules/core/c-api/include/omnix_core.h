@@ -44,6 +44,9 @@ typedef bool (*OmnixKnowledgeCallback)(void *user, const uint8_t *query, size_t 
                                       const uint8_t **evidence, size_t *evidence_size);
 #endif
 
+/* Pass an absolute model path. The container header selects a compiled runtime.
+ * GGUF v3 requires the optional Windows llama.cpp build, NULL cache_dir and text only.
+ * A recognized header does not guarantee the model can be loaded. */
 OmnixModel *omnix_model_open(const char *path, const char *cache_dir, uint32_t context_tokens,
                             bool images, bool audio, char **error);
 void omnix_model_close(OmnixModel *model);

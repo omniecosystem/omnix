@@ -2,6 +2,24 @@
 
 Review baseline — [Flutter Edge AI at 61e8a6958](https://github.com/DenisovAV/flutter_edge_ai/tree/61e8a6958) and Omnix PR #20. The reference is a source of design lessons. Its platform matrix is evidence about that project alone.
 
+## Core as a meta-runtime
+
+An application opens a model, creates a conversation, streams a turn, can
+stop that turn and releases its handles. The model chooses the provider at
+load time. The loaded model and its conversations keep that provider for
+their lifetime. Never reroute an active conversation during cancellation.
+
+Keep this lifecycle in Rust. Native language bindings translate arguments,
+ownership, callbacks and errors. They do not choose a provider. Each provider
+maps Core operations to its runtime and reports unsupported capabilities
+explicitly. Cancellation is cooperative. A stop request and a confirmed
+cancelled outcome are separate events.
+
+A new inference runtime, including one developed in-house, should pass the
+same load, unsupported-input, streaming, cancellation and cleanup tests.
+Embedding-only models need their own operation contract. They need not
+implement a conversation to participate.
+
 ## Decisions
 
 Keep the short path through a single loadModel call. Separate five questions in the implementation.

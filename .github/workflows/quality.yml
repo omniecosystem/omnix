@@ -134,7 +134,7 @@ jobs:
           $deps = cargo tree --locked --manifest-path modules/core/c-api/Cargo.toml --edges normal --prefix none
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if ($deps -match '^omnix-agent\s') { throw 'Default Core C API depends on Agent' }
-          cargo check --locked --manifest-path modules/core/c-api/Cargo.toml
+          cargo test --locked --manifest-path modules/core/c-api/Cargo.toml --test routing
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo check --locked --manifest-path modules/agent/c-api/Cargo.toml
 

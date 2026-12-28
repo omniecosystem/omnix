@@ -14,6 +14,18 @@ from the same Cargo profile directory beside the host executable. Cargo verifies
 the runtime archive during the build. Supply an absolute path to a trusted,
 compatible `.litertlm` model at runtime. No model file is bundled.
 
+## Selecting a runtime
+
+The default build includes LiteRT-LM. For Windows x64, add `--features llamacpp`
+to include the GGUF v3 text provider as well. Use `--no-default-features --features llamacpp`
+for a GGUF-only build. The latter needs no LiteRT-LM DLLs.
+
+`omnix_model_open` uses the same Rust loader as the Dart SDK. It reads the
+container header even when a file has been renamed. A missing provider,
+unsupported input or invalid container fails at open. For GGUF pass a null
+cache directory and disable images and audio. Use the same conversation,
+streaming and cancellation functions with either provider.
+
 Open a model once, then open a conversation for each session. Pass the text,
 JPEG/PNG and PCM WAV parts in prompt order after enabling the corresponding
 encoders on the model. Follow up on the same conversation handle to retain
