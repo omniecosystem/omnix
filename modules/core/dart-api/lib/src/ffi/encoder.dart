@@ -3,46 +3,30 @@
 
 import 'dart:convert';
 import 'dart:ffi';
-import 'dart:io';
+
 import 'package:ffi/ffi.dart';
 
 import '../embedding_input.dart';
-import 'encoder.g.dart';
+import 'core.g.dart';
+import 'native_call.dart';
 
 /// Owned exclusively by the worker. No pointers cross an isolate boundary.
 final class Encoder {
   Encoder._(this._api, this._handle, this.profile, this.dimension);
 
-  final EncoderBindings _api;
+  final CoreBindings _api;
   final Pointer<OmnixEncoder> _handle;
   final String profile;
   final int dimension;
 
-  static String _take(EncoderBindings api, Pointer<Char> value) {
-    try {
-      return value.cast<Utf8>().toDartString();
-    } finally {
-      api.omnix_string_free(value);
-    }
-  }
-
-  static void _check(EncoderBindings api, Pointer<Pointer<Char>> error) {
-    final value = error.value;
-    if (value == nullptr) return;
-    final code = api.omnix_error_code(value);
-    final message = _take(api, value);
-    if (code == 1 || code == 2) throw ArgumentError(message);
-    throw StateError('Core error $code: $message');
-  }
-
   static Encoder open(String library, String model, bool multimodal) =>
       using((arena) {
-        if (!File(library).isAbsolute || model.contains('\x00')) {
+        if (model.contains('\x00')) {
           throw ArgumentError(
             'Expected an absolute library path and a valid model path.',
           );
         }
-        final api = EncoderBindings(DynamicLibrary.open(library));
+        final api = loadCore(library);
         final error = arena<Pointer<Char>>();
         final dimension = arena<Size>();
         final handle = api.omnix_encoder_open(
@@ -50,13 +34,13 @@ final class Encoder {
           multimodal,
           error,
         );
-        _check(api, error);
+        checkError(api, error);
         if (handle == nullptr) throw StateError('Encoder did not open.');
         try {
           final id = api.omnix_encoder_profile(handle, dimension, error);
-          _check(api, error);
+          checkError(api, error);
           if (id == nullptr) throw StateError('Missing encoder profile.');
-          return Encoder._(api, handle, _take(api, id), dimension.value);
+          return Encoder._(api, handle, takeString(api, id), dimension.value);
         } catch (_) {
           api.omnix_encoder_close(handle);
           rethrow;
@@ -100,7 +84,7 @@ final class Encoder {
           dimension,
           error,
         );
-        _check(_api, error);
+        checkError(_api, error);
         if (result != 0) throw StateError('Embedding failed.');
         return output.asTypedList(dimension).toList();
       });

@@ -180,6 +180,28 @@ pub unsafe extern "C" fn omnix_complete_transfer(
     cancel: *const OmnixCancellation,
     error: *mut *mut c_char,
 ) -> *mut c_char {
+    unsafe { complete(root, id, cancel, error, false) }
+}
+
+/// # Safety
+/// Same lifetimes as omnix_complete_transfer. Free the JSON with omnix_string_free.
+#[no_mangle]
+pub unsafe extern "C" fn omnix_complete_transfer_record(
+    root: *const c_char,
+    id: *const c_char,
+    cancel: *const OmnixCancellation,
+    error: *mut *mut c_char,
+) -> *mut c_char {
+    unsafe { complete(root, id, cancel, error, true) }
+}
+
+unsafe fn complete(
+    root: *const c_char,
+    id: *const c_char,
+    cancel: *const OmnixCancellation,
+    error: *mut *mut c_char,
+    record: bool,
+) -> *mut c_char {
     result(unsafe { error.as_mut() }, null_mut(), || {
         let cancel = unsafe { cancel.as_ref() }.ok_or(CoreError::InvalidRequest)?;
         let model = store::complete_transfer(
@@ -188,6 +210,29 @@ pub unsafe extern "C" fn omnix_complete_transfer(
             &cancel.0,
         )
         .map_err(CoreError::BackendFailure)?;
-        owned(model.path)
+        if record {
+            owned(serde_json::to_string(&model).map_err(|_| CoreError::InvalidRequest)?)
+        } else {
+            owned(model.path)
+        }
+    })
+}
+
+/// # Safety
+/// Supply borrowed UTF-8 strings and a writable or null error slot.
+#[no_mangle]
+pub unsafe extern "C" fn omnix_validate_installation(
+    root: *const c_char,
+    document: *const c_char,
+    error: *mut *mut c_char,
+) -> i32 {
+    result(unsafe { error.as_mut() }, -1, || {
+        if !Path::new(unsafe { utf8(root)? }).is_absolute() {
+            return Err(CoreError::InvalidModelPath);
+        }
+        spec(unsafe { utf8(document)? })?
+            .validate()
+            .map_err(|_| CoreError::InvalidRequest)?;
+        Ok(0)
     })
 }

@@ -70,6 +70,11 @@ char *omnix_pending_transfers(const char *root, const char *host, char **error);
 /* After the writer closes the file, verify and publish it. Returns the final path. */
 char *omnix_complete_transfer(const char *root, const char *id, const OmnixCancellation *cancel,
                               char **error);
+/* Same activation, returning the persisted {spec, path} JSON instead of just the path. */
+char *omnix_complete_transfer_record(const char *root, const char *id, const OmnixCancellation *cancel,
+                                     char **error);
+/* Check root and artifact metadata without I/O. Returns 0 on success, -1 on error. */
+int32_t omnix_validate_installation(const char *root, const char *spec, char **error);
 /* JSON array of {spec, path} records. */
 char *omnix_list_models(const char *root, char **error);
 /* Release model handles first. Returns JSON null for a managed copy, or a JSON

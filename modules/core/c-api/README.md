@@ -76,13 +76,19 @@ from a trusted manifest.
 Release output strings with `omnix_string_free`. The caller owns the store
 and coordinates access. No generation call initiates a download.
 
+Call `omnix_validate_installation` to check the absolute root and model
+specification before starting a worker. File integrity is checked during
+installation.
+
 Use `omnix_adopt_model` to register an immutable file in place. The host
 retains ownership. To schedule a transfer with the OS, call
 `omnix_reserve_transfer`, write only to the returned staging path and close
 the writer. After a restart, recover reservations with
 `omnix_pending_transfers` and the same scheduler label. Call
 `omnix_complete_transfer` with the reservation ID to verify and activate.
-An incomplete file stays pending. Labels filter listings within a trusted
+For the complete installed record as JSON instead of just the path, use
+`omnix_complete_transfer_record` in its place. Free either result with
+`omnix_string_free`. An incomplete file stays pending. Labels filter listings within a trusted
 store. Keep separate trust domains in separate roots.
 
 ## Optional embeddings

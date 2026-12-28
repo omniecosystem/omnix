@@ -4,6 +4,8 @@
 import 'dart:async';
 import 'dart:convert';
 import '../model_installation_types.dart';
+import 'installation_job.dart';
+import 'ffi/installer_stub.dart' if (dart.library.ffi) 'ffi/installer.dart';
 import 'rust/api/installation.dart' as native;
 import 'rust_initialization.dart';
 
@@ -16,12 +18,15 @@ import 'rust_initialization.dart';
 final class OmnixModelInstaller {
   OmnixModelInstaller({required this.root});
   final String root;
+  static const _library = String.fromEnvironment('OMNIX_CORE_FFI_LIBRARY');
+  late final _ffi = _library.isEmpty ? null : FfiInstaller(_library, root);
 
   /// Reserves a durable destination without starting a transfer.
   ///
   /// The host adapter writes to the returned path, or moves its completed file
   /// there on the same filesystem. Platform scheduling stays outside this API.
   Future<OmnixTransferReservation> reserveTransfer(OmnixModelSpec spec) async {
+    if (_ffi case final ffi?) return ffi.reserveTransfer(spec);
     await ensureRustInitialized();
     return OmnixTransferReservation.fromJson(
       jsonDecode(
@@ -36,6 +41,7 @@ final class OmnixModelInstaller {
 
   /// Recovers reservations, not the platform adapter's task handles.
   Future<List<OmnixTransferReservation>> pendingTransfers() async {
+    if (_ffi case final ffi?) return ffi.pendingTransfers();
     await ensureRustInitialized();
     final records =
         jsonDecode(await native.modelTransferPending(root: root))
@@ -56,6 +62,7 @@ final class OmnixModelInstaller {
   /// not idempotent; inspect [installed] after an uncertain completion result.
   /// Hashing runs on the native bridge worker, not the Dart UI isolate.
   Future<OmnixInstalledModel> completeTransfer(String id) async {
+    if (_ffi case final ffi?) return ffi.completeTransfer(id);
     await ensureRustInitialized();
     return OmnixInstalledModel.fromJson(
       jsonDecode(await native.modelTransferComplete(root: root, id: id))
@@ -64,6 +71,7 @@ final class OmnixModelInstaller {
   }
 
   Future<List<OmnixInstalledModel>> installed() async {
+    if (_ffi case final ffi?) return ffi.installed();
     await ensureRustInitialized();
     final records =
         jsonDecode(await native.modelInstallList(root: root)) as List<dynamic>;
@@ -81,6 +89,7 @@ final class OmnixModelInstaller {
   /// path remains host-owned and is not deleted. The host decides separately
   /// whether an explicit user removal should delete that file.
   Future<String?> remove(OmnixModelSpec spec) async {
+    if (_ffi case final ffi?) return ffi.remove(spec);
     await ensureRustInitialized();
     return native.modelInstallRemove(
       root: root,
@@ -97,6 +106,7 @@ final class OmnixModelInstaller {
     required OmnixModelSpec spec,
     required String path,
   }) async {
+    if (_ffi case final ffi?) return ffi.adoptFile(spec, path);
     await ensureRustInitialized();
     return OmnixInstalledModel.fromJson(
       jsonDecode(
@@ -120,6 +130,11 @@ final class OmnixModelInstaller {
     bool network = true,
     String? token,
   }) async {
+    if (_ffi case final ffi?) {
+      return OmnixModelInstallation._(
+        ffi.install(spec, source, network, token),
+      );
+    }
     await ensureRustInitialized();
     final id = await native.modelInstallStart(
       root: root,
@@ -128,18 +143,18 @@ final class OmnixModelInstaller {
       network: network,
       token: token,
     );
-    return OmnixModelInstallation._(id);
+    return OmnixModelInstallation._(_BridgeJob(id));
   }
 }
 
 /// Owns one native acquisition job until completion and registry release.
 final class OmnixModelInstallation {
-  OmnixModelInstallation._(this._id);
-  final String _id;
+  OmnixModelInstallation._(this._job);
+  final InstallationJob _job;
   bool _consumed = false;
 
   /// Requests cancellation without waiting for the next progress update.
-  Future<void> cancel() => native.modelInstallCancel(id: _id);
+  Future<void> cancel() => _job.cancel();
 
   /// Delivers progress and releases the job after its terminal snapshot.
   ///
@@ -153,7 +168,7 @@ final class OmnixModelInstallation {
     var terminal = false;
     try {
       while (true) {
-        final update = await _status();
+        final update = await _job.status();
         terminal = update.terminal;
         yield update;
         if (terminal) break;
@@ -162,15 +177,24 @@ final class OmnixModelInstallation {
     } finally {
       if (!terminal) {
         await cancel();
-        while (!(await _status()).terminal) {
+        while (!(await _job.status()).terminal) {
           await Future<void>.delayed(const Duration(milliseconds: 100));
         }
       }
-      await native.modelInstallRelease(id: _id);
+      await _job.release();
     }
   }
+}
 
-  Future<OmnixInstallationProgress> _status() async =>
+final class _BridgeJob implements InstallationJob {
+  _BridgeJob(this._id);
+  final String _id;
+  @override
+  Future<void> cancel() => native.modelInstallCancel(id: _id);
+  @override
+  Future<void> release() => native.modelInstallRelease(id: _id);
+  @override
+  Future<OmnixInstallationProgress> status() async =>
       OmnixInstallationProgress.fromJson(
         jsonDecode(await native.modelInstallStatus(id: _id))
             as Map<String, dynamic>,

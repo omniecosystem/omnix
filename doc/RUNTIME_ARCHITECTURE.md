@@ -26,8 +26,8 @@ implement a conversation to participate.
 
 - The [installation probe](../modules/core/c-api/tests/dart/bin/install.dart)
   covers verified import, optional HTTPS, adoption, inventory and external
-  scheduler handoff. The Dart wrapper must still map worker progress and
-  cancellation to its existing async API. Real OS background jobs need
+  scheduler handoff. The opt-in Dart installer forwards progress and
+  cancellation through the existing single-use stream. Real OS background jobs need
   device tests across process restarts.
 - The [embedding probe](../modules/core/c-api/tests/dart/bin/embedding.dart)
   exercises EmbeddingGemma 2 text on Windows x64 CPU. Qualify media bundles
@@ -36,11 +36,28 @@ implement a conversation to participate.
   Preserve operation-specific diagnostics. Installer failures still use a
   common backend category until Rust exposes typed installer errors.
 
+### Qualifying the Dart installer
+
+Build a trusted local Core C library with `model-installation`. From
+`modules/core/dart-api` after `dart pub get`, run the public API tests
+against the staged library. Leave out the network flag for offline tests.
+
+```powershell
+dart --packages=.dart_tool/package_config.json -DOMNIX_CORE_FFI_LIBRARY=C:/staged/omnix_core_c.dll -DOMNIX_TEST_NETWORK=true test/ffi_installation_test.dart
+```
+
+With an unoptimized native build, add `-DOMNIX_TEST_SLOW_IMPORT=true`
+to exercise cancellation during a 128 MiB import. The probe needs a
+transfer longer than the 200 ms polling interval. Workers retain one
+progress snapshot per job. Each host isolate allows 32 concurrent jobs.
+Cancelling a subscription waits for native cleanup. A fresh installer
+can recover pending reservations in the same store.
+
 ### Qualifying the Dart encoder
 
 The public `OmnixEmbeddingModel` API can exercise the direct ABI in a
 maintainer build. The default path still uses FRB. The compile-time override
-applies only to EmbeddingGemma 2. It must point to a trusted local Core
+selects the installer and EmbeddingGemma 2. It must point to a trusted local Core
 library built with `litertlm-embedding-engine` and its runtime dependencies.
 Keep machine paths out of published build settings.
 
