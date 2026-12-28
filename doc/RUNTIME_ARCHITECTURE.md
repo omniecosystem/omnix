@@ -36,6 +36,29 @@ implement a conversation to participate.
   Preserve operation-specific diagnostics. Installer failures still use a
   common backend category until Rust exposes typed installer errors.
 
+### Qualifying the Dart encoder
+
+The public `OmnixEmbeddingModel` API can exercise the direct ABI in a
+maintainer build. The default path still uses FRB. The compile-time override
+applies only to EmbeddingGemma 2. It must point to a trusted local Core
+library built with `litertlm-embedding-engine` and its runtime dependencies.
+Keep machine paths out of published build settings.
+
+From `modules/core/dart-api` on Windows, after `dart pub get`, set
+`OMNIX_EMBEDDING_MODEL` to an absolute text bundle path and run the following
+against a locally staged DLL. This exercises the package API separately
+from the Native Assets hook.
+
+```powershell
+dart --packages=.dart_tool/package_config.json -DOMNIX_CORE_FFI_LIBRARY=C:/staged/omnix_core_c.dll test/ffi_embedding_test.dart
+```
+
+The [worker](../modules/core/dart-api/lib/src/ffi/encoder_worker.dart) keeps
+the native handle on one isolate. The model serializes requests, drains
+accepted work before close and rejects subsequent calls. Before release,
+replace the override with verified asset resolution and qualify the legacy
+tokenizer and media paths.
+
 ## Changing models in an application
 
 A host may keep one visible thread while switching models. Finish or stop

@@ -18,6 +18,27 @@ On Windows, look for build assets in `%LOCALAPPDATA%/omnix/native` or
 their selected libraries and do not depend on this cache after deployment.
 Model weights and user data are separate.
 
+## Naming future release assets
+
+Use separate names for the build package, the downloadable asset and the
+library loaded by the OS. Cargo builds the Rust package `omnix-core` and
+its separate ABI adapter `omnix-core-c` in the same dependency graph.
+Keep that distinction in Cargo. Dart applications import `omnix_core`.
+
+For a future manifest revision, use `omnix-<module>-<variant>-<target>.<ext>`
+for release assets. Include only dimensions that distinguish actual builds.
+The release tag already specifies the version. Examples for Storage are
+`omnix-storage-qdrant-android-arm64.so` and
+`omnix-storage-sqlite-windows-x64.dll`. These contain Omnix APIs. Keep
+upstream runtime names on unmodified third-party binaries. For multi-file
+archives, preserve the dependencies' required filenames inside the archive.
+
+Store the download name and loader filename separately in the manifest.
+Keep the loader name stable for existing clients and native dependencies.
+Never rename existing published assets in place. Migrate the producer,
+checksums, Dart hook and verification fixtures in one release. Verify old
+package downloads and an empty-cache installation of the new package.
+
 ## Consumer contract
 
 Each package works independently. Dart owns the public language API, Rust
