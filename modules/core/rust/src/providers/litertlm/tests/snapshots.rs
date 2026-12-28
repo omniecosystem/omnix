@@ -621,6 +621,10 @@ fn reconfiguration_validates_before_mutation_and_preserves_tool_history() {
 fn real_model_live_settings_preserve_completed_context() {
     let path = std::env::var("OMNIX_RECONFIGURATION_MODEL").expect("provide an existing model");
     let provider = LiteRtLmProvider::from_bundled(4096).unwrap();
+    let provider = match std::env::var_os("OMNIX_RECONFIGURATION_CACHE") {
+        Some(cache) => provider.with_cache_directory(Path::new(&cache)).unwrap(),
+        None => provider,
+    };
     let request = ModelRequest {
         format: ModelFormat::LiteRtLm,
         platform: current_platform().unwrap(),
