@@ -37,8 +37,8 @@ mod generated;
 #[path = "../build_support/native_staging.rs"]
 mod native_staging_tests;
 
-#[cfg(not(any(feature = "litertlm", feature = "llamacpp")))]
-compile_error!("Omnix Core requires an explicit runtime feature: litertlm and/or llamacpp");
+#[cfg(not(any(feature = "litertlm", feature = "llamacpp", feature = "host-provider")))]
+compile_error!("Omnix Core requires a provider feature: litertlm, llamacpp or host-provider");
 
 #[cfg(all(feature = "litertlm", not(target_arch = "wasm32")))]
 mod bundled_runtime;

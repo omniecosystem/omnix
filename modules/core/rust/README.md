@@ -43,11 +43,11 @@ for a recognized format with `RuntimeRegistry`.
 
 ## Choose runtime features
 
-No runtime is selected by default. Enable `litertlm`, `llamacpp` or both.
-Building without either feature fails explicitly.
+Choose at least one provider feature explicitly. No runtime is selected by default.
 
 | Feature | Purpose |
 | --- | --- |
+| `host-provider` | Supply a Rust provider through `RuntimeRegistry` without requiring a built-in engine |
 | `litertlm` | LiteRT-LM conversations, media input, tools and history |
 | `llamacpp` | llama.cpp GGUF text inference and history |
 | `model-installation` | Verified imports, HTTPS downloads and host-managed transfer registration |
@@ -58,6 +58,18 @@ Features include their required dependencies; actual input modalities and
 accelerators also depend on the model and runtime distribution. The current
 llama.cpp adapter does not implement media or tool conversations. Inspect
 provider capabilities before selecting a model.
+
+### Supply your own Rust provider
+
+Use `cargo add omnix-core --no-default-features --features host-provider`
+with a version that includes this feature. Implement `RuntimeProvider` and
+`LoadedModel`, then register the provider on your own `RuntimeRegistry`.
+See [the registration test](tests/custom_provider.rs) for an existing
+format. This test uses a stub model and performs no inference.
+
+The host-only build omits `LocalModels`, which configures built-in engines.
+This feature does not add a dynamic plugin loader or custom file formats.
+Cargo features are additive. Another dependency can still enable an engine.
 
 ## Build and run
 

@@ -5,9 +5,15 @@
 
 use super::*;
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    any(feature = "litertlm", feature = "llamacpp")
+))]
 mod local;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    any(feature = "litertlm", feature = "llamacpp")
+))]
 pub use local::{LocalModelOptions, LocalModels};
 
 /// A provider is eligible only when it satisfies every requested capability.

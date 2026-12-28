@@ -35,6 +35,7 @@ features = ["litertlm", "model-installation"]
 
 [features]
 default = []
+host-provider = []
 history = ["dep:serde_json", "dep:base64"]
 model-installation = ["dep:reqwest", "dep:sha2", "dep:serde_json", "dep:tokio", "dep:rustls", "dep:webpki-roots"]
 tools = ["dep:serde_json"]

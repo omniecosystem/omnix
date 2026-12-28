@@ -3,7 +3,10 @@
 
 //! Text chat using the model header and bundled CPU runtime.
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    any(feature = "litertlm", feature = "llamacpp")
+))]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     use omnix_core::{ConversationOptions, LocalModels};
     use std::path::Path;
@@ -30,7 +33,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(not(all(
+    not(target_arch = "wasm32"),
+    any(feature = "litertlm", feature = "llamacpp")
+)))]
 fn main() {
-    eprintln!("This example requires a native runtime.");
+    eprintln!("This example requires a built-in native runtime.");
 }
