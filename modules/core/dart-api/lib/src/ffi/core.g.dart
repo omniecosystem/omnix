@@ -415,6 +415,218 @@ class CoreBindings {
         )
       >();
 
+  ffi.Pointer<OmnixModel> omnix_model_open(
+    ffi.Pointer<ffi.Char> path,
+    ffi.Pointer<ffi.Char> cache_dir,
+    int context_tokens,
+    bool images,
+    bool audio,
+    ffi.Pointer<ffi.Pointer<ffi.Char>> error,
+  ) {
+    return _omnix_model_open(
+      path,
+      cache_dir,
+      context_tokens,
+      images,
+      audio,
+      error,
+    );
+  }
+
+  late final _omnix_model_openPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<OmnixModel> Function(
+            ffi.Pointer<ffi.Char>,
+            ffi.Pointer<ffi.Char>,
+            ffi.Uint32,
+            ffi.Bool,
+            ffi.Bool,
+            ffi.Pointer<ffi.Pointer<ffi.Char>>,
+          )
+        >
+      >('omnix_model_open');
+  late final _omnix_model_open = _omnix_model_openPtr
+      .asFunction<
+        ffi.Pointer<OmnixModel> Function(
+          ffi.Pointer<ffi.Char>,
+          ffi.Pointer<ffi.Char>,
+          int,
+          bool,
+          bool,
+          ffi.Pointer<ffi.Pointer<ffi.Char>>,
+        )
+      >();
+
+  ffi.Pointer<OmnixModelPool> omnix_model_pool_new() {
+    return _omnix_model_pool_new();
+  }
+
+  late final _omnix_model_pool_newPtr =
+      _lookup<ffi.NativeFunction<ffi.Pointer<OmnixModelPool> Function()>>(
+        'omnix_model_pool_new',
+      );
+  late final _omnix_model_pool_new = _omnix_model_pool_newPtr
+      .asFunction<ffi.Pointer<OmnixModelPool> Function()>();
+
+  ffi.Pointer<OmnixModel> omnix_model_pool_open(
+    ffi.Pointer<OmnixModelPool> pool,
+    ffi.Pointer<ffi.Char> path,
+    ffi.Pointer<ffi.Char> cache_dir,
+    int context_tokens,
+    bool images,
+    bool audio,
+    ffi.Pointer<ffi.Pointer<ffi.Char>> error,
+  ) {
+    return _omnix_model_pool_open(
+      pool,
+      path,
+      cache_dir,
+      context_tokens,
+      images,
+      audio,
+      error,
+    );
+  }
+
+  late final _omnix_model_pool_openPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<OmnixModel> Function(
+            ffi.Pointer<OmnixModelPool>,
+            ffi.Pointer<ffi.Char>,
+            ffi.Pointer<ffi.Char>,
+            ffi.Uint32,
+            ffi.Bool,
+            ffi.Bool,
+            ffi.Pointer<ffi.Pointer<ffi.Char>>,
+          )
+        >
+      >('omnix_model_pool_open');
+  late final _omnix_model_pool_open = _omnix_model_pool_openPtr
+      .asFunction<
+        ffi.Pointer<OmnixModel> Function(
+          ffi.Pointer<OmnixModelPool>,
+          ffi.Pointer<ffi.Char>,
+          ffi.Pointer<ffi.Char>,
+          int,
+          bool,
+          bool,
+          ffi.Pointer<ffi.Pointer<ffi.Char>>,
+        )
+      >();
+
+  int omnix_model_pool_count(
+    ffi.Pointer<OmnixModelPool> pool,
+    ffi.Pointer<ffi.Pointer<ffi.Char>> error,
+  ) {
+    return _omnix_model_pool_count(pool, error);
+  }
+
+  late final _omnix_model_pool_countPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Size Function(
+            ffi.Pointer<OmnixModelPool>,
+            ffi.Pointer<ffi.Pointer<ffi.Char>>,
+          )
+        >
+      >('omnix_model_pool_count');
+  late final _omnix_model_pool_count = _omnix_model_pool_countPtr
+      .asFunction<
+        int Function(
+          ffi.Pointer<OmnixModelPool>,
+          ffi.Pointer<ffi.Pointer<ffi.Char>>,
+        )
+      >();
+
+  void omnix_model_pool_close(ffi.Pointer<OmnixModelPool> pool) {
+    return _omnix_model_pool_close(pool);
+  }
+
+  late final _omnix_model_pool_closePtr =
+      _lookup<
+        ffi.NativeFunction<ffi.Void Function(ffi.Pointer<OmnixModelPool>)>
+      >('omnix_model_pool_close');
+  late final _omnix_model_pool_close = _omnix_model_pool_closePtr
+      .asFunction<void Function(ffi.Pointer<OmnixModelPool>)>();
+
+  ffi.Pointer<ffi.Char> omnix_model_provider_id(
+    ffi.Pointer<OmnixModel> model,
+    ffi.Pointer<ffi.Pointer<ffi.Char>> error,
+  ) {
+    return _omnix_model_provider_id(model, error);
+  }
+
+  late final _omnix_model_provider_idPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<ffi.Char> Function(
+            ffi.Pointer<OmnixModel>,
+            ffi.Pointer<ffi.Pointer<ffi.Char>>,
+          )
+        >
+      >('omnix_model_provider_id');
+  late final _omnix_model_provider_id = _omnix_model_provider_idPtr
+      .asFunction<
+        ffi.Pointer<ffi.Char> Function(
+          ffi.Pointer<OmnixModel>,
+          ffi.Pointer<ffi.Pointer<ffi.Char>>,
+        )
+      >();
+
+  void omnix_model_close(ffi.Pointer<OmnixModel> model) {
+    return _omnix_model_close(model);
+  }
+
+  late final _omnix_model_closePtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<OmnixModel>)>>(
+        'omnix_model_close',
+      );
+  late final _omnix_model_close = _omnix_model_closePtr
+      .asFunction<void Function(ffi.Pointer<OmnixModel>)>();
+
+  ffi.Pointer<OmnixConversation> omnix_conversation_open(
+    ffi.Pointer<OmnixModel> model,
+    ffi.Pointer<ffi.Char> system_prompt,
+    int output_tokens,
+    ffi.Pointer<ffi.Pointer<ffi.Char>> error,
+  ) {
+    return _omnix_conversation_open(model, system_prompt, output_tokens, error);
+  }
+
+  late final _omnix_conversation_openPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<OmnixConversation> Function(
+            ffi.Pointer<OmnixModel>,
+            ffi.Pointer<ffi.Char>,
+            ffi.Uint32,
+            ffi.Pointer<ffi.Pointer<ffi.Char>>,
+          )
+        >
+      >('omnix_conversation_open');
+  late final _omnix_conversation_open = _omnix_conversation_openPtr
+      .asFunction<
+        ffi.Pointer<OmnixConversation> Function(
+          ffi.Pointer<OmnixModel>,
+          ffi.Pointer<ffi.Char>,
+          int,
+          ffi.Pointer<ffi.Pointer<ffi.Char>>,
+        )
+      >();
+
+  void omnix_conversation_close(ffi.Pointer<OmnixConversation> conversation) {
+    return _omnix_conversation_close(conversation);
+  }
+
+  late final _omnix_conversation_closePtr =
+      _lookup<
+        ffi.NativeFunction<ffi.Void Function(ffi.Pointer<OmnixConversation>)>
+      >('omnix_conversation_close');
+  late final _omnix_conversation_close = _omnix_conversation_closePtr
+      .asFunction<void Function(ffi.Pointer<OmnixConversation>)>();
+
   ffi.Pointer<OmnixCancellation> omnix_cancellation_new() {
     return _omnix_cancellation_new();
   }
@@ -470,6 +682,12 @@ class CoreBindings {
   late final _omnix_string_free = _omnix_string_freePtr
       .asFunction<void Function(ffi.Pointer<ffi.Char>)>();
 }
+
+final class OmnixModel extends ffi.Opaque {}
+
+final class OmnixModelPool extends ffi.Opaque {}
+
+final class OmnixConversation extends ffi.Opaque {}
 
 final class OmnixCancellation extends ffi.Opaque {}
 

@@ -22,6 +22,37 @@ same load, unsupported-input, streaming, cancellation and cleanup tests.
 Embedding-only models need their own operation contract. They need not
 implement a conversation to participate.
 
+### What gets compiled
+
+The [Rust crate](../modules/core/rust/Cargo.toml) owns routing and the
+provider adapters. The [C library](../modules/core/c-api/Cargo.toml) forwards
+Cargo features to that crate. Its default enables LiteRT-LM. Adding
+`--features llamacpp` keeps that default and builds both adapters.
+Use `--no-default-features --features llamacpp` for llama.cpp alone.
+
+On Windows, [build.rs](../modules/core/rust/build.rs) builds the vendored
+llama.cpp and ggml static libraries. They link into `omnix_core_c.dll`.
+LiteRT-LM uses separate native runtime files. Model weights stay outside
+both. At open time the container header selects a compiled provider.
+A missing provider requires a compatible build.
+
+### Qualifying Dart model ownership
+
+The [model worker tests](../modules/core/dart-api/test/ffi_model_worker_test.dart)
+exercise an internal C ABI adapter. Each worker owns a separate pool.
+Compatible shared opens get independent handles. A live conversation
+retains its engine after its model handles close. This worker serializes
+operations and does not yet replace the public conversation transport.
+
+Set `OMNIX_GGUF_MODEL` and `OMNIX_LITERT_MODEL` to absolute paths to
+trusted local text models, and optionally set `OMNIX_TEST_CACHE` to an
+existing cache directory. From `modules/core/dart-api` run against a
+dual-provider Windows build with its LiteRT-LM dependencies.
+
+```powershell
+dart --packages=.dart_tool/package_config.json -DOMNIX_CORE_FFI_LIBRARY=C:/staged/omnix_core_c.dll test/ffi_model_worker_test.dart
+```
+
 ### Optional C features and remaining Dart parity
 
 - The [installation probe](../modules/core/c-api/tests/dart/bin/install.dart)
