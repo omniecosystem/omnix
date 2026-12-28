@@ -15,9 +15,9 @@ from stage_dart import APPLE_TARGETS, ROOT, copy_verified
 
 STORAGE = ROOT / "modules/storage"
 SDK = STORAGE / "dart-api"
-BINDINGS = STORAGE / "c-api/bindings/dart/lib"
-TEMPLATE = Path(__file__).with_name("storage_ffi")
+
 LIBRARIES = {
+    "linux-x64": "libomnix_storage_c.so",
     "windows-x64": "omnix_storage_c.dll",
     "android-arm64": "libomnix_storage_c.so",
     **dict.fromkeys(APPLE_TARGETS, "libomnix_storage_c.dylib"),
@@ -30,11 +30,14 @@ def digest(file):
 
 
 def build(target, output, engine):
-    triple = TRIPLES[target]
-    channel = tomllib.loads((SDK / "rust/rust-toolchain.toml").read_text())["toolchain"]["channel"]
-    env = environment(target)
+    triple = "x86_64-unknown-linux-gnu" if target == "linux-x64" else TRIPLES[target]
+    channel = tomllib.loads((STORAGE / "c-api/rust-toolchain.toml").read_text())["toolchain"]["channel"]
+    env = os.environ.copy() if target == "linux-x64" else environment(target)
     env["CARGO_PROFILE_RELEASE_STRIP"] = "symbols"
-    if engine == "sqlite":
+    if target == "linux-x64":
+        # Linux only hosts the ABI tests. Reuse dependencies across engines.
+        env["CARGO_PROFILE_RELEASE_OPT_LEVEL"] = "0"
+    elif engine == "sqlite":
         env.update(CARGO_PROFILE_RELEASE_LTO="thin", CARGO_PROFILE_RELEASE_CODEGEN_UNITS="1")
     else:
         # Keep preview builds practical on memory-constrained runners.
@@ -63,7 +66,15 @@ def stage(inputs, output, asset_base=None):
     if output.exists() or output.is_relative_to(ROOT):
         raise ValueError("Choose a fresh output outside the checkout")
     sdk = output / "omnix_storage"
-    assets = output / "assets"
+    paths = subprocess.check_output(["git", "ls-files", "-z", "."], cwd=SDK).decode()
+    for name in filter(None, paths.split("\0")):
+        destination = sdk / name
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(SDK / name, destination)
+    write_assets(inputs, sdk / "native", output / "assets", asset_base)
+
+
+def write_assets(inputs, native, assets, asset_base=None):
     hashes = {}
     for target, name in LIBRARIES.items():
         for engine in ("sqlite", "qdrant"):
@@ -77,34 +88,23 @@ def stage(inputs, output, asset_base=None):
             hashes[f"{target}/{engine}-c"] = pin
     if not hashes:
         raise ValueError("No Storage libraries supplied")
-    shutil.copytree(TEMPLATE, sdk, ignore=shutil.ignore_patterns(".dart_tool", "pubspec.lock"))
-    shutil.copyfile(ROOT / "LICENSE", sdk / "LICENSE")
-    for name in ("snapshots.dart", "graph.dart"):
-        shutil.copyfile(SDK / "lib" / name, sdk / "lib" / name)
-    for name in ("conversation_snapshot_store", "storage_contract", "sqlite_contract", "sqlite_database", "sqlite_statement", "sqlite_values",
-                 "sqlite_codec", "graph", "graph_index", "vector_store", "vector_contract"):
-        shutil.copyfile(SDK / f"lib/src/{name}.dart", sdk / f"lib/src/{name}.dart")
-    (sdk / "tool/src").mkdir(parents=True, exist_ok=True)
-    for helper in ("bridge_target.dart", "component_selection.dart", "native_asset.dart"):
-        shutil.copyfile(SDK / "tool/src" / helper, sdk / "tool/src" / helper)
-    for name in ("snapshot_store.dart", "sqlite_worker.dart", "src/sqlite_connection.dart", "src/storage.g.dart",
-                 "src/bundled.g.dart", "src/vector.g.dart", "src/vector_connection.dart",
-                 "src/storage_worker.dart", "src/native_connection.dart"):
-        shutil.copyfile(BINDINGS / name, sdk / "lib" / name)
     manifest = dict(schema=1, asset_base=asset_base, sha256=hashes)
-    (sdk / "native").mkdir()
-    (sdk / "native/manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf8")
+    native.mkdir(parents=True, exist_ok=True)
+    (native / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf8")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=[*LIBRARIES, "stage"])
+    parser.add_argument("action", choices=[*LIBRARIES, "stage", "local"])
     parser.add_argument("inputs", type=Path)
     parser.add_argument("--engine", choices=("sqlite", "qdrant"), default="sqlite")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--asset-base", help="HTTPS directory containing the staged assets")
     args = parser.parse_args()
-    if args.action == "stage":
+    if args.action == "local":
+        native = SDK / ".dart_tool/omnix"
+        write_assets(args.inputs.resolve(), native, native / "assets")
+    elif args.action == "stage":
         if not args.output:
             parser.error("stage requires --output")
         stage(args.inputs.resolve(), args.output.resolve(), args.asset_base)

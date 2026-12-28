@@ -4,13 +4,10 @@ import 'package:omnix_storage/omnix_storage.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
-import 'native_test_support.dart';
-
 void main() {
   test(
     'native SQLite rolls back and reopens a parameterized backup',
     () async {
-      await loadTestBridge();
       final dir = await Directory.systemTemp.createTemp('storage-native-');
       addTearDown(() => dir.delete(recursive: true));
       final db = OmnixSqliteDatabase(path: p.join(dir.path, 'app.db'));

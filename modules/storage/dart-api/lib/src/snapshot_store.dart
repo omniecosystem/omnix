@@ -3,7 +3,7 @@ import 'dart:ffi';
 
 import 'package:ffi/ffi.dart';
 
-import 'src/storage.g.dart';
+import 'sqlite.g.dart';
 
 /// Native snapshot diagnostics, distinct from worker lifecycle failures.
 final class SnapshotFailure extends StateError {
@@ -12,21 +12,16 @@ final class SnapshotFailure extends StateError {
 
 /// Synchronous C callbacks. Use a worker isolate in a UI application.
 final class SnapshotStore {
-  SnapshotStore._(this._api, this._handle);
+  SnapshotStore._(this._handle);
 
-  final StorageApi _api;
   Pointer<OmnixStorage> _handle;
 
-  static SnapshotStore open(DynamicLibrary library, String path) {
-    return fromApi(StorageApi(library), path);
-  }
-
-  static SnapshotStore fromApi(StorageApi api, String path) {
+  static SnapshotStore open(String path) {
     return using((arena) {
       final error = arena<Pointer<Char>>();
-      final handle = api.omnix_storage_open(_input(path, arena), error);
-      if (handle == nullptr) _fail(api, error.value);
-      return SnapshotStore._(api, handle);
+      final handle = omnix_storage_open(_input(path, arena), error);
+      if (handle == nullptr) _fail(error.value);
+      return SnapshotStore._(handle);
     });
   }
 
@@ -35,12 +30,12 @@ final class SnapshotStore {
     return value.toNativeUtf8(allocator: arena).cast();
   }
 
-  static Never _fail(StorageApi api, Pointer<Char> message) {
+  static Never _fail(Pointer<Char> message) {
     if (message == nullptr) throw StateError('Missing Storage error');
     try {
       throw SnapshotFailure(message.cast<Utf8>().toDartString());
     } finally {
-      api.omnix_storage_error_free(message);
+      omnix_storage_error_free(message);
     }
   }
 
@@ -49,7 +44,7 @@ final class SnapshotStore {
     return using((arena) {
       final error = arena<Pointer<Char>>();
       final status = operation(arena, error);
-      if (status != 0 && status != 1) _fail(_api, error.value);
+      if (status != 0 && status != 1) _fail(error.value);
       return status;
     });
   }
@@ -57,14 +52,13 @@ final class SnapshotStore {
   void write(String snapshot) {
     _call(
       (arena, error) =>
-          _api.omnix_storage_write(_handle, _input(snapshot, arena), error),
+          omnix_storage_write(_handle, _input(snapshot, arena), error),
     );
   }
 
   void delete(String id) {
     _call(
-      (arena, error) =>
-          _api.omnix_storage_delete(_handle, _input(id, arena), error),
+      (arena, error) => omnix_storage_delete(_handle, _input(id, arena), error),
     );
   }
 
@@ -83,13 +77,13 @@ final class SnapshotStore {
     try {
       final status = _call(
         (arena, error) => id == null
-            ? _api.omnix_storage_records(
+            ? omnix_storage_records(
                 _handle,
                 visit.nativeFunction,
                 nullptr,
                 error,
               )
-            : _api.omnix_storage_read(
+            : omnix_storage_read(
                 _handle,
                 _input(id, arena),
                 visit.nativeFunction,
@@ -108,7 +102,7 @@ final class SnapshotStore {
     _call((_, error) {
       final handle = _handle;
       _handle = nullptr; // Close consumes the handle even on failure.
-      return _api.omnix_storage_close(handle, error);
+      return omnix_storage_close(handle, error);
     });
   }
 }

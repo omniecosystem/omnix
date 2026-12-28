@@ -9,20 +9,17 @@ the schema and migrations. Choose the layer that fits your project.
 | C | [Preview contract](c-api/README.md) and [example](c-api/examples/sqlite.c) | [Relational](c-api/src/sqlite.rs) and [snapshots](c-api/src/snapshots.rs) |
 | Dart | [Package](dart-api/README.md) | [Async database](dart-api/lib/src/sqlite_database.dart) and [transport](dart-api/lib/src/sqlite_transport.dart) |
 
-The shipping Dart SDK uses Flutter Rust Bridge. The [FFI experiment](c-api/bindings/dart/README.md)
-runs the same SQLite and vector store classes against separate C libraries.
-The [bindings](c-api/bindings/dart/lib/) own native calls and worker isolates.
-The [candidate package](../../tool/sdk/dart/storage_ffi/) adapts those bindings to the existing Dart contracts.
-See the [vector ABI](c-api/include/omnix_vector.h) and its [Rust implementation](c-api/src/vector.rs).
-The [tagged JSON codec](rust/src/relational/wire.rs) is shared by both paths.
-The standalone Android SQLite adapter lives in `android/native/`.
+The 0.5.0 Dart candidate uses the C API for SQLite and Qdrant Edge.
+The [build hook](dart-api/hook/build.dart) bundles the selected engines.
+[Workers](dart-api/lib/src/storage_worker.dart) serialize calls and keep
+native handles off the UI isolate. Regenerate the bindings from the
+[SQLite](c-api/include/omnix_storage.h) and [vector](c-api/include/omnix_vector.h)
+headers using [ffigen](dart-api/tool/ffigen.dart).
 
 ## Select components
 
-Dart and Flutter select SQLite by default. Starting with Storage 0.3.0,
-the published SQLite profile uses verified native assets on Windows x64
-and Android ARM64 (API 31+). To include Qdrant Edge, configure a source
-build in the consuming application.
+SQLite is the default for Dart and Flutter consumers. To include Qdrant
+Edge, select both engines in your application.
 
 ```yaml
 hooks:
@@ -85,14 +82,8 @@ the application's supported schema versions and backup/restore path first.
 
 ### Android hosts without a Flutter engine
 
-The package's Android library supplies the public Java/Kotlin API
-`xyz.omniecosystem.omnix.storage.NativeSqlite`. No Flutter engine, activity or
-plugin-registration callback is needed to call it. Flutter apps using this JVM library must follow the
-[Android integration instructions](dart-api/README.md#android-java-and-kotlin-callbacks).
-Native Assets separately bundles the Rust library. Enable
-the `sqlite` engine using the configuration above. Without it, the JNI SQLite
-entry point is not built. The JVM wrapper's minimum API does not override the
-requirements of the selected native binaries and other application components.
+Use the separate [Android adapter](android/) for Java or Kotlin.
+The 0.5.0 Dart package no longer includes a Gradle subproject.
 
 ```kotlin
 import xyz.omniecosystem.omnix.storage.NativeSqlite
@@ -174,30 +165,6 @@ For workflow checkpoints, enable sqlite on [Omnix Workflow](../workflow/) and re
 
 ## Build and test
 
-Run these commands from the repository root:
-
-```sh
-cargo test --manifest-path modules/storage/rust/Cargo.toml --no-default-features --features sqlite
-cargo test --manifest-path modules/storage/rust/Cargo.toml --no-default-features --features qdrant
-```
-
-From `dart-api/`, resolve the Dart dependencies with
-`dart pub get`. Flutter applications bundle their native library through the
-build hook. The separate example is in `dart-api/example/`.
-
-On Windows hosts, the Storage hook recovers once from the specific
-Cargo error where a temporary SQLite build cache has lost `out/bindgen.rs`.
-Recovery invalidates only SQLite compilation fingerprints and lets Cargo's build
-script regenerate the bindings. It preserves application databases, downloaded
-models and unrelated compiler outputs. Other compiler failures remain errors;
-the recovery does not run a broad `flutter clean` or change the Rust toolchain.
-
-The bridge pins its Rust toolchain in `dart-api/rust/rust-toolchain.toml`; Qdrant has
-additional toolchain requirements compared with SQLite. Platform compiler tools
-are required. Native examples have been exercised on Windows; verify each
-selected backend on your target platform. The current native backends do not
-provide browser storage.
-
-Databases and checkpoints are not encrypted by this package. Your application
-owns private-directory access, backups, retention and migrations. This package
-is a source-only developer preview.
+See the [Dart contributor setup](dart-api/README.md#contributor-setup)
+and the [C ABI guide](c-api/README.md). Test release packages using the
+[distribution guide](../../doc/SDK_DISTRIBUTION.md).

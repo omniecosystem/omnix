@@ -13,7 +13,7 @@ from tested_merge import verified_merge
 
 MODULES = {"core", "nexus", "storage"}
 CHECKS = {"a2a", "knowledge", "kotlin", "agent", "workflow", "sqlite", "adapters"}
-LOCAL = {"omnix-core", "omnix-storage", "omnix_core_bridge", "omnix_storage_bridge"}
+LOCAL = {"omnix-core", "omnix-storage", "omnix_core_bridge", "omnix-storage-c"}
 
 
 def normalized(path, data):
@@ -61,7 +61,7 @@ def select(paths, metadata=version_only):
         if metadata(path):
             jobs.add("kotlin")
             if path in ("modules/core/rust/Cargo.toml", "modules/storage/rust/Cargo.toml",
-                        "modules/core/dart-api/rust/Cargo.toml", "modules/storage/dart-api/rust/Cargo.toml"):
+                        "modules/core/dart-api/rust/Cargo.toml", "modules/storage/c-api/Cargo.toml"):
                 modules.add(path.split("/")[1])
             continue
         path = module_path(path)
@@ -94,6 +94,8 @@ def select(paths, metadata=version_only):
             jobs.update(["agent", "kotlin", "adapters"])
         elif path.startswith("modules/workflow/"):
             jobs.update(["workflow", "kotlin"])
+        elif path.startswith("modules/storage/c-api/"):
+            modules.add("storage")
         elif path.startswith("modules/core/c-api/"):
             jobs.add("adapters")
         elif path.startswith(("examples/public-a2a-agent/", "tool/matter_", "tool/test_matter",

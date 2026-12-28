@@ -9,7 +9,7 @@ void main() {
   final clang = Platform.environment['LIBCLANG_DLL'];
   final include = Platform.environment['CLANG_INCLUDE'];
   final header = Headers(
-    entryPoints: [File('../../include/omnix_storage.h').absolute.uri],
+    entryPoints: [File('../c-api/include/omnix_storage.h').absolute.uri],
     compilerOptions: [if (include != null) '-I$include'],
   );
   final dll = clang == null ? null : File(clang).absolute.uri;
@@ -34,7 +34,7 @@ void main() {
 ''';
   FfiGenerator(
     headers: Headers(
-      entryPoints: [File('../../include/omnix_vector.h').absolute.uri],
+      entryPoints: [File('../c-api/include/omnix_vector.h').absolute.uri],
       compilerOptions: [if (include != null) '-I$include'],
     ),
     functions: Functions.includeSet({
@@ -51,25 +51,12 @@ void main() {
   ).generate(libclangDylib: dll);
   FfiGenerator(
     headers: header,
-    functions: Functions(
-      include: Declarations.includeSet(sqlite),
-      includeTypedef: (_) => true,
-      includeSymbolAddress: (_) => true,
-    ),
-    output: Output(
-      dartFile: File('lib/src/bundled.g.dart').absolute.uri,
-      style: const NativeExternalBindings(
-        assetId: 'package:omnix_storage/src/bundled.g.dart',
-      ),
-      preamble: notice,
-    ),
-  ).generate(libclangDylib: dll);
-  FfiGenerator(
-    headers: header,
     functions: Functions.includeSet(sqlite),
     output: Output(
-      dartFile: File('lib/src/storage.g.dart').absolute.uri,
-      style: const DynamicLibraryBindings(wrapperName: 'StorageApi'),
+      dartFile: File('lib/src/sqlite.g.dart').absolute.uri,
+      style: const NativeExternalBindings(
+        assetId: 'package:omnix_storage/src/sqlite.g.dart',
+      ),
       preamble: notice,
     ),
   ).generate(libclangDylib: dll);

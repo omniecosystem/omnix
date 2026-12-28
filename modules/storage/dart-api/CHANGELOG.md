@@ -1,3 +1,10 @@
+## 0.5.0
+
+- Use Dart FFI with the public Storage C ABI for SQLite and Qdrant Edge.
+- Bundle graph and conversation snapshot support with SQLite.
+- Replace the embedded Rust build and Android Gradle wrapper with verified
+  native assets. See the README for upgrade instructions.
+
 ## 0.4.0
 
 - Add precompiled SQLite libraries for Apple Silicon Macs, ARM64 iPhones and Apple Silicon iOS simulators.

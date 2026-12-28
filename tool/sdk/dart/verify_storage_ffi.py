@@ -43,15 +43,6 @@ hooks:
                   "conversation_snapshot_store", "sqlite_database", "sqlite_codec", "vector_store"):
         name = f"{suite}_test.dart"
         shutil.copyfile(SDK / "test" / name, tests / name)
-    # Replace only FRB initialization. The tests still perform real database I/O.
-    (tests / "native_test_support.dart").write_text("""import 'dart:io';
-
-Future<void> loadTestBridge() async {
-  if (!File('.dart_tool/lib/omnix_storage_c.dll').existsSync()) {
-    throw StateError('Missing SQLite native asset');
-  }
-}
-""", encoding="utf8")
     dart = shutil.which("dart")
     subprocess.run([dart, "pub", "get"], cwd=app, check=True, stdout=subprocess.DEVNULL)
     subprocess.run([dart, "test", "-r", "expanded"], cwd=app, check=True)

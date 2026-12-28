@@ -41,7 +41,7 @@ and `null` (omit `value`). An exceeded row limit fails the entire request.
 A nonzero status distinguishes invalid input, row limit, database, I/O and
 internal failures. Branch on the [status constants](include/omnix_storage.h).
 Free both result and optional diagnostic strings with `omnix_sqlite_free`.
-The [Dart consumer](bindings/dart/README.md) demonstrates ownership and queuing.
+The [Dart consumer](../dart-api/README.md) demonstrates ownership and queuing.
 
 ## Conversation snapshots
 

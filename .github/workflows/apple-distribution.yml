@@ -55,7 +55,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/storage-ffi/*/inputs
-          key: storage-ffi-v1-${{ runner.arch }}-${{ inputs.storage_target }}-${{ inputs.storage_ffi }}-${{ steps.host.outputs.sdk }}-${{ hashFiles('modules/storage/c-api/Cargo.*', 'modules/storage/c-api/src/**', 'modules/storage/c-api/include/**', 'modules/storage/rust/**', 'modules/storage/dart-api/rust/rust-toolchain.toml', 'tool/sdk/dart/storage_ffi.py', 'tool/sdk/dart/build_bridges.py', 'tool/sdk/apple/storage_ffi.sh') }}
+          key: storage-ffi-v1-${{ runner.arch }}-${{ inputs.storage_target }}-${{ inputs.storage_ffi }}-${{ steps.host.outputs.sdk }}-${{ hashFiles('modules/storage/c-api/Cargo.*', 'modules/storage/c-api/src/**', 'modules/storage/c-api/include/**', 'modules/storage/rust/**', 'modules/storage/c-api/rust-toolchain.toml', 'tool/sdk/dart/storage_ffi.py', 'tool/sdk/dart/build_bridges.py', 'tool/sdk/apple/storage_ffi.sh') }}
       - uses: actions/cache@v4
         if: steps.native.outputs.cache-hit != 'true'
         with:
@@ -99,7 +99,9 @@ jobs:
           modules=(core)
           if [[ "${{ inputs.core_only }}" != true ]]; then modules+=(storage); fi
           for module in "${modules[@]}"; do
-            channel=$(awk -F'"' '/^channel = / {print $2}' "modules/$module/dart-api/rust/rust-toolchain.toml")
+            crate="modules/$module/dart-api/rust"
+            if [[ "$module" == storage ]]; then crate=modules/storage/c-api; fi
+            channel=$(awk -F'"' '/^channel = / {print $2}' "$crate/rust-toolchain.toml")
             rustup toolchain install "$channel" --profile minimal --target "$triple"
           done
       - uses: actions/cache@v4
@@ -109,7 +111,7 @@ jobs:
             ~/.cargo/registry/cache
             ${{ runner.temp }}/core/bridge/target
             ${{ runner.temp }}/storage/bridge/target
-          key: apple-sdk-v1-${{ matrix.target }}-${{ inputs.core_only }}-${{ hashFiles('modules/core/dart-api/rust/Cargo.lock', 'modules/storage/dart-api/rust/Cargo.lock', 'modules/*/dart-api/rust/rust-toolchain.toml', 'tool/sdk/dart/*-registry.toml', 'tool/sdk/dart/build_bridges.py') }}
+          key: apple-sdk-v1-${{ matrix.target }}-${{ inputs.core_only }}-${{ hashFiles('modules/core/dart-api/rust/Cargo.lock', 'modules/storage/c-api/Cargo.lock', 'modules/*/dart-api/rust/rust-toolchain.toml', 'tool/sdk/dart/*-registry.toml', 'tool/sdk/dart/build_bridges.py') }}
       - name: Verify the core release bridge in a fresh Flutter app
         run: |
           work="$RUNNER_TEMP/core"
@@ -128,7 +130,10 @@ jobs:
           work="$RUNNER_TEMP/storage"
           python -B tool/sdk/dart/build_bridges.py storage "$TARGET" "$work/bridge" "$work/native"
           python -B tool/sdk/dart/stage_dart.py storage "$work/native" "$work/omnix_storage"
-          bash tool/sdk/apple/verify_storage.sh "$TARGET" "$work"
+          mkdir "$work/check"
+          mv "$work/omnix_storage" "$work/check/omnix_storage"
+          mv "$work/omnix_storage-assets" "$work/check/assets"
+          bash tool/sdk/apple/verify_storage.sh "$TARGET" "$work/check" both
       - uses: actions/upload-artifact@v4
         if: inputs.core_only != true
         with:

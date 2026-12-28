@@ -30,7 +30,7 @@ jobs:
           packages: 'ndk;28.2.13676358'
       - name: Prepare ARM64 and Windows toolchains
         run: |
-          $channel = python -c 'import tomllib; print(tomllib.load(open("modules/storage/dart-api/rust/rust-toolchain.toml","rb"))["toolchain"]["channel"])'
+          $channel = python -c 'import tomllib; print(tomllib.load(open("modules/storage/c-api/rust-toolchain.toml","rb"))["toolchain"]["channel"])'
           rustup toolchain install $channel --profile minimal --target aarch64-linux-android --target x86_64-pc-windows-msvc
           if ($LASTEXITCODE) { exit 1 }
           "ANDROID_NDK_HOME=$env:ANDROID_HOME/ndk/28.2.13676358" >> $env:GITHUB_ENV

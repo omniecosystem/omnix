@@ -67,8 +67,9 @@ final class StorageWorker {
   }
 
   Future<String> _send((String, String)? command) {
-    if (_exited || _closing != null)
+    if (_exited || _closing != null) {
       return Future.error(StateError('Storage worker closed'));
+    }
     final result = Completer<String>();
     _pending.add(result);
     _commands.send(command);

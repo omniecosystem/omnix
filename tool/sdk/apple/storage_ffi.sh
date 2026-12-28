@@ -17,7 +17,7 @@ root=$3
 test "$(uname -m)" = arm64
 mkdir -p "$root"
 if [[ "${NATIVE_CACHE_HIT:-}" != true ]]; then
-  channel=$(awk -F'"' '/^channel = / {print $2}' modules/storage/dart-api/rust/rust-toolchain.toml)
+  channel=$(awk -F'"' '/^channel = / {print $2}' modules/storage/c-api/rust-toolchain.toml)
   triples=$(cd tool/sdk/dart && python -B -c '
 from build_bridges import TRIPLES
 import sys

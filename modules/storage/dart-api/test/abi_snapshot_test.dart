@@ -1,11 +1,9 @@
 import 'dart:convert';
-import 'dart:ffi';
 import 'dart:io';
-import 'package:storage_c_bindings/snapshot_store.dart';
+import 'package:omnix_storage/src/snapshot_store.dart';
 import 'package:test/test.dart';
 
 void main() {
-  final library = DynamicLibrary.open(Platform.environment['STORAGE_DLL']!);
   String snapshot(String id, int day) => jsonEncode({
     'schemaVersion': 1,
     'record': {
@@ -18,14 +16,14 @@ void main() {
   });
 
   test('rejects relative paths and releases native errors', () {
-    expect(() => SnapshotStore.open(library, 'relative'), throwsStateError);
+    expect(() => SnapshotStore.open('relative'), throwsStateError);
   });
 
   test('round trip, callback ordering, failure recovery and disposal', () {
     final dir = Directory.systemTemp.createTempSync('storage-ffi-');
     addTearDown(() => dir.deleteSync(recursive: true));
     final path = dir.uri.resolve('history.sqlite').toFilePath();
-    final store = SnapshotStore.open(library, path);
+    final store = SnapshotStore.open(path);
     addTearDown(store.close);
     expect(store.records(), isEmpty);
     final original = snapshot('chat', 1);
@@ -34,7 +32,7 @@ void main() {
     store.close();
     store.close();
     expect(store.records, throwsStateError);
-    final reopened = SnapshotStore.open(library, path);
+    final reopened = SnapshotStore.open(path);
     addTearDown(reopened.close);
     expect(reopened.read('chat'), original);
     expect(reopened.records().map((row) => jsonDecode(row)['id']), [

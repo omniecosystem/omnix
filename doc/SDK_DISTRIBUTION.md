@@ -1,7 +1,7 @@
 # Shipping native bridges for Dart and Flutter
 
-The Core 0.3.0 and Storage 0.4.0 Dart release matrix has seven Core
-bridges and five SQLite bridges. Windows and Android each have a default
+The Core 0.3.0 and Storage 0.5.0 candidate matrix has seven Core
+bridges and ten Storage C libraries, one per engine and target. Windows and Android each have a default
 LiteRT-LM CPU bridge and an alternative with model installation. Apple
 targets use CPU text chat only. Apps supply a local model file.
 
@@ -21,10 +21,9 @@ Model weights and user data are separate.
 ## Consumer contract
 
 Each package works independently. Dart owns the public language API, Rust
-owns inference and storage, and Flutter supplies the app UI. Android hosts using the optional
-[Java helper](../modules/storage/dart-api/README.md#android-java-and-kotlin-callbacks)
-register it explicitly. A Dart bridge is private to its matching package.
-C and C++ developers should use the separate public C API and matching SDK.
+owns inference and storage, and Flutter supplies the app UI. Storage uses the public
+C ABI. Android hosts using JNI need the standalone Android adapter.
+The Core bridge remains private to its matching package.
 
 ## Local candidates
 
@@ -47,7 +46,6 @@ hooks:
       litertlm_archive: ../litertlm-0.17.1-a.tar.gz
     omnix_storage:
       native_dir: ../omnix_storage-assets
-      bridge: prebuilt
       offline: true
 ```
 
@@ -72,7 +70,7 @@ use a warm pub cache and `pub get --offline`. The hook setting controls
 these native asset downloads only. Building a custom profile from source
 can also require dependencies from Cargo.
 
-### Bridge modes
+### Core bridge modes
 
 * `auto` (default) uses an exact package, OS, architecture and feature match.
   Missing profiles take the existing Rust source path.
@@ -100,7 +98,7 @@ explicit switch to source.
    entry is corrupt, remove only the indicated file and rebuild online. For offline builds, prepopulate the pub
    cache and supply `litertlm_archive` explicitly. Deploy the runtime libraries
    alongside the application.
-4. Explicitly selecting llama.cpp, embeddings, graph, snapshots or Qdrant
+4. Explicitly selecting llama.cpp or embeddings
    currently requires a source build. The Rust edition of Core still requires
    an explicit runtime feature, for example `cargo add omnix-core --features litertlm`.
 
@@ -143,8 +141,8 @@ Use Python 3.11+ and a clean package checkout. Build the private bridge from
 the release commit against its exact published crate. Keep outputs outside
 Git. The input directory contains manifest.json and one subdirectory per
 target and sorted feature set, such as
-`windows-x64/sqlite/omnix_storage_bridge.dll`. Android uses
-`android-arm64/sqlite/libomnix_storage_bridge.so`. Windows and Android Core profiles are
+`windows-x64/sqlite/omnix_storage_c.dll`. Android uses
+`android-arm64/qdrant/libomnix_vector_c.so`. Windows and Android Core profiles are
 `litertlm` and `litertlm+model-installation` with the corresponding Core
 library name. Only include profiles actually built and tested.
 
@@ -152,14 +150,14 @@ library name. Only include profiles actually built and tested.
 {
   "schema": 1,
   "package": "omnix_storage",
-  "version": "0.3.0",
+  "version": "0.5.0",
   "sha256": {"windows-x64/sqlite": "<64 lowercase hex digits>"}
 }
 ```
 
 Run `python tool/sdk/dart/stage_dart.py storage BUNDLE NEW_OUTPUT` from the
 repository root. Repeat for Core using its own reviewed manifest. The tool
-writes a schema 2 manifest to NEW_OUTPUT/native, places verified assets
+writes a manifest (schema 2 for Core, schema 1 for Storage) to NEW_OUTPUT/native, places verified assets
 in NEW_OUTPUT-assets and omits the development Cargo lockfile. Pass
 `--android-runtime PATH` only for an approved Core redistribution. The
 stager verifies the CPU prefill archive against its fixed pin before

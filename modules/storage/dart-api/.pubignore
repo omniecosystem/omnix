@@ -1,9 +1,8 @@
 /.dart_tool/
 /build/
 /pubspec.lock
-/rust/target/
 /example/.dart_tool/
 /example/build/
+/example/android/.kotlin/
 /example/android/local.properties
-/rust/Cargo.lock
 /runtime/

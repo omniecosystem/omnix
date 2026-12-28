@@ -1,11 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:storage_c_bindings/sqlite_worker.dart';
+import 'package:omnix_storage/src/sqlite_worker.dart';
 import 'package:test/test.dart';
 
 void main() {
-  final library = Platform.environment['STORAGE_DLL']!;
   late String path;
   setUp(() {
     final dir = Directory.systemTemp.createTempSync('sqlite-ffi-');
@@ -16,8 +15,8 @@ void main() {
       throwsA(isA<SqliteFailure>().having((e) => e.code, 'status', code));
   const query = '{"sql":"SELECT 1 UNION ALL SELECT 2","query":true}';
   test('failed opens and malformed requests return typed errors', () async {
-    await expectLater(SqliteWorker.open(library, 'relative'), failure(-2));
-    final db = await SqliteWorker.open(library, path);
+    await expectLater(SqliteWorker.open('relative'), failure(-2));
+    final db = await SqliteWorker.open(path);
     addTearDown(db.close);
     await expectLater(db.request('query', '{'), failure(-2));
     await expectLater(db.request('unknown', '{}'), failure(-2));
@@ -37,7 +36,7 @@ void main() {
     expect(jsonDecode(await db.request('query', query))['rows'], hasLength(2));
   });
   test('drains queued work before closing, reopens read-only', () async {
-    final db = await SqliteWorker.open(library, path);
+    final db = await SqliteWorker.open(path);
     addTearDown(db.close);
     const create = '[{"sql":"CREATE TABLE t(id INTEGER)"}]';
     final setup = db.request('batch', create);
@@ -50,7 +49,7 @@ void main() {
     await Future.wait([setup, ...writes]);
     await closing;
     await db.close();
-    final reader = await SqliteWorker.open(library, path, readOnly: true);
+    final reader = await SqliteWorker.open(path, readOnly: true);
     addTearDown(reader.close);
     final rows =
         jsonDecode(

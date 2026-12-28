@@ -12,7 +12,7 @@ import shutil
 import subprocess
 import tomllib
 
-from stage_dart import APPLE_TARGETS, PROFILES, RELEASE_TARGETS, ROOT, profiles_for
+from stage_dart import APPLE_TARGETS, PROFILES, RELEASE_TARGETS, ROOT, library_name, profiles_for
 
 TRIPLES = {"windows-x64": "x86_64-pc-windows-msvc", "android-arm64": "aarch64-linux-android"}
 TRIPLES.update({
@@ -37,13 +37,27 @@ def registry_lock(module, lock, pin):
     return lock.replace(header, header + f'source = "{REGISTRY}"\nchecksum = "{checksum}"\n')
 
 
+def registry_pin(module):
+    return tomllib.loads(Path(__file__).with_name(f"{module}-registry.toml").read_text())
+
+
 def prepare(module, work):
-    source = ROOT / "modules" / module / "dart-api" / "rust"
+    source = ROOT / "modules" / module / ("c-api" if module == "storage" else "dart-api/rust")
     shutil.copytree(source / "src", work / "src")
     shutil.copyfile(source / "Cargo.toml", work / "Cargo.toml")
     channel = tomllib.loads((source / "rust-toolchain.toml").read_text())["toolchain"]["channel"]
     lock = (source / "Cargo.lock").read_text(encoding="utf8")
-    pin = tomllib.loads(Path(__file__).with_name(f"{module}-registry.toml").read_text())
+    pin = registry_pin(module)
+    if module == "storage":
+        manifest = work / "Cargo.toml"
+        spec = manifest.read_text(encoding="utf8")
+        dependency = tomllib.loads(spec)["dependencies"]["omnix-storage"]
+        if dependency["version"] != "=" + pin["version"]:
+            raise ValueError("Publish the matching Rust Storage crate and update storage-registry.toml first")
+        spec = spec.replace('path = "../rust", ', '')
+        if "path" in tomllib.loads(spec)["dependencies"]["omnix-storage"]:
+            raise ValueError("Release must resolve Storage from crates.io")
+        manifest.write_text(spec, encoding="utf8")
     lock = registry_lock(module, lock, pin)
     (work / "Cargo.lock").write_text(lock, encoding="utf8")
     # The Dart package and its private bridge can ship a patch independently
@@ -92,12 +106,15 @@ def build(module, target, work, output):
     channel, version = prepare(module, work)
     triple = TRIPLES[target]
     package = f"omnix_{module}"
-    name = RELEASE_TARGETS[target].format(package=package)
     hashes = {}
     env = environment(target)
     if module == "core" and target == "macos-arm64":
         env["MACOSX_DEPLOYMENT_TARGET"] = "14.0"
     for profile in sorted(profiles_for(module, target)):
+        name = library_name(module, target, profile)
+        built_name = library_name(module, target, "sqlite") if module == "storage" else name
+        if module == "storage":
+            env["CARGO_PROFILE_RELEASE_STRIP"] = "symbols"
         subprocess.run(["cargo", f"+{channel}", "build", "--release", "--locked",
                         "--target", triple, "--target-dir", str(work / "target"),
                         "--no-default-features", "--features", profile.replace("+", ",")],
@@ -105,7 +122,7 @@ def build(module, target, work, output):
         key = f"{target}/{profile}"
         destination = output / key / name
         destination.parent.mkdir(parents=True)
-        shutil.copyfile(work / "target" / triple / "release" / name, destination)
+        shutil.copyfile(work / "target" / triple / "release" / built_name, destination)
         if target == "android-arm64":
             verify_android(destination)
         with destination.open("rb") as binary:
