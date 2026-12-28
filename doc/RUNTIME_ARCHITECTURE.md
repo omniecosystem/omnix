@@ -22,6 +22,20 @@ same load, unsupported-input, streaming, cancellation and cleanup tests.
 Embedding-only models need their own operation contract. They need not
 implement a conversation to participate.
 
+## Changing models in an application
+
+A host may keep one visible thread while switching models. Finish or stop
+the current turn, export completed text pairs or prepare a portable transcript,
+and create a fresh session with the target model. Keep native checkpoints
+with their compatible runtime. Check context capacity, supported input types
+and tool policy before replay. Preserve the original thread on failure.
+Record the model on each new answer and change the active session only
+after a successful restore. A new-chat default is a separate preference.
+
+The [handoff probe](../modules/core/c-api/tests/dart/bin/handoff.dart)
+checks transcript continuity across llama.cpp and LiteRT-LM. Model output
+quality remains a separate concern.
+
 ## Decisions
 
 Keep the short path through a single loadModel call. Separate five questions in the implementation.
