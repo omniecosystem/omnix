@@ -49,6 +49,9 @@ typedef bool (*OmnixKnowledgeCallback)(void *user, const uint8_t *query, size_t 
  * A recognized header does not guarantee the model can be loaded. */
 OmnixModel *omnix_model_open(const char *path, const char *cache_dir, uint32_t context_tokens,
                             bool images, bool audio, char **error);
+/* Owned UTF-8 provider ID for this loaded model. NULL on error.
+ * Free the returned string with omnix_string_free. */
+char *omnix_model_provider_id(const OmnixModel *model, char **error);
 void omnix_model_close(OmnixModel *model);
 OmnixConversation *omnix_conversation_open(OmnixModel *model, const char *system_prompt,
                                            uint32_t output_tokens, char **error);
@@ -60,6 +63,12 @@ OmnixCancellation *omnix_cancellation_new(void);
 void omnix_cancel(const OmnixCancellation *cancel);
 void omnix_cancellation_free(OmnixCancellation *cancel);
 int32_t omnix_conversation_send(OmnixConversation *conversation, const OmnixPart *parts,
+                                size_t count, const OmnixCancellation *cancel,
+                                OmnixTextCallback callback, void *user, char **error);
+/* Same blocking operation and lifetimes, but calls callback synchronously on
+ * the calling thread. Use from a worker when the host requires thread affinity.
+ * Do not re-enter this conversation from the callback. */
+int32_t omnix_conversation_send_on_caller(OmnixConversation *conversation, const OmnixPart *parts,
                                 size_t count, const OmnixCancellation *cancel,
                                 OmnixTextCallback callback, void *user, char **error);
 #ifdef OMNIX_CORE_ENABLE_LEGACY_KNOWLEDGE_AGENT

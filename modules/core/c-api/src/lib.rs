@@ -5,9 +5,12 @@
 #[path = "../../../agent/c-api/src/knowledge_agent.rs"]
 mod knowledge_agent;
 
+mod stream;
+pub use stream::{omnix_conversation_send, omnix_conversation_send_on_caller};
+
 use omnix_core::{
-    Conversation, ConversationOptions, CoreError, CoreMessage, LoadedModel, LocalModelOptions,
-    LocalModels, MessagePart, SamplingOptions, StreamOutcome,
+    Conversation, ConversationOptions, CoreError, LoadedModel, LocalModelOptions, LocalModels,
+    SamplingOptions,
 };
 use std::ffi::{c_char, c_void, CStr, CString};
 use std::path::Path;
@@ -109,6 +112,21 @@ pub unsafe extern "C" fn omnix_model_open(
     })
 }
 
+/// # Safety
+/// The model must be live and exclusively accessed. Free the result with omnix_string_free.
+#[no_mangle]
+pub unsafe extern "C" fn omnix_model_provider_id(
+    model: *const OmnixModel,
+    error: *mut *mut c_char,
+) -> *mut c_char {
+    result(unsafe { error.as_mut() }, null_mut(), || {
+        let model = unsafe { model.as_ref() }.ok_or(CoreError::InvalidRequest)?;
+        CString::new(model.0.provider_id())
+            .map(CString::into_raw)
+            .map_err(|_| CoreError::InvalidProvider)
+    })
+}
+
 #[no_mangle]
 pub unsafe extern "C" fn omnix_model_close(model: *mut OmnixModel) {
     if !model.is_null() {
@@ -193,61 +211,6 @@ pub unsafe extern "C" fn omnix_cancellation_free(cancel: *mut OmnixCancellation)
     if !cancel.is_null() {
         drop(unsafe { Box::from_raw(cancel) });
     }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn omnix_conversation_send(
-    conversation: *mut OmnixConversation,
-    parts: *const OmnixPart,
-    count: usize,
-    cancel: *const OmnixCancellation,
-    callback: Option<TextCallback>,
-    user: *mut c_void,
-    error: *mut *mut c_char,
-) -> i32 {
-    result(unsafe { error.as_mut() }, -1, || {
-        let conversation = unsafe { conversation.as_mut() }.ok_or(CoreError::InvalidRequest)?;
-        let cancel = unsafe { cancel.as_ref() }.ok_or(CoreError::InvalidRequest)?;
-        let callback = callback.ok_or(CoreError::InvalidRequest)?;
-        if parts.is_null() || !(1..=16).contains(&count) {
-            return Err(CoreError::InvalidRequest);
-        }
-        let input = unsafe { std::slice::from_raw_parts(parts, count) };
-        let mut owned = Vec::with_capacity(count);
-        for part in input {
-            let limit = match part.kind {
-                0 => 1 << 20,
-                1 => 8 << 20,
-                2 => 2 << 20,
-                _ => return Err(CoreError::InvalidRequest),
-            };
-            if part.data.is_null() || part.size == 0 || part.size > limit {
-                return Err(CoreError::InvalidRequest);
-            }
-            let bytes = unsafe { std::slice::from_raw_parts(part.data, part.size) };
-            owned.push(match part.kind {
-                0 => MessagePart::Text(
-                    std::str::from_utf8(bytes)
-                        .map_err(|_| CoreError::InvalidRequest)?
-                        .to_owned(),
-                ),
-                1 => MessagePart::Image(bytes.to_vec()),
-                _ => MessagePart::Audio(bytes.to_vec()),
-            });
-        }
-        let user = user as usize;
-        let outcome = conversation.0.send_message_stream(
-            &CoreMessage { parts: owned },
-            Box::new(move |text| unsafe {
-                callback(user as *mut c_void, text.as_ptr(), text.len())
-            }),
-            cancel.0.clone(),
-        )?;
-        Ok(match outcome {
-            StreamOutcome::Completed => 0,
-            StreamOutcome::Cancelled => 1,
-        })
-    })
 }
 
 #[no_mangle]

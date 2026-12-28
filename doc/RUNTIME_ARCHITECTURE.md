@@ -1,8 +1,10 @@
 # Omnix runtime architecture and rollout
 
-Review baseline — [Flutter Edge AI at 61e8a6958](https://github.com/DenisovAV/flutter_edge_ai/tree/61e8a6958) and Omnix PR #20. The reference is a source of design lessons. Its platform matrix is evidence about that project alone.
+Review baseline — [Flutter Edge AI at 1eb0bc932](https://github.com/DenisovAV/flutter_edge_ai/tree/1eb0bc932). The reference is a source of design lessons. Its platform matrix is evidence about that project alone.
 
 ## Core as a meta-runtime
+
+**Omnix is the Extended Mind. Omnix Core is its meta-runtime.**
 
 An application opens a model, creates a conversation, streams a turn, can
 stop that turn and releases its handles. The model chooses the provider at
@@ -36,11 +38,40 @@ A default in OmniAsk is a product decision. It does not require enabling the sam
 
 ## Reference lessons
 
-- [Provider registry](https://github.com/DenisovAV/flutter_edge_ai/blob/61e8a6958/packages/flutter_edge_ai/lib/src/registry/engine_registry.dart) and [catalog pins](https://github.com/DenisovAV/flutter_edge_ai/blob/61e8a6958/packages/flutter_edge_ai/lib/src/registry/provider_selection.dart). Providers advertise eligibility. Pinning and priority resolve overlaps deterministically. Omnix already has [RuntimeRegistry](../modules/core/rust/src/runtime/mod.rs), strict capability matching and stable registration order. Preserve [header detection](../modules/core/rust/src/model/mod.rs) for imports.
-- [LiteRT-LM build hook](https://github.com/DenisovAV/flutter_edge_ai/blob/61e8a6958/packages/litertlm_dart/hook/build.dart) and [SQLite lessons](https://github.com/DenisovAV/flutter_edge_ai/blob/61e8a6958/packages/flutter_edge_ai_sqlite/hook/build.dart). Keep binaries out of pub archives. Key build caches by verified contents. Track actual files as hook dependencies. Separate compiler caches from private models, app databases and runtime-generated user data.
-- [Backend fallback](https://github.com/DenisovAV/flutter_edge_ai/blob/61e8a6958/packages/flutter_edge_ai_litertlm/lib/src/adapter/backend_fallback.dart). Separate unavailable, skipped, failed and selected backends. The reference Flutter adapter can try GPU then CPU, or eligible NPU then GPU then CPU. The underlying LiteRT-LM binding can be strict. No hardware ranking works for every model. Require explicit fallback policy and release failed resources before another attempt.
-- [Installation manifests](https://github.com/DenisovAV/flutter_edge_ai/blob/61e8a6958/packages/flutter_edge_ai/lib/src/model_management/installation_manifest.dart). Support multi-file bundles, per-file roles, size, hashes, origins, provider pins, resumable transfers, transactional activation and restart recovery. Retain installed models independently of application upgrades.
+- [Provider registry](https://github.com/DenisovAV/flutter_edge_ai/blob/1eb0bc932/packages/flutter_edge_ai/lib/src/registry/engine_registry.dart) and [catalog pins](https://github.com/DenisovAV/flutter_edge_ai/blob/1eb0bc932/packages/flutter_edge_ai/lib/src/registry/provider_selection.dart). Providers advertise eligibility. Pinning and priority resolve overlaps deterministically. Omnix already has [RuntimeRegistry](../modules/core/rust/src/runtime/mod.rs), strict capability matching and stable registration order. Preserve [header detection](../modules/core/rust/src/model/mod.rs) for imports.
+- [LiteRT-LM build hook](https://github.com/DenisovAV/flutter_edge_ai/blob/1eb0bc932/packages/litertlm_dart/hook/build.dart) and [SQLite lessons](https://github.com/DenisovAV/flutter_edge_ai/blob/1eb0bc932/packages/flutter_edge_ai_sqlite/hook/build.dart). Keep binaries out of pub archives. Key build caches by verified contents. Track actual files as hook dependencies. Separate compiler caches from private models, app databases and runtime-generated user data.
+- [Backend fallback](https://github.com/DenisovAV/flutter_edge_ai/blob/1eb0bc932/packages/flutter_edge_ai_litertlm/lib/src/adapter/backend_fallback.dart). Separate unavailable, skipped, failed and selected backends. The reference Flutter adapter can try GPU then CPU, or eligible NPU then GPU then CPU. The underlying LiteRT-LM binding can be strict. No hardware ranking works for every model. Require explicit fallback policy and release failed resources before another attempt.
+- [Installation manifests](https://github.com/DenisovAV/flutter_edge_ai/blob/1eb0bc932/packages/flutter_edge_ai/lib/src/model_management/installation_manifest.dart). Support multi-file bundles, per-file roles, size, hashes, origins, provider pins, resumable transfers, transactional activation and restart recovery. Retain installed models independently of application upgrades.
 - Use upstream integrations selectively. The reference delegates GGUF to llamadart and Qdrant to its UniFFI SDK. ONNX has separate native and browser implementations. MediaPipe uses platform packaging. OS-provided models require availability checks. Web needs its own WebAssembly, WebGPU or browser providers. Access to a paired native host is an explicit Nexus operation.
+
+## Runtime comparison
+
+The [reference packages](https://github.com/DenisovAV/flutter_edge_ai/tree/1eb0bc932/packages)
+illustrate why support must be measured per operation, model, device and build.
+
+| Runtime | Flutter Edge AI at the review revision | Omnix Core local conversation loader |
+| --- | --- | --- |
+| LiteRT-LM | Native FFI on Android, iOS, macOS, Windows and Linux. Web preview. NPU eligibility depends on vendor and model bundle. | Default provider for LiteRT-LM containers. CPU by default. The Rust adapter also has GPU and NPU configuration. |
+| llama.cpp | GGUF via llamadart with a separate browser path. Generation and embedding acceleration differ. | Opt-in GGUF v3 text on Windows x64 CPU. Requires a supported chat template. |
+| ONNX | Native GenAI for generation and ORT for embeddings. Separate browser implementations. Generation has narrower GPU coverage and no general NPU route. | Planned. Treat the model, external weights, tokenizer and generation configuration as one installation. |
+
+The [local loader](../modules/core/rust/src/runtime/local/mod.rs) identifies
+the container. The [registry](../modules/core/rust/src/runtime/mod.rs) checks
+provider eligibility. A provider ID identifies the selected implementation.
+Measure actual hardware use separately. Keep native FFI out of browser code.
+
+## Binding migration
+
+The [C contract](../modules/core/c-api/include/omnix_core.h) covers model and
+conversation handles, sampling, multipart input, text streaming and cancellation.
+The [Dart probe](../modules/core/c-api/tests/dart/bin/probe.dart) exercises
+the ABI independently of the published SDK.
+
+Before switching the SDK, compare history restoration, reconfiguration,
+reasoning and progress events, shared loads, errors and cancellation with
+the existing bridge. Account separately for embeddings, installation and
+transfer operations. Retain the public Dart API and verify application
+restart and Stop during generation on each target before retiring FRB.
 
 ## Delivery checklist
 

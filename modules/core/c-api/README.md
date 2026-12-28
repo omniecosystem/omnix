@@ -47,3 +47,26 @@ Existing hosts that need the previous Core export can rebuild with
 `--features legacy-knowledge-agent` and compile with
 `OMNIX_CORE_ENABLE_LEGACY_KNOWLEDGE_AGENT` defined. New Core builds use the
 inference API by default.
+
+## Testing direct Dart FFI
+
+Read the selected provider with `omnix_model_provider_id` and release the
+string with `omnix_string_free`. The original `omnix_conversation_send` may
+invoke callbacks from runtime threads. For a thread-bound callback such as
+Dart's `NativeCallable.isolateLocal`, use `omnix_conversation_send_on_caller`
+on a worker isolate. Copy borrowed text before returning. Returning false
+requests cancellation. Another isolate may call `omnix_cancel` while the
+send blocks. Keep the token alive until the send returns.
+
+Run the contributor probe from `tests/dart` with absolute paths. Use the
+dual-provider build above for both commands. Place runtime DLLs beside it.
+
+```sh
+dart pub get
+dart run bin/probe.dart <library> <gguf-model> llamacpp-cpu
+dart run bin/probe.dart <library> <litertlm-model> litertlm-cpu <cache-directory>
+```
+
+After a header change, run `dart run tool/ffigen.dart` with libclang available
+and review the generated diff. Set `LIBCLANG_DLL` and `CLANG_INCLUDE` if
+discovery requires explicit paths.
