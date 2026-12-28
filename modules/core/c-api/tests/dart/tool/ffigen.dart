@@ -15,6 +15,10 @@ void main() {
     structs: Structs.includeSet({'OmnixPart', 'OmnixSampling'}),
     functions: Functions.includeSet({
       'omnix_model_open',
+      'omnix_model_pool_new',
+      'omnix_model_pool_open',
+      'omnix_model_pool_count',
+      'omnix_model_pool_close',
       'omnix_model_close',
       'omnix_model_provider_id',
       'omnix_conversation_open',

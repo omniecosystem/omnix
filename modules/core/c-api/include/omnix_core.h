@@ -10,6 +10,7 @@ extern "C" {
 #endif
 
 typedef struct OmnixModel OmnixModel;
+typedef struct OmnixModelPool OmnixModelPool;
 typedef struct OmnixConversation OmnixConversation;
 typedef struct OmnixCancellation OmnixCancellation;
 
@@ -51,6 +52,15 @@ typedef bool (*OmnixKnowledgeCallback)(void *user, const uint8_t *query, size_t 
  * A recognized header does not guarantee the model can be loaded. */
 OmnixModel *omnix_model_open(const char *path, const char *cache_dir, uint32_t context_tokens,
                             bool images, bool audio, char **error);
+/* Optional host-owned pool. Matching opens return separate model handles
+ * sharing one engine. Count reports live engines or SIZE_MAX on error.
+ * Close each model handle once. Close the pool after all pool calls return.
+ * Existing model and conversation handles remain valid after pool close. */
+OmnixModelPool *omnix_model_pool_new(void);
+OmnixModel *omnix_model_pool_open(const OmnixModelPool *pool, const char *path, const char *cache_dir,
+                                  uint32_t context_tokens, bool images, bool audio, char **error);
+size_t omnix_model_pool_count(const OmnixModelPool *pool, char **error);
+void omnix_model_pool_close(OmnixModelPool *pool);
 /* Owned UTF-8 provider ID for this loaded model. NULL on error.
  * Free the returned string with omnix_string_free. */
 char *omnix_model_provider_id(const OmnixModel *model, char **error);

@@ -50,6 +50,18 @@ Existing hosts that need the previous Core export can rebuild with
 `OMNIX_CORE_ENABLE_LEGACY_KNOWLEDGE_AGENT` defined. New Core builds use the
 inference API by default.
 
+## Sharing loaded models
+
+Use `omnix_model_open` for an independent load. To share compatible loads
+within one process, create an `omnix_model_pool_new` pool per host or profile.
+Call `omnix_model_pool_open` for each client. Rust matches the model artifact,
+runtime and engine settings. Conversations keep their own history and hold
+the engine alive even after you close the original model handles.
+
+`omnix_model_pool_count` counts live engines. Release each conversation and
+model handle once. Call `omnix_model_pool_close` after the last pool operation.
+The pool does not coordinate separate processes or browsers.
+
 ## Between turns
 
 Use `omnix_conversation_export` to obtain owned JSON and release it with
@@ -87,6 +99,8 @@ dual-provider build above for both commands. Place runtime DLLs beside it.
 
 ```sh
 dart pub get
+dart run bin/pool.dart <library> <gguf-model>
+dart run bin/pool.dart <library> <litertlm-model> <cache-directory>
 dart run bin/probe.dart <library> <gguf-model> llamacpp-cpu
 dart run bin/probe.dart <library> <litertlm-model> litertlm-cpu <cache-directory>
 ```

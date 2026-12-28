@@ -5,6 +5,11 @@
 #[path = "../../../agent/c-api/src/knowledge_agent.rs"]
 mod knowledge_agent;
 
+mod models;
+pub use models::{
+    omnix_model_close, omnix_model_open, omnix_model_pool_close, omnix_model_pool_count,
+    omnix_model_pool_new, omnix_model_pool_open, omnix_model_provider_id, OmnixModelPool,
+};
 mod session;
 pub use session::{
     omnix_conversation_export, omnix_conversation_reconfigure, omnix_conversation_restore,
@@ -16,11 +21,8 @@ pub use stream::{
     omnix_conversation_send_on_caller, EventCallback,
 };
 
-use omnix_core::{
-    Conversation, ConversationOptions, CoreError, LoadedModel, LocalModelOptions, LocalModels,
-};
+use omnix_core::{Conversation, ConversationOptions, CoreError, LoadedModel};
 use std::ffi::{c_char, c_void, CStr, CString};
-use std::path::Path;
 use std::ptr::null_mut;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
@@ -90,55 +92,6 @@ pub fn result<T>(
         };
     }
     outcome.unwrap_or(fallback)
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn omnix_model_open(
-    path: *const c_char,
-    cache_dir: *const c_char,
-    context_tokens: u32,
-    images: bool,
-    audio: bool,
-    error: *mut *mut c_char,
-) -> *mut OmnixModel {
-    result(unsafe { error.as_mut() }, null_mut(), || {
-        let path = Path::new(unsafe { utf8(path)? });
-        let options = LocalModelOptions {
-            context_tokens,
-            images,
-            audio,
-            cache_directory: if cache_dir.is_null() {
-                None
-            } else {
-                Some(Path::new(unsafe { utf8(cache_dir)? }).to_owned())
-            },
-            shared: false,
-        };
-        let model = LocalModels::default().load(path, options)?;
-        Ok(Box::into_raw(Box::new(OmnixModel(model))))
-    })
-}
-
-/// # Safety
-/// The model must be live and exclusively accessed. Free the result with omnix_string_free.
-#[no_mangle]
-pub unsafe extern "C" fn omnix_model_provider_id(
-    model: *const OmnixModel,
-    error: *mut *mut c_char,
-) -> *mut c_char {
-    result(unsafe { error.as_mut() }, null_mut(), || {
-        let model = unsafe { model.as_ref() }.ok_or(CoreError::InvalidRequest)?;
-        CString::new(model.0.provider_id())
-            .map(CString::into_raw)
-            .map_err(|_| CoreError::InvalidProvider)
-    })
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn omnix_model_close(model: *mut OmnixModel) {
-    if !model.is_null() {
-        drop(unsafe { Box::from_raw(model) });
-    }
 }
 
 #[no_mangle]
