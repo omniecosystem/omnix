@@ -35,6 +35,8 @@ enum { OMNIX_COMPLETED = 0, OMNIX_CANCELLED = 1, OMNIX_ERROR = -1 };
  * The callback runs on a runtime thread. Its bytes are borrowed for the call.
  * Return false to cancel. Only cancellation may be called concurrently with send.
  */
+enum { OMNIX_EVENT_TEXT = 0, OMNIX_EVENT_REASONING = 1, OMNIX_EVENT_PROGRESS = 2 };
+typedef bool (*OmnixEventCallback)(void *user, uint32_t kind, const uint8_t *data, size_t size);
 typedef bool (*OmnixTextCallback)(void *user, const uint8_t *text, size_t size);
 #ifdef OMNIX_CORE_ENABLE_LEGACY_KNOWLEDGE_AGENT
 /* Return authorized UTF-8 evidence only. The bytes must remain valid until
@@ -58,6 +60,18 @@ OmnixConversation *omnix_conversation_open(OmnixModel *model, const char *system
 /* NULL sampling preserves the provider defaults. The options are copied. */
 OmnixConversation *omnix_conversation_open_with_sampling(OmnixModel *model, const char *system_prompt,
     uint32_t output_tokens, const OmnixSampling *sampling, char **error);
+/* Between turns only. Export returns owned UTF-8 JSON or NULL on failure.
+ * Free it with omnix_string_free. Restore into a fresh conversation with
+ * the original system prompt. Use trusted snapshots only. Thinking override:
+ * -1 keeps the session setting (required for v3), 0 disables, 1 enables.
+ * Restore, reconfigure and set_thinking return 0 on success, -1 on error.
+ * A NULL sampler selects provider defaults. */
+char *omnix_conversation_export(OmnixConversation *conversation, char **error);
+int32_t omnix_conversation_restore(OmnixConversation *conversation, const char *document,
+                                   int32_t thinking, char **error);
+int32_t omnix_conversation_reconfigure(OmnixConversation *conversation, uint32_t output_tokens,
+                                       const OmnixSampling *sampling, char **error);
+int32_t omnix_conversation_set_thinking(OmnixConversation *conversation, bool enabled, char **error);
 void omnix_conversation_close(OmnixConversation *conversation);
 OmnixCancellation *omnix_cancellation_new(void);
 void omnix_cancel(const OmnixCancellation *cancel);
@@ -71,6 +85,11 @@ int32_t omnix_conversation_send(OmnixConversation *conversation, const OmnixPart
 int32_t omnix_conversation_send_on_caller(OmnixConversation *conversation, const OmnixPart *parts,
                                 size_t count, const OmnixCancellation *cancel,
                                 OmnixTextCallback callback, void *user, char **error);
+/* Same caller-thread contract. Progress data is a UTF-8 phase name:
+ * summarizingContext, restoringContext or resumingResponse. */
+int32_t omnix_conversation_send_events_on_caller(OmnixConversation *conversation, const OmnixPart *parts,
+                                size_t count, const OmnixCancellation *cancel,
+                                OmnixEventCallback callback, void *user, char **error);
 #ifdef OMNIX_CORE_ENABLE_LEGACY_KNOWLEDGE_AGENT
 /* One turn with only the read-only Knowledge tool. The host authorizes all
  * retrieval. The final callback receives the completed answer separately. */

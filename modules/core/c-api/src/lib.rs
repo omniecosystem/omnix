@@ -5,12 +5,19 @@
 #[path = "../../../agent/c-api/src/knowledge_agent.rs"]
 mod knowledge_agent;
 
+mod session;
+pub use session::{
+    omnix_conversation_export, omnix_conversation_reconfigure, omnix_conversation_restore,
+    omnix_conversation_set_thinking,
+};
 mod stream;
-pub use stream::{omnix_conversation_send, omnix_conversation_send_on_caller};
+pub use stream::{
+    omnix_conversation_send, omnix_conversation_send_events_on_caller,
+    omnix_conversation_send_on_caller, EventCallback,
+};
 
 use omnix_core::{
     Conversation, ConversationOptions, CoreError, LoadedModel, LocalModelOptions, LocalModels,
-    SamplingOptions,
 };
 use std::ffi::{c_char, c_void, CStr, CString};
 use std::path::Path;
@@ -162,15 +169,7 @@ pub unsafe extern "C" fn omnix_conversation_open_with_sampling(
 ) -> *mut OmnixConversation {
     result(unsafe { error.as_mut() }, null_mut(), || {
         let model = unsafe { model.as_ref() }.ok_or(CoreError::InvalidRequest)?;
-        let sampling = unsafe { sampler.as_ref() }.map(|sampler| SamplingOptions {
-            temperature: sampler.temperature,
-            top_k: sampler.top_k,
-            top_p: sampler.top_p,
-            seed: sampler.seed,
-        });
-        if let Some(sampling) = &sampling {
-            sampling.validate()?;
-        }
+        let sampling = session::sampling(unsafe { sampler.as_ref() })?;
         let conversation = model.0.start_conversation(ConversationOptions {
             thinking: false,
             system_prompt: if system_prompt.is_null() {

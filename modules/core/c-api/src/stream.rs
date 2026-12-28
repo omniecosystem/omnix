@@ -2,10 +2,26 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use super::{result, OmnixCancellation, OmnixConversation, OmnixPart, TextCallback};
-use omnix_core::CoreError;
+use omnix_core::{conversation::ConversationDelta, CoreError};
 use omnix_core::{CoreMessage, MessagePart, StreamOutcome};
 use std::ffi::{c_char, c_void};
 use std::sync::mpsc::sync_channel;
+
+pub type EventCallback = unsafe extern "C" fn(*mut c_void, u32, *const u8, usize) -> bool;
+
+enum Delivery {
+    Runtime(Option<TextCallback>),
+    Caller(Option<TextCallback>),
+    Events(Option<EventCallback>),
+}
+
+fn payload(delta: &ConversationDelta) -> (u32, &str) {
+    match delta {
+        ConversationDelta::Text(text) => (0, text),
+        ConversationDelta::Reasoning(text) => (1, text),
+        ConversationDelta::Progress(phase) => (2, phase.as_str()),
+    }
+}
 
 /// # Safety
 /// Provide live handles, valid parts and an exclusive conversation for the
@@ -26,10 +42,9 @@ pub unsafe extern "C" fn omnix_conversation_send(
             parts,
             count,
             cancel,
-            callback,
+            Delivery::Runtime(callback),
             user,
             error,
-            false,
         )
     }
 }
@@ -53,29 +68,51 @@ pub unsafe extern "C" fn omnix_conversation_send_on_caller(
             parts,
             count,
             cancel,
-            callback,
+            Delivery::Caller(callback),
             user,
             error,
-            true,
         )
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+/// # Safety
+/// Provide live handles, valid parts and an exclusive conversation for the
+/// call. The callback must consume borrowed bytes synchronously and never unwind.
+#[no_mangle]
+pub unsafe extern "C" fn omnix_conversation_send_events_on_caller(
+    conversation: *mut OmnixConversation,
+    parts: *const OmnixPart,
+    count: usize,
+    cancel: *const OmnixCancellation,
+    callback: Option<EventCallback>,
+    user: *mut c_void,
+    error: *mut *mut c_char,
+) -> i32 {
+    unsafe {
+        send(
+            conversation,
+            parts,
+            count,
+            cancel,
+            Delivery::Events(callback),
+            user,
+            error,
+        )
+    }
+}
+
 unsafe fn send(
     conversation: *mut OmnixConversation,
     parts: *const OmnixPart,
     count: usize,
     cancel: *const OmnixCancellation,
-    callback: Option<TextCallback>,
+    delivery: Delivery,
     user: *mut c_void,
     error: *mut *mut c_char,
-    on_caller: bool,
 ) -> i32 {
     result(unsafe { error.as_mut() }, -1, || {
         let conversation = unsafe { conversation.as_mut() }.ok_or(CoreError::InvalidRequest)?;
         let cancel = unsafe { cancel.as_ref() }.ok_or(CoreError::InvalidRequest)?;
-        let callback = callback.ok_or(CoreError::InvalidRequest)?;
         if parts.is_null() || !(1..=16).contains(&count) {
             return Err(CoreError::InvalidRequest);
         }
@@ -103,20 +140,37 @@ unsafe fn send(
             });
         }
         let message = CoreMessage { parts: owned };
-        let mut stream = |consumer| {
-            conversation
-                .0
-                .send_message_stream(&message, consumer, cancel.0.clone())
-        };
-        let outcome = if on_caller {
-            relay(stream, |text| unsafe {
-                callback(user, text.as_ptr(), text.len())
-            })?
-        } else {
-            let user = user as usize;
-            stream(Box::new(move |text| unsafe {
-                callback(user as *mut c_void, text.as_ptr(), text.len())
-            }))?
+        let outcome = match delivery {
+            Delivery::Runtime(Some(callback)) => {
+                let user = user as usize;
+                conversation.0.send_message_stream(
+                    &message,
+                    Box::new(move |text| unsafe {
+                        callback(user as *mut c_void, text.as_ptr(), text.len())
+                    }),
+                    cancel.0.clone(),
+                )?
+            }
+            Delivery::Caller(Some(callback)) => relay(
+                |consumer| {
+                    conversation
+                        .0
+                        .send_message_stream(&message, consumer, cancel.0.clone())
+                },
+                |text| unsafe { callback(user, text.as_ptr(), text.len()) },
+            )?,
+            Delivery::Events(Some(callback)) => relay(
+                |consumer| {
+                    conversation
+                        .0
+                        .send_message_events(&message, consumer, cancel.0.clone())
+                },
+                |event| {
+                    let (kind, text) = payload(event);
+                    unsafe { callback(user, kind, text.as_ptr(), text.len()) }
+                },
+            )?,
+            _ => return Err(CoreError::InvalidRequest),
         };
         Ok(match outcome {
             StreamOutcome::Completed => 0,
@@ -127,13 +181,12 @@ unsafe fn send(
 
 // Keep the host callback and its context on the calling thread. Each chunk
 // must be acknowledged before the provider can continue. No unbounded queue.
-fn relay(
-    stream: impl FnOnce(Box<dyn FnMut(String) -> bool + Send>) -> Result<StreamOutcome, CoreError>
-        + Send,
-    mut consume: impl FnMut(&str) -> bool,
+fn relay<T: Send + 'static>(
+    stream: impl FnOnce(Box<dyn FnMut(T) -> bool + Send>) -> Result<StreamOutcome, CoreError> + Send,
+    mut consume: impl FnMut(&T) -> bool,
 ) -> Result<StreamOutcome, CoreError> {
     std::thread::scope(|scope| {
-        let (chunks, received) = sync_channel::<Option<String>>(0);
+        let (chunks, received) = sync_channel::<Option<T>>(0);
         let (answers, accepted) = sync_channel(0);
         let worker = scope.spawn(move || {
             // A provider may keep its callback after returning. Signal completion
@@ -165,10 +218,23 @@ mod tests {
     use super::*;
 
     #[test]
+    fn events_keep_provider_channels_separate() {
+        use omnix_core::conversation::RecoveryPhase;
+        assert_eq!(payload(&ConversationDelta::Text("a".into())), (0, "a"));
+        assert_eq!(payload(&ConversationDelta::Reasoning("b".into())), (1, "b"));
+        assert_eq!(
+            payload(&ConversationDelta::Progress(
+                RecoveryPhase::RestoringContext
+            )),
+            (2, "restoringContext")
+        );
+    }
+
+    #[test]
     fn delivers_on_caller_and_propagates_stop() {
         let caller = std::thread::current().id();
         let mut chunks = Vec::new();
-        let outcome = relay(
+        let outcome = relay::<String>(
             |mut emit| {
                 assert_ne!(std::thread::current().id(), caller);
                 assert!(emit("first".into()));
@@ -188,14 +254,14 @@ mod tests {
 
     #[test]
     fn preserves_failure_before_first_chunk() {
-        let result = relay(|_| Err(CoreError::InvalidRequest), |_| unreachable!());
+        let result = relay::<String>(|_| Err(CoreError::InvalidRequest), |_| unreachable!());
         assert!(matches!(result, Err(CoreError::InvalidRequest)));
     }
 
     #[test]
     fn returning_ends_delivery_even_if_provider_retains_callback() {
         let mut retained = None;
-        let outcome = relay(
+        let outcome = relay::<String>(
             |emit| {
                 retained = Some(emit);
                 Ok(StreamOutcome::Completed)

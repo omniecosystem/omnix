@@ -48,6 +48,28 @@ Existing hosts that need the previous Core export can rebuild with
 `OMNIX_CORE_ENABLE_LEGACY_KNOWLEDGE_AGENT` defined. New Core builds use the
 inference API by default.
 
+## Between turns
+
+Use `omnix_conversation_export` to obtain owned JSON and release it with
+`omnix_string_free`. To resume, open a fresh conversation with the original
+system prompt and call `omnix_conversation_restore` with thinking set to -1.
+The host decides where to persist the snapshot. Only restore trusted input.
+
+| Format | Purpose | Limit |
+| --- | --- | --- |
+| v1 | Validated pairs of user and assistant text | 2 MiB encoded |
+| v2 | Runtime checkpoint for media, requiring a compatible provider | 20 MiB encoded |
+| v3 | Import a portable transcript using the current thinking setting | 20 MiB encoded |
+
+Change the output limit and sampler with `omnix_conversation_reconfigure`.
+Use `omnix_conversation_set_thinking` only on providers supporting the transition.
+Check each return value and release any error string.
+
+For separate text, reasoning and progress channels, use
+`omnix_conversation_send_events_on_caller`. Only append text events to the
+answer. A provider may emit text alone. All three event kinds follow the
+same callback lifetime and stop rules.
+
 ## Testing direct Dart FFI
 
 Read the selected provider with `omnix_model_provider_id` and release the

@@ -63,7 +63,9 @@ Measure actual hardware use separately. Keep native FFI out of browser code.
 ## Binding migration
 
 The [C contract](../modules/core/c-api/include/omnix_core.h) covers model and
-conversation handles, sampling, multipart input, text streaming and cancellation.
+conversation handles, sampling, multipart input, streamed events, cancellation,
+[versioned snapshots](../modules/core/rust/src/conversation/snapshot.rs)
+and between-turn settings.
 The [Dart probe](../modules/core/c-api/tests/dart/bin/probe.dart) exercises
 the ABI independently of the published SDK.
 
