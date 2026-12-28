@@ -43,6 +43,14 @@ jobs:
           persist-credentials: false
       - id: plan
         run: python tool/ci/scope.py
+      - name: Reject invalid distribution modes before jobs can be skipped
+        env:
+          MODE: ${{ steps.plan.outputs.mode }}
+        run: |
+          case "$GITHUB_EVENT_NAME/$MODE" in
+            workflow_dispatch/all|pull_request/all|pull_request/android|pull_request/apple|pull_request/policy) ;;
+            *) echo "::error::Unexpected distribution mode '$MODE' for $GITHUB_EVENT_NAME"; exit 1 ;;
+          esac
       - run: python -B tool/sdk/dart/test_dart.py
       - name: Check Storage registry pin before scheduling native builds
         if: steps.plan.outputs.mode != 'policy' && steps.plan.outputs.core_only != 'true'

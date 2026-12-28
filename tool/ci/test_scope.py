@@ -1,13 +1,22 @@
 # Copyright 2026 The Omnix Authors
 # SPDX-License-Identifier: Apache-2.0
+from io import StringIO
 import unittest
 
 from unittest.mock import patch
 
-from scope import changed_paths, plan
+from scope import changed_paths, plan, write_outputs
 
 
 class ScopeTest(unittest.TestCase):
+    def test_actions_receives_literal_modes_and_lowercase_booleans(self):
+        for mode, flag in [("all", False), ("apple", True), ("android", True), ("policy", False)]:
+            with self.subTest(mode=mode):
+                output = StringIO()
+                write_outputs(dict(mode=mode, core_only=flag), output)
+                self.assertEqual(output.getvalue().splitlines(),
+                                 [f"mode={mode}", f"core_only={str(flag).lower()}"])
+
     @patch.dict("os.environ", GITHUB_EVENT_NAME="workflow_dispatch")
     def test_dispatch_always_runs_full_matrix(self):
         self.assertEqual(plan(changed_paths())["mode"], "all")

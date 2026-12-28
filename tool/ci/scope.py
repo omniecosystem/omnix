@@ -77,9 +77,14 @@ def plan(paths):
                                           for p in changes))
 
 
+def write_outputs(result, output):
+    # Actions compares mode as plain text. JSON encoding would include quotes.
+    print(f"mode={result['mode']}", file=output)
+    print(f"core_only={json.dumps(result['core_only'])}", file=output)
+
+
 if __name__ == "__main__":
     result = plan(changed_paths())
     print("Distribution plan", result)
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf8") as output:
-        for key, value in result.items():
-            print(f"{key}={json.dumps(value)}", file=output)
+        write_outputs(result, output)
