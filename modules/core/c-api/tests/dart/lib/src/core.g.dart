@@ -20,6 +20,118 @@ class Core {
     ffi.Pointer<T> Function<T extends ffi.NativeType>(String symbolName) lookup,
   ) : _lookup = lookup;
 
+  ffi.Pointer<OmnixEncoder> omnix_encoder_open(
+    ffi.Pointer<ffi.Char> path,
+    bool multimodal,
+    ffi.Pointer<ffi.Pointer<ffi.Char>> error,
+  ) {
+    return _omnix_encoder_open(path, multimodal, error);
+  }
+
+  late final _omnix_encoder_openPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<OmnixEncoder> Function(
+            ffi.Pointer<ffi.Char>,
+            ffi.Bool,
+            ffi.Pointer<ffi.Pointer<ffi.Char>>,
+          )
+        >
+      >('omnix_encoder_open');
+  late final _omnix_encoder_open = _omnix_encoder_openPtr
+      .asFunction<
+        ffi.Pointer<OmnixEncoder> Function(
+          ffi.Pointer<ffi.Char>,
+          bool,
+          ffi.Pointer<ffi.Pointer<ffi.Char>>,
+        )
+      >();
+
+  ffi.Pointer<ffi.Char> omnix_encoder_profile(
+    ffi.Pointer<OmnixEncoder> encoder,
+    ffi.Pointer<ffi.Size> dimension,
+    ffi.Pointer<ffi.Pointer<ffi.Char>> error,
+  ) {
+    return _omnix_encoder_profile(encoder, dimension, error);
+  }
+
+  late final _omnix_encoder_profilePtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<ffi.Char> Function(
+            ffi.Pointer<OmnixEncoder>,
+            ffi.Pointer<ffi.Size>,
+            ffi.Pointer<ffi.Pointer<ffi.Char>>,
+          )
+        >
+      >('omnix_encoder_profile');
+  late final _omnix_encoder_profile = _omnix_encoder_profilePtr
+      .asFunction<
+        ffi.Pointer<ffi.Char> Function(
+          ffi.Pointer<OmnixEncoder>,
+          ffi.Pointer<ffi.Size>,
+          ffi.Pointer<ffi.Pointer<ffi.Char>>,
+        )
+      >();
+
+  int omnix_encoder_embed(
+    ffi.Pointer<OmnixEncoder> encoder,
+    int task,
+    ffi.Pointer<OmnixPart> parts,
+    int count,
+    ffi.Pointer<ffi.Float> output,
+    int capacity,
+    ffi.Pointer<ffi.Pointer<ffi.Char>> error,
+  ) {
+    return _omnix_encoder_embed(
+      encoder,
+      task,
+      parts,
+      count,
+      output,
+      capacity,
+      error,
+    );
+  }
+
+  late final _omnix_encoder_embedPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Int32 Function(
+            ffi.Pointer<OmnixEncoder>,
+            ffi.Uint32,
+            ffi.Pointer<OmnixPart>,
+            ffi.Size,
+            ffi.Pointer<ffi.Float>,
+            ffi.Size,
+            ffi.Pointer<ffi.Pointer<ffi.Char>>,
+          )
+        >
+      >('omnix_encoder_embed');
+  late final _omnix_encoder_embed = _omnix_encoder_embedPtr
+      .asFunction<
+        int Function(
+          ffi.Pointer<OmnixEncoder>,
+          int,
+          ffi.Pointer<OmnixPart>,
+          int,
+          ffi.Pointer<ffi.Float>,
+          int,
+          ffi.Pointer<ffi.Pointer<ffi.Char>>,
+        )
+      >();
+
+  void omnix_encoder_close(ffi.Pointer<OmnixEncoder> encoder) {
+    return _omnix_encoder_close(encoder);
+  }
+
+  late final _omnix_encoder_closePtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<OmnixEncoder>)>>(
+        'omnix_encoder_close',
+      );
+  late final _omnix_encoder_close = _omnix_encoder_closePtr
+      .asFunction<void Function(ffi.Pointer<OmnixEncoder>)>();
+
   ffi.Pointer<ffi.Char> omnix_install_model(
     ffi.Pointer<ffi.Char> root,
     ffi.Pointer<ffi.Char> spec,
@@ -99,6 +211,126 @@ class Core {
             >
           >,
           ffi.Pointer<ffi.Void>,
+          ffi.Pointer<ffi.Pointer<ffi.Char>>,
+        )
+      >();
+
+  ffi.Pointer<ffi.Char> omnix_adopt_model(
+    ffi.Pointer<ffi.Char> root,
+    ffi.Pointer<ffi.Char> spec,
+    ffi.Pointer<ffi.Char> source,
+    ffi.Pointer<OmnixCancellation> cancel,
+    ffi.Pointer<ffi.Pointer<ffi.Char>> error,
+  ) {
+    return _omnix_adopt_model(root, spec, source, cancel, error);
+  }
+
+  late final _omnix_adopt_modelPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<ffi.Char> Function(
+            ffi.Pointer<ffi.Char>,
+            ffi.Pointer<ffi.Char>,
+            ffi.Pointer<ffi.Char>,
+            ffi.Pointer<OmnixCancellation>,
+            ffi.Pointer<ffi.Pointer<ffi.Char>>,
+          )
+        >
+      >('omnix_adopt_model');
+  late final _omnix_adopt_model = _omnix_adopt_modelPtr
+      .asFunction<
+        ffi.Pointer<ffi.Char> Function(
+          ffi.Pointer<ffi.Char>,
+          ffi.Pointer<ffi.Char>,
+          ffi.Pointer<ffi.Char>,
+          ffi.Pointer<OmnixCancellation>,
+          ffi.Pointer<ffi.Pointer<ffi.Char>>,
+        )
+      >();
+
+  ffi.Pointer<ffi.Char> omnix_reserve_transfer(
+    ffi.Pointer<ffi.Char> root,
+    ffi.Pointer<ffi.Char> spec,
+    ffi.Pointer<ffi.Char> host,
+    ffi.Pointer<ffi.Pointer<ffi.Char>> error,
+  ) {
+    return _omnix_reserve_transfer(root, spec, host, error);
+  }
+
+  late final _omnix_reserve_transferPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<ffi.Char> Function(
+            ffi.Pointer<ffi.Char>,
+            ffi.Pointer<ffi.Char>,
+            ffi.Pointer<ffi.Char>,
+            ffi.Pointer<ffi.Pointer<ffi.Char>>,
+          )
+        >
+      >('omnix_reserve_transfer');
+  late final _omnix_reserve_transfer = _omnix_reserve_transferPtr
+      .asFunction<
+        ffi.Pointer<ffi.Char> Function(
+          ffi.Pointer<ffi.Char>,
+          ffi.Pointer<ffi.Char>,
+          ffi.Pointer<ffi.Char>,
+          ffi.Pointer<ffi.Pointer<ffi.Char>>,
+        )
+      >();
+
+  ffi.Pointer<ffi.Char> omnix_pending_transfers(
+    ffi.Pointer<ffi.Char> root,
+    ffi.Pointer<ffi.Char> host,
+    ffi.Pointer<ffi.Pointer<ffi.Char>> error,
+  ) {
+    return _omnix_pending_transfers(root, host, error);
+  }
+
+  late final _omnix_pending_transfersPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<ffi.Char> Function(
+            ffi.Pointer<ffi.Char>,
+            ffi.Pointer<ffi.Char>,
+            ffi.Pointer<ffi.Pointer<ffi.Char>>,
+          )
+        >
+      >('omnix_pending_transfers');
+  late final _omnix_pending_transfers = _omnix_pending_transfersPtr
+      .asFunction<
+        ffi.Pointer<ffi.Char> Function(
+          ffi.Pointer<ffi.Char>,
+          ffi.Pointer<ffi.Char>,
+          ffi.Pointer<ffi.Pointer<ffi.Char>>,
+        )
+      >();
+
+  ffi.Pointer<ffi.Char> omnix_complete_transfer(
+    ffi.Pointer<ffi.Char> root,
+    ffi.Pointer<ffi.Char> id,
+    ffi.Pointer<OmnixCancellation> cancel,
+    ffi.Pointer<ffi.Pointer<ffi.Char>> error,
+  ) {
+    return _omnix_complete_transfer(root, id, cancel, error);
+  }
+
+  late final _omnix_complete_transferPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<ffi.Char> Function(
+            ffi.Pointer<ffi.Char>,
+            ffi.Pointer<ffi.Char>,
+            ffi.Pointer<OmnixCancellation>,
+            ffi.Pointer<ffi.Pointer<ffi.Char>>,
+          )
+        >
+      >('omnix_complete_transfer');
+  late final _omnix_complete_transfer = _omnix_complete_transferPtr
+      .asFunction<
+        ffi.Pointer<ffi.Char> Function(
+          ffi.Pointer<ffi.Char>,
+          ffi.Pointer<ffi.Char>,
+          ffi.Pointer<OmnixCancellation>,
           ffi.Pointer<ffi.Pointer<ffi.Char>>,
         )
       >();
@@ -666,6 +898,17 @@ class Core {
             )
           >();
 
+  int omnix_error_code(ffi.Pointer<ffi.Char> error) {
+    return _omnix_error_code(error);
+  }
+
+  late final _omnix_error_codePtr =
+      _lookup<ffi.NativeFunction<ffi.Uint32 Function(ffi.Pointer<ffi.Char>)>>(
+        'omnix_error_code',
+      );
+  late final _omnix_error_code = _omnix_error_codePtr
+      .asFunction<int Function(ffi.Pointer<ffi.Char>)>();
+
   void omnix_string_free(ffi.Pointer<ffi.Char> string) {
     return _omnix_string_free(string);
   }
@@ -709,3 +952,5 @@ final class OmnixSampling extends ffi.Struct {
   @ffi.Uint32()
   external int seed;
 }
+
+final class OmnixEncoder extends ffi.Opaque {}

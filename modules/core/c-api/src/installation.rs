@@ -99,3 +99,95 @@ pub unsafe extern "C" fn omnix_remove_model(
         owned(serde_json::to_string(&host_path).map_err(|_| CoreError::InvalidRequest)?)
     })
 }
+
+/// # Safety
+/// Borrow valid UTF-8 inputs and a live cancellation handle until return.
+/// The source must remain immutable while registered. Free returned strings
+/// with omnix_string_free. The optional error slot must be writable.
+#[no_mangle]
+pub unsafe extern "C" fn omnix_adopt_model(
+    root: *const c_char,
+    document: *const c_char,
+    source: *const c_char,
+    cancel: *const OmnixCancellation,
+    error: *mut *mut c_char,
+) -> *mut c_char {
+    result(unsafe { error.as_mut() }, null_mut(), || {
+        let cancel = unsafe { cancel.as_ref() }.ok_or(CoreError::InvalidRequest)?;
+        let model = store::adopt_file(
+            Path::new(unsafe { utf8(root)? }),
+            spec(unsafe { utf8(document)? })?,
+            Path::new(unsafe { utf8(source)? }),
+            &cancel.0,
+        )
+        .map_err(CoreError::BackendFailure)?;
+        owned(model.path)
+    })
+}
+
+/// # Safety
+/// Borrow valid UTF-8 inputs. Host may be null for the default scheduler.
+/// Supply a writable or null error slot. Free returned JSON with omnix_string_free.
+#[no_mangle]
+pub unsafe extern "C" fn omnix_reserve_transfer(
+    root: *const c_char,
+    document: *const c_char,
+    host: *const c_char,
+    error: *mut *mut c_char,
+) -> *mut c_char {
+    result(unsafe { error.as_mut() }, null_mut(), || {
+        let root = Path::new(unsafe { utf8(root)? });
+        let spec = spec(unsafe { utf8(document)? })?;
+        let reservation = if host.is_null() {
+            store::reserve_transfer(root, spec)
+        } else {
+            store::reserve_transfer_for_host(root, spec, unsafe { utf8(host)? })
+        }
+        .map_err(CoreError::BackendFailure)?;
+        owned(serde_json::to_string(&reservation).map_err(|_| CoreError::InvalidRequest)?)
+    })
+}
+
+/// # Safety
+/// Borrow valid UTF-8 inputs. Host may be null for the default scheduler.
+/// Supply a writable or null error slot. Free returned JSON with omnix_string_free.
+#[no_mangle]
+pub unsafe extern "C" fn omnix_pending_transfers(
+    root: *const c_char,
+    host: *const c_char,
+    error: *mut *mut c_char,
+) -> *mut c_char {
+    result(unsafe { error.as_mut() }, null_mut(), || {
+        let root = Path::new(unsafe { utf8(root)? });
+        let pending = if host.is_null() {
+            store::pending_transfers(root)
+        } else {
+            store::pending_transfers_for_host(root, unsafe { utf8(host)? })
+        }
+        .map_err(CoreError::BackendFailure)?;
+        owned(serde_json::to_string(&pending).map_err(|_| CoreError::InvalidRequest)?)
+    })
+}
+
+/// # Safety
+/// Borrow valid UTF-8 inputs and a live cancellation handle until return.
+/// Stop writing the file first. Supply a writable or null error slot.
+/// Free the resulting path with omnix_string_free.
+#[no_mangle]
+pub unsafe extern "C" fn omnix_complete_transfer(
+    root: *const c_char,
+    id: *const c_char,
+    cancel: *const OmnixCancellation,
+    error: *mut *mut c_char,
+) -> *mut c_char {
+    result(unsafe { error.as_mut() }, null_mut(), || {
+        let cancel = unsafe { cancel.as_ref() }.ok_or(CoreError::InvalidRequest)?;
+        let model = store::complete_transfer(
+            Path::new(unsafe { utf8(root)? }),
+            unsafe { utf8(id)? },
+            &cancel.0,
+        )
+        .map_err(CoreError::BackendFailure)?;
+        owned(model.path)
+    })
+}

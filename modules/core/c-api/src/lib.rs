@@ -5,9 +5,13 @@
 #[path = "../../../agent/c-api/src/knowledge_agent.rs"]
 mod knowledge_agent;
 
+#[cfg(feature = "litertlm-embedding-engine")]
+pub mod embedding;
 #[cfg(feature = "model-installation")]
 pub mod installation;
 
+mod errors;
+pub use errors::omnix_error_code;
 mod models;
 pub use models::{
     omnix_model_close, omnix_model_open, omnix_model_pool_close, omnix_model_pool_count,
@@ -91,7 +95,7 @@ pub fn result<T>(
     if let Some(error) = error {
         *error = match &outcome {
             Ok(_) => null_mut(),
-            Err(cause) => CString::new(cause.to_string()).map_or(null_mut(), CString::into_raw),
+            Err(cause) => errors::allocate(cause),
         };
     }
     outcome.unwrap_or(fallback)
@@ -171,6 +175,7 @@ pub unsafe extern "C" fn omnix_cancellation_free(cancel: *mut OmnixCancellation)
 #[no_mangle]
 pub unsafe extern "C" fn omnix_string_free(string: *mut c_char) {
     if !string.is_null() {
+        errors::forget(string);
         drop(unsafe { CString::from_raw(string) });
     }
 }

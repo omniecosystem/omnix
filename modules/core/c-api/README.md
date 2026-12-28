@@ -76,6 +76,39 @@ from a trusted manifest.
 Release output strings with `omnix_string_free`. The caller owns the store
 and coordinates access. No generation call initiates a download.
 
+Use `omnix_adopt_model` to register an immutable file in place. The host
+retains ownership. To schedule a transfer with the OS, call
+`omnix_reserve_transfer`, write only to the returned staging path and close
+the writer. After a restart, recover reservations with
+`omnix_pending_transfers` and the same scheduler label. Call
+`omnix_complete_transfer` with the reservation ID to verify and activate.
+An incomplete file stays pending. Labels filter listings within a trusted
+store. Keep separate trust domains in separate roots.
+
+## Optional embeddings
+
+Enable Cargo feature `litertlm-embedding-engine` and define
+`OMNIX_CORE_ENABLE_EMBEDDINGS`. On Windows x64 stage the pinned v0.18
+`litert-lm.dll` beside Core in addition to the chat runtime. See the
+[SDK bundle recipe](../dart-api/tool/src/embedding_engine_bundle.dart).
+
+1. Open a trusted EmbeddingGemma 2 file with `omnix_encoder_open`.
+   Use the mode matching the bundle. Use a worker for all blocking calls.
+2. Read the profile ID and vector dimension with `omnix_encoder_profile`.
+   Persist the ID alongside your index. Only compare compatible profiles.
+3. Allocate a buffer of that many floats. Pass ordered parts for one item
+   to `omnix_encoder_embed`. Use the document task for stored items and the
+   query task for retrieval. Copy results before reusing the buffer.
+4. Free the profile ID and close the encoder with `omnix_encoder_close`.
+
+## Errors
+
+For a failed operation, call `omnix_error_code(error)` on the original
+non-null error pointer before releasing it with `omnix_string_free`.
+The category remains valid across other calls until release. Use the text
+for diagnostics. Individual installer and runtime failures currently share
+the backend failure category. Stream cancellation has its own return status.
+
 ## Sharing loaded models
 
 Use `omnix_model_open` for an independent load. To share compatible loads
@@ -127,6 +160,10 @@ dual-provider build above for both commands. Place runtime DLLs beside it.
 dart pub get
 # Requires the installation feature. Uses a temporary store.
 dart run bin/install.dart <library>
+# Optional live download of a pinned GGUF vocabulary fixture.
+dart run bin/install.dart <library> --network
+# Requires the embedding engine feature and text weights.
+dart run bin/embedding.dart <library> <embeddinggemma-2-model>
 # Requires both providers. Replays a completed exchange using a new engine.
 dart run bin/handoff.dart <library> <gguf-model> <litertlm-model> <cache-directory>
 dart run bin/pool.dart <library> <gguf-model>

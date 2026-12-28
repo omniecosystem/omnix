@@ -22,6 +22,20 @@ same load, unsupported-input, streaming, cancellation and cleanup tests.
 Embedding-only models need their own operation contract. They need not
 implement a conversation to participate.
 
+### Optional C features and remaining Dart parity
+
+- The [installation probe](../modules/core/c-api/tests/dart/bin/install.dart)
+  covers verified import, optional HTTPS, adoption, inventory and external
+  scheduler handoff. The Dart wrapper must still map worker progress and
+  cancellation to its existing async API. Real OS background jobs need
+  device tests across process restarts.
+- The [embedding probe](../modules/core/c-api/tests/dart/bin/embedding.dart)
+  exercises EmbeddingGemma 2 text on Windows x64 CPU. Qualify media bundles
+  separately. The legacy LiteRT model plus tokenizer path remains in FRB.
+- Use the original error pointer to read its category before freeing it.
+  Preserve operation-specific diagnostics. Installer failures still use a
+  common backend category until Rust exposes typed installer errors.
+
 ## Changing models in an application
 
 A host may keep one visible thread while switching models. Finish or stop

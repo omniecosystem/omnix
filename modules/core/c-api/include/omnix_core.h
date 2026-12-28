@@ -30,6 +30,21 @@ typedef struct {
 enum { OMNIX_TEXT = 0, OMNIX_IMAGE = 1, OMNIX_AUDIO = 2 };
 enum { OMNIX_COMPLETED = 0, OMNIX_CANCELLED = 1, OMNIX_ERROR = -1 };
 
+#ifdef OMNIX_CORE_ENABLE_EMBEDDINGS
+/* Requires litertlm-embedding-engine. Use a trusted immutable EmbeddingGemma 2
+ * file matching the chosen mode. Exclusive blocking calls. Release profile
+ * IDs and error strings with omnix_string_free. Handles are nullable on error. */
+typedef struct OmnixEncoder OmnixEncoder;
+enum { OMNIX_RETRIEVAL_QUERY = 0, OMNIX_RETRIEVAL_DOCUMENT = 1 };
+OmnixEncoder *omnix_encoder_open(const char *path, bool multimodal, char **error);
+char *omnix_encoder_profile(const OmnixEncoder *encoder, size_t *dimension, char **error);
+/* The ordered parts encode one item. Capacity counts floats. On success (0)
+ * exactly dimension floats are written. On failure (-1) output is untouched. */
+int32_t omnix_encoder_embed(OmnixEncoder *encoder, uint32_t task, const OmnixPart *parts,
+                            size_t count, float *output, size_t capacity, char **error);
+void omnix_encoder_close(OmnixEncoder *encoder);
+#endif
+
 #ifdef OMNIX_CORE_ENABLE_MODEL_INSTALLATION
 /* Requires the model-installation build feature. Blocking calls with borrowed
  * UTF-8 arguments. Use an absolute private root. A spec is JSON with filename,
@@ -44,6 +59,17 @@ typedef void (*OmnixProgressCallback)(void *user, uint32_t phase, uint64_t recei
 char *omnix_install_model(const char *root, const char *spec, const char *source,
                           bool network, const char *token, const OmnixCancellation *cancel,
                           OmnixProgressCallback progress, void *user, char **error);
+/* Register a trusted immutable file in place. Returns its verified path. */
+char *omnix_adopt_model(const char *root, const char *spec, const char *source,
+                        const OmnixCancellation *cancel, char **error);
+/* Reserve a staging path for an external scheduler. Returns JSON {id,spec,path}.
+ * Use the same host label to list pending records. NULL selects the default
+ * scheduler. Labels partition discovery within one host-owned store. */
+char *omnix_reserve_transfer(const char *root, const char *spec, const char *host, char **error);
+char *omnix_pending_transfers(const char *root, const char *host, char **error);
+/* After the writer closes the file, verify and publish it. Returns the final path. */
+char *omnix_complete_transfer(const char *root, const char *id, const OmnixCancellation *cancel,
+                              char **error);
 /* JSON array of {spec, path} records. */
 char *omnix_list_models(const char *root, char **error);
 /* Release model handles first. Returns JSON null for a managed copy, or a JSON
@@ -129,6 +155,15 @@ int32_t omnix_knowledge_agent_run(OmnixModel *model, const char *system_prompt,
     OmnixKnowledgeCallback retrieve, OmnixTextCallback delta, OmnixTextCallback final_answer,
     void *user, char **error);
 #endif
+enum {
+    OMNIX_NO_ERROR = 0, OMNIX_INVALID_REQUEST = 1, OMNIX_INVALID_MODEL_PATH = 2,
+    OMNIX_INVALID_PROVIDER = 3, OMNIX_DUPLICATE_PROVIDER = 4,
+    OMNIX_NO_COMPATIBLE_PROVIDER = 5, OMNIX_PREFERRED_PROVIDER_UNAVAILABLE = 6,
+    OMNIX_BACKEND_FAILURE = 7
+};
+/* Pass the original error pointer before freeing it. NULL returns zero.
+ * A copied message is not an error handle. */
+uint32_t omnix_error_code(const char *error);
 void omnix_string_free(char *string);
 
 #ifdef __cplusplus

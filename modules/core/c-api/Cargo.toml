@@ -13,6 +13,7 @@ crate-type = ["cdylib", "rlib"]
 default = ["litertlm"]
 litertlm = ["omnix-core/litertlm"]
 llamacpp = ["omnix-core/llamacpp"]
+litertlm-embedding-engine = ["litertlm", "omnix-core/litertlm-embedding-engine"]
 model-installation = ["omnix-core/model-installation", "dep:serde_json"]
 legacy-knowledge-agent = ["dep:omnix-agent"]
 
