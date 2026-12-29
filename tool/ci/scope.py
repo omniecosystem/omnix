@@ -58,6 +58,12 @@ def plan(paths):
     if not paths:
         return dict(mode="all", core_only=False)
     changes = [p for p in paths if not p.endswith(".md") and not p.startswith("website/")]
+    # PR native matrices build checkout Core. A registry pin alone changes
+    # only the release build, which always runs the full matrix on dispatch.
+    pin = "tool/sdk/dart/core-registry.toml"
+    if pin in changes and all(p in {pin, ".github/workflows/dart-distribution.yml"}
+                              or p.startswith("tool/ci/") for p in changes):
+        return dict(mode="registry", core_only=True)
     if all(p.startswith("tool/ci/") or outside_distribution(p) or p in {
         ".github/workflows/quality.yml", ".github/workflows/dart-distribution.yml"
     } for p in changes):
