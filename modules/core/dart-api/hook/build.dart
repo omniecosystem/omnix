@@ -187,35 +187,25 @@ void main(List<String> args) async {
       if (llamaCpp && input.config.code.targetOS == OS.windows)
         'CMAKE_GENERATOR_x86_64_pc_windows_msvc': 'NMake Makefiles',
     };
-    if (embeddings == true &&
+    var buildInput = input;
+    if ((llamaCpp || embeddings == true) &&
         Platform.isWindows &&
         input.config.code.targetOS == OS.windows) {
-      // SentencePiece's protobuf object names need a shorter root than the
-      // default temporary build directory. Preserve the hook
-      // configuration discriminator and use the same official Rust builder.
+      // Both llama.cpp compiler probes and SentencePiece object paths can
+      // exceed NMake limits under the default hooks build directory.
       final key = sha256
           .convert(utf8.encode(input.outputDirectoryShared.toString()))
           .toString()
           .substring(0, 12);
       final profile = Platform.environment['USERPROFILE'];
       if (profile == null || profile.isEmpty) {
-        throw StateError('Windows native embedding build needs USERPROFILE.');
+        throw StateError('Windows CMake build needs USERPROFILE.');
       }
       final cache = Directory.fromUri(
         Directory(profile).uri.resolve('.omnix/c/$key/'),
       );
       await cache.create(recursive: true);
-      await rust.RustBuilder(
-        assetName: 'src/ffi/core.g.dart',
-        cratePath: cratePath,
-        enableDefaultFeatures: false,
-        features: features,
-        extraCargoEnvironmentVariables: environment,
-      ).run(
-        input: BuildInput({...input.json, 'out_dir_shared': cache.path}),
-        output: output,
-      );
-      return;
+      buildInput = BuildInput({...input.json, 'out_dir_shared': cache.path});
     }
     await rust.RustBuilder(
       assetName: 'src/ffi/core.g.dart',
@@ -223,7 +213,7 @@ void main(List<String> args) async {
       enableDefaultFeatures: false,
       features: features,
       extraCargoEnvironmentVariables: environment,
-    ).run(input: input, output: output);
+    ).run(input: buildInput, output: output);
   });
 }
 
