@@ -90,7 +90,7 @@ Directory? nativeMirror(BuildInput input) {
 }
 
 String bridgeName(String target, String package, {bool cAssets = false}) {
-  final stem = '${package}_${cAssets ? "c" : "bridge"}';
+  final stem = cAssets ? package : '${package}_bridge';
   return switch (target) {
     'windows-x64' => '$stem.dll',
     'android-arm64' => 'lib$stem.so',

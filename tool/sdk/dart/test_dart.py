@@ -160,7 +160,7 @@ class DistributionTest(unittest.TestCase):
         selector = self.output / "lib/src/ffi/distribution.dart"
         self.assertIn("usesCoreCAssets = true", selector.read_text())
         self.assertEqual(json.loads((self.output / "native/manifest.json").read_text()), manifest)
-        asset = self.root / "sdk-assets/windows-x64-litertlm-model-installation-omnix_core_c.dll"
+        asset = self.root / "sdk-assets/windows-x64-litertlm-model-installation-omnix_core.dll"
         self.assertEqual(asset.read_bytes(), binary.read_bytes())
 
     def test_manifest_only(self):

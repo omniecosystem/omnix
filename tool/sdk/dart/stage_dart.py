@@ -76,6 +76,10 @@ def copy_bridges(module, bundle, destination, assets, android_runtime):
         if not source.resolve().is_relative_to(bundle.resolve()):
             raise ValueError(f"Invalid input path {source}")
         name = f"{target}-{profile.replace('+', '-')}-{relative.name}"
+        if core_ffi:
+            # Cargo distinguishes the binding crate from its Rust dependency.
+            # Dart loads the module by name without the internal crate suffix.
+            name = name.replace("omnix_core_c.", "omnix_core.")
         if module == "storage":
             name = f"{target}-{profile}-c-{relative.name}"
         copy_verified(source, assets / name, checksum)

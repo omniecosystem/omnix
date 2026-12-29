@@ -48,6 +48,18 @@ void main() {
     );
   });
 
+  test('Core library names stay independent of binding language', () {
+    for (final entry in const {
+      'windows-x64': 'omnix_core.dll',
+      'android-arm64': 'libomnix_core.so',
+      'macos-arm64': 'libomnix_core.dylib',
+      'ios-arm64': 'libomnix_core.dylib',
+      'ios-sim-arm64': 'libomnix_core.dylib',
+    }.entries) {
+      expect(bridgeName(entry.key, 'omnix_core', cAssets: true), entry.value);
+    }
+  });
+
   test('C assets require their own manifest, filename and digest', () async {
     Future<Uri?> load() => resolve('auto', cAssets: true);
     await expectLater(load(), throwsFormatException);
@@ -58,7 +70,7 @@ void main() {
     await expectLater(resolve('auto'), throwsFormatException);
     await expectLater(load(), throwsA(isA<FileSystemException>()));
     final asset = await dll.rename(
-      root.uri.resolve('windows-x64-litertlm-omnix_core_c.dll').toFilePath(),
+      root.uri.resolve('windows-x64-litertlm-omnix_core.dll').toFilePath(),
     );
     expect(await load(), asset.uri);
     await expectLater(resolve('source', cAssets: true), throwsUnsupportedError);
