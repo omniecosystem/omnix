@@ -42,7 +42,7 @@ The [model worker tests](../modules/core/dart-api/test/ffi_model_worker_test.dar
 exercise an internal C ABI adapter. Each worker owns a separate pool.
 Compatible shared opens get independent handles. A live conversation
 retains its engine after its model handles close. This worker serializes
-operations and does not yet replace the public conversation transport.
+operations through the Core C ABI.
 
 Set `OMNIX_GGUF_MODEL` and `OMNIX_LITERT_MODEL` to absolute paths to
 trusted local text models, and optionally set `OMNIX_TEST_CACHE` to an
@@ -50,7 +50,7 @@ existing cache directory. From `modules/core/dart-api` run against a
 dual-provider Windows build with its LiteRT-LM dependencies.
 
 ```powershell
-dart --packages=.dart_tool/package_config.json -DOMNIX_CORE_FFI_LIBRARY=C:/staged/omnix_core_c.dll test/ffi_model_worker_test.dart
+dart test test/ffi_model_worker_test.dart
 ```
 
 ### Optional C features and remaining Dart parity
@@ -62,22 +62,23 @@ dart --packages=.dart_tool/package_config.json -DOMNIX_CORE_FFI_LIBRARY=C:/stage
   device tests across process restarts.
 - The [embedding probe](../modules/core/c-api/tests/dart/bin/embedding.dart)
   exercises EmbeddingGemma 2 text on Windows x64 CPU. Qualify media bundles
-  separately. The legacy LiteRT model plus tokenizer path remains in FRB.
+  separately. The legacy model and tokenizer use the tensor encoder ABI.
 - Use the original error pointer to read its category before freeing it.
   Preserve operation-specific diagnostics. Installer failures still use a
   common backend category until Rust exposes typed installer errors.
 
 ### Qualifying the Dart installer
 
-Build a trusted local Core C library with `model-installation`. From
-`modules/core/dart-api` after `dart pub get`, run the public API tests
-against the staged library. Leave out the network flag for offline tests.
+Enable `model_installation: true` under `hooks.user_defines.omnix_core` in
+the test consumer. Run the installer tests with its native assets.
 
 ```powershell
-dart --packages=.dart_tool/package_config.json -DOMNIX_CORE_FFI_LIBRARY=C:/staged/omnix_core_c.dll -DOMNIX_TEST_NETWORK=true test/ffi_installation_test.dart
+$env:OMNIX_TEST_INSTALLATION = '1'
+dart test test/ffi_installation_test.dart
 ```
 
-With an unoptimized native build, add `-DOMNIX_TEST_SLOW_IMPORT=true`
+Network tests require the `OMNIX_TEST_NETWORK=true` compile-time define.
+Use the `OMNIX_TEST_SLOW_IMPORT=true` define with an unoptimized build
 to exercise cancellation during a 128 MiB import. The probe needs a
 transfer longer than the 200 ms polling interval. Workers retain one
 progress snapshot per job. Each host isolate allows 32 concurrent jobs.
@@ -86,25 +87,19 @@ can recover pending reservations in the same store.
 
 ### Qualifying the Dart encoder
 
-The public `OmnixEmbeddingModel` API can exercise the direct ABI in a
-maintainer build. The default path still uses FRB. The compile-time override
-selects the installer and EmbeddingGemma 2. It must point to a trusted local Core
-library built with `litertlm-embedding-engine` and its runtime dependencies.
-Keep machine paths out of published build settings.
-
-From `modules/core/dart-api` on Windows, after `dart pub get`, set
-`OMNIX_EMBEDDING_MODEL` to an absolute text bundle path and run the following
-against a locally staged DLL. This exercises the package API separately
-from the Native Assets hook.
+Enable `embedding_engine: true` and point `OMNIX_EMBEDDING_MODEL` to a trusted
+EmbeddingGemma 2 bundle. For the optional legacy case, enable `embeddings: true`
+and set `OMNIX_GECKO_MODEL` and `OMNIX_GECKO_TOKENIZER`.
 
 ```powershell
-dart --packages=.dart_tool/package_config.json -DOMNIX_CORE_FFI_LIBRARY=C:/staged/omnix_core_c.dll test/ffi_embedding_test.dart
+$env:OMNIX_TEST_EMBEDDINGS = '1'
+dart test test/ffi_embedding_test.dart
 ```
 
 The [worker](../modules/core/dart-api/lib/src/ffi/encoder_worker.dart) keeps
 the native handle on one isolate. The model serializes requests, drains
 accepted work before close and rejects subsequent calls. Before release,
-replace the override with verified asset resolution and qualify the legacy
+qualify the legacy
 tokenizer and media paths.
 
 ## Changing models in an application
@@ -168,11 +163,10 @@ and between-turn settings.
 The [Dart probe](../modules/core/c-api/tests/dart/bin/probe.dart) exercises
 the ABI independently of the published SDK.
 
-Before switching the SDK, compare history restoration, reconfiguration,
-reasoning and progress events, shared loads, errors and cancellation with
-the existing bridge. Account separately for embeddings, installation and
-transfer operations. Retain the public Dart API and verify application
-restart and Stop during generation on each target before retiring FRB.
+Before release, compare history restoration, reconfiguration, reasoning,
+progress events, shared loads, errors and cancellation with the previous SDK.
+Verify restart and Stop during generation on each target. Qualify embeddings
+and model installation separately.
 
 ## Delivery checklist
 
