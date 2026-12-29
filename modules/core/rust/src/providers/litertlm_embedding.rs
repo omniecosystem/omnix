@@ -112,9 +112,14 @@ impl LiteRtLmEmbeddingModel {
         model: &Path,
         multimodal: bool,
     ) -> Result<Self, CoreError> {
-        if !library.is_absolute() || !library.is_file() || !model.is_absolute() || !model.is_file()
-        {
+        if !model.is_absolute() || !model.is_file() {
             return Err(CoreError::InvalidModelPath);
+        }
+        if !library.is_absolute() || !library.is_file() {
+            return Err(failure(format!(
+                "Missing LiteRT-LM embedding runtime at {}",
+                library.display()
+            )));
         }
         if crate::probe_model_format(model)? != crate::ModelFormat::LiteRtLm {
             return Err(CoreError::InvalidRequest);

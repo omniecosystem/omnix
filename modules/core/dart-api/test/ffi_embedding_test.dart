@@ -17,6 +17,29 @@ void main() {
             modelPath: modelPath,
             convention: OmnixEmbeddingConvention.embeddingGemma2,
           );
+      final gecko = Platform.environment['OMNIX_GECKO_MODEL'];
+      final tokenizer = Platform.environment['OMNIX_GECKO_TOKENIZER'];
+      test(
+        'legacy Gecko uses the tensor encoder and supplied tokenizer',
+        () async {
+          final model = await OmnixEmbeddingModel.open(
+            modelPath: gecko!,
+            tokenizerPath: tokenizer!,
+            convention: OmnixEmbeddingConvention.legacyGecko,
+          );
+          addTearDown(model.close);
+          expect(model.sequenceLength, greaterThan(0));
+          expect(model.profile, isNotEmpty);
+          final vector = await model.generateEmbedding(
+            'Which city is in France?',
+            document: false,
+          );
+          expect(vector.length, model.dimension);
+          expect(vector.every((v) => v.isFinite), isTrue);
+          expect(vector.any((v) => v != 0), isTrue);
+        },
+        skip: gecko == null || tokenizer == null,
+      );
       test('invalid model fails startup without leaving a worker', () async {
         await expectLater(open('relative.litertlm'), throwsArgumentError);
       });

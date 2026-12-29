@@ -3,6 +3,14 @@
 
 import 'dart:typed_data';
 
+/// The explicitly selected tokenizer and task convention.
+enum OmnixEmbeddingConvention {
+  gemma,
+  legacyGecko,
+  embeddingGemma2,
+  embeddingGemma2Multimodal,
+}
+
 /// An ordered text or encoded media input supplied by the host.
 ///
 /// Video containers must be decoded into frame images by the host. Image and

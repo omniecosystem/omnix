@@ -5,7 +5,7 @@
 #[path = "../../../agent/c-api/src/knowledge_agent.rs"]
 mod knowledge_agent;
 
-#[cfg(feature = "litertlm-embedding-engine")]
+#[cfg(any(feature = "litertlm-embedding-engine", feature = "litertlm-embeddings"))]
 pub mod embedding;
 #[cfg(feature = "model-installation")]
 pub mod installation;

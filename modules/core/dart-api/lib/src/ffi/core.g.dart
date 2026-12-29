@@ -21,6 +21,47 @@ class CoreBindings {
     ffi.Pointer<T> Function<T extends ffi.NativeType>(String symbolName) lookup,
   ) : _lookup = lookup;
 
+  ffi.Pointer<OmnixEncoder> omnix_tensor_encoder_open(
+    ffi.Pointer<ffi.Char> model,
+    ffi.Pointer<ffi.Char> tokenizer,
+    bool legacy_gecko,
+    ffi.Pointer<ffi.Pointer<ffi.Char>> error,
+  ) {
+    return _omnix_tensor_encoder_open(model, tokenizer, legacy_gecko, error);
+  }
+
+  late final _omnix_tensor_encoder_openPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<OmnixEncoder> Function(
+            ffi.Pointer<ffi.Char>,
+            ffi.Pointer<ffi.Char>,
+            ffi.Bool,
+            ffi.Pointer<ffi.Pointer<ffi.Char>>,
+          )
+        >
+      >('omnix_tensor_encoder_open');
+  late final _omnix_tensor_encoder_open = _omnix_tensor_encoder_openPtr
+      .asFunction<
+        ffi.Pointer<OmnixEncoder> Function(
+          ffi.Pointer<ffi.Char>,
+          ffi.Pointer<ffi.Char>,
+          bool,
+          ffi.Pointer<ffi.Pointer<ffi.Char>>,
+        )
+      >();
+
+  int omnix_encoder_sequence_length(ffi.Pointer<OmnixEncoder> encoder) {
+    return _omnix_encoder_sequence_length(encoder);
+  }
+
+  late final _omnix_encoder_sequence_lengthPtr =
+      _lookup<ffi.NativeFunction<ffi.Size Function(ffi.Pointer<OmnixEncoder>)>>(
+        'omnix_encoder_sequence_length',
+      );
+  late final _omnix_encoder_sequence_length = _omnix_encoder_sequence_lengthPtr
+      .asFunction<int Function(ffi.Pointer<OmnixEncoder>)>();
+
   ffi.Pointer<OmnixEncoder> omnix_encoder_open(
     ffi.Pointer<ffi.Char> path,
     bool multimodal,

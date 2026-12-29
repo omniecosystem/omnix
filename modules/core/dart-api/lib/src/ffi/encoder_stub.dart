@@ -7,10 +7,12 @@ abstract interface class EncoderWorker {
   static Future<EncoderWorker> open(
     String library,
     String model,
-    bool multimodal,
+    String tokenizer,
+    OmnixEmbeddingConvention convention,
   ) => throw UnsupportedError('Core native embeddings require Dart FFI.');
   String get profile;
   int get dimension;
+  int get sequenceLength;
   Future<List<double>> generate(
     List<OmnixEmbeddingInput> inputs,
     bool document,

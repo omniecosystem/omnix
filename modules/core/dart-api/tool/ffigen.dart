@@ -32,6 +32,8 @@ void main() {
       'omnix_conversation_send_events_on_caller',
       'omnix_conversation_close',
       'omnix_encoder_open',
+      'omnix_tensor_encoder_open',
+      'omnix_encoder_sequence_length',
       'omnix_encoder_profile',
       'omnix_encoder_embed',
       'omnix_encoder_close',

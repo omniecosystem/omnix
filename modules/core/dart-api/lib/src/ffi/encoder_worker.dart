@@ -7,9 +7,9 @@ import 'dart:isolate';
 import '../embedding_input.dart';
 import 'encoder.dart';
 
-typedef _Start = (SendPort, String, String, bool);
+typedef _Start = (SendPort, String, String, String, OmnixEmbeddingConvention);
 typedef _Request = (List<OmnixEmbeddingInput>, bool);
-typedef _Ready = (SendPort, String, int);
+typedef _Ready = (SendPort, String, int, int);
 
 /// One serialized channel per encoder. Only copied values leave the worker.
 final class EncoderWorker {
@@ -18,30 +18,40 @@ final class EncoderWorker {
     this._requests,
     this.profile,
     this.dimension,
+    this.sequenceLength,
   );
 
   final StreamIterator<dynamic> _responses;
   final SendPort _requests;
   final String profile;
   final int dimension;
+  final int sequenceLength;
 
   static Future<EncoderWorker> open(
     String library,
     String model,
-    bool multimodal,
+    String tokenizer,
+    OmnixEmbeddingConvention convention,
   ) async {
     final port = ReceivePort();
     final responses = StreamIterator<dynamic>(port);
     try {
       await Isolate.spawn<_Start>(
         _serve,
-        (port.sendPort, library, model, multimodal),
+        (port.sendPort, library, model, tokenizer, convention),
         debugName: 'Omnix encoder',
         onExit: port.sendPort,
         onError: port.sendPort,
       );
-      final (requests, profile, dimension) = await _read(responses) as _Ready;
-      return EncoderWorker._(responses, requests, profile, dimension);
+      final (requests, profile, dimension, sequenceLength) =
+          await _read(responses) as _Ready;
+      return EncoderWorker._(
+        responses,
+        requests,
+        profile,
+        dimension,
+        sequenceLength,
+      );
     } catch (_) {
       port.close();
       rethrow;
@@ -81,12 +91,17 @@ final class EncoderWorker {
   }
 
   static Future<void> _serve(_Start start) async {
-    final (reply, library, path, multimodal) = start;
+    final (reply, library, path, tokenizer, convention) = start;
     final requests = ReceivePort();
     try {
-      final encoder = Encoder.open(library, path, multimodal);
+      final encoder = Encoder.open(library, path, tokenizer, convention);
       try {
-        reply.send((requests.sendPort, encoder.profile, encoder.dimension));
+        reply.send((
+          requests.sendPort,
+          encoder.profile,
+          encoder.dimension,
+          encoder.sequenceLength,
+        ));
         await for (final request in requests) {
           if (request == null) break;
           final (parts, document) = request as _Request;

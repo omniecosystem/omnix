@@ -5,14 +5,55 @@
 use super::{result, utf8, OmnixPart};
 use omnix_core::{
     embedding::{EmbeddingInput, EmbeddingModel, EmbeddingTask},
-    litertlm_embedding::LiteRtLmEmbeddingModel,
     CoreError,
 };
 use std::ffi::{c_char, CString};
 use std::path::Path;
 use std::ptr::null_mut;
 
-pub struct OmnixEncoder(Box<dyn EmbeddingModel>);
+pub struct OmnixEncoder(Box<dyn EmbeddingModel>, usize);
+
+/// # Safety
+/// Supply trusted immutable model and tokenizer paths, with writable or null error slot.
+#[cfg(feature = "litertlm-embeddings")]
+#[no_mangle]
+pub unsafe extern "C" fn omnix_tensor_encoder_open(
+    model: *const c_char,
+    tokenizer: *const c_char,
+    legacy_gecko: bool,
+    error: *mut *mut c_char,
+) -> *mut OmnixEncoder {
+    use omnix_core::litert_embedding::{LiteRtEmbeddingConvention, LiteRtEmbeddingModel};
+    result(unsafe { error.as_mut() }, null_mut(), || {
+        let convention = if legacy_gecko {
+            LiteRtEmbeddingConvention::LegacyGeckoRetrieval
+        } else {
+            LiteRtEmbeddingConvention::GemmaRetrieval
+        };
+        let model = LiteRtEmbeddingModel::from_bundled(
+            Path::new(unsafe { utf8(model)? }),
+            Path::new(unsafe { utf8(tokenizer)? }),
+            convention,
+        )?;
+        let length = model.input_sequence_length();
+        Ok(Box::into_raw(Box::new(OmnixEncoder(
+            Box::new(model),
+            length,
+        ))))
+    })
+}
+
+/// # Safety
+/// Supply a live exclusive encoder. A null handle returns zero.
+#[no_mangle]
+pub unsafe extern "C" fn omnix_encoder_sequence_length(encoder: *const OmnixEncoder) -> usize {
+    unsafe { encoder.as_ref() }.map_or(0, |e| e.1)
+}
+
+#[cfg(feature = "litertlm-embedding-engine")]
+use omnix_core::litertlm_embedding::LiteRtLmEmbeddingModel;
+
+#[cfg(feature = "litertlm-embedding-engine")]
 
 /// # Safety
 /// Provide a trusted immutable EmbeddingGemma 2 bundle at a valid UTF-8 path.
@@ -30,7 +71,7 @@ pub unsafe extern "C" fn omnix_encoder_open(
         } else {
             LiteRtLmEmbeddingModel::from_bundled(path)?
         };
-        Ok(Box::into_raw(Box::new(OmnixEncoder(Box::new(model)))))
+        Ok(Box::into_raw(Box::new(OmnixEncoder(Box::new(model), 8192))))
     })
 }
 

@@ -10,14 +10,6 @@ import 'rust_initialization.dart';
 
 export 'embedding_input.dart';
 
-/// The explicitly selected tokenizer and task convention.
-enum OmnixEmbeddingConvention {
-  gemma,
-  legacyGecko,
-  embeddingGemma2,
-  embeddingGemma2Multimodal,
-}
-
 /// A Rust-owned CPU encoder with serialized requests and explicit disposal.
 final class OmnixEmbeddingModel {
   OmnixEmbeddingModel._(
@@ -58,20 +50,19 @@ final class OmnixEmbeddingModel {
     // Maintainer qualification only. Published builds retain the current
     // bridge until their Native Assets include the new ABI.
     const library = String.fromEnvironment('OMNIX_CORE_FFI_LIBRARY');
-    if (library.isNotEmpty &&
-        (convention == OmnixEmbeddingConvention.embeddingGemma2 ||
-            convention == OmnixEmbeddingConvention.embeddingGemma2Multimodal)) {
+    if (library.isNotEmpty) {
       final worker = await EncoderWorker.open(
         library,
         modelPath,
-        convention == OmnixEmbeddingConvention.embeddingGemma2Multimodal,
+        tokenizerPath,
+        convention,
       );
       return OmnixEmbeddingModel._(
         null,
         worker,
         worker.profile,
         worker.dimension,
-        8192,
+        worker.sequenceLength,
       );
     }
     await ensureRustInitialized();

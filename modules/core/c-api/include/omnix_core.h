@@ -31,11 +31,17 @@ enum { OMNIX_TEXT = 0, OMNIX_IMAGE = 1, OMNIX_AUDIO = 2 };
 enum { OMNIX_COMPLETED = 0, OMNIX_CANCELLED = 1, OMNIX_ERROR = -1 };
 
 #ifdef OMNIX_CORE_ENABLE_EMBEDDINGS
-/* Requires litertlm-embedding-engine. Use a trusted immutable EmbeddingGemma 2
+/* Use a trusted immutable EmbeddingGemma 2
  * file matching the chosen mode. Exclusive blocking calls. Release profile
  * IDs and error strings with omnix_string_free. Handles are nullable on error. */
 typedef struct OmnixEncoder OmnixEncoder;
 enum { OMNIX_RETRIEVAL_QUERY = 0, OMNIX_RETRIEVAL_DOCUMENT = 1 };
+/* Tensor models require litertlm-embeddings and a matching tokenizer.
+ * Set legacy_gecko for Gecko retrieval, otherwise Gemma retrieval is used. */
+OmnixEncoder *omnix_tensor_encoder_open(const char *model, const char *tokenizer,
+                                        bool legacy_gecko, char **error);
+size_t omnix_encoder_sequence_length(const OmnixEncoder *encoder);
+/* EmbeddingGemma 2 requires litertlm-embedding-engine. */
 OmnixEncoder *omnix_encoder_open(const char *path, bool multimodal, char **error);
 char *omnix_encoder_profile(const OmnixEncoder *encoder, size_t *dimension, char **error);
 /* The ordered parts encode one item. Capacity counts floats. On success (0)
