@@ -60,12 +60,18 @@ class DistributionTest(unittest.TestCase):
                 prepare("storage", self.root / "stale")
 
     def test_release_uses_registry_without_checkout_patch(self):
-        # Exercise packaging before a new Storage version reaches crates.io.
-        rust = tomllib.loads((ROOT / "modules/storage/rust/Cargo.toml").read_text())
-        fixture = dict(version=rust["package"]["version"], checksum="a" * 64)
-        with patch("build_bridges.registry_pin", return_value=fixture):
-            self.check_registry_manifest("storage")
-        self.check_registry_manifest("core")
+        # New versions can be reviewed before the registry issues a checksum.
+        for module in ("storage", "core"):
+            rust = tomllib.loads((ROOT / "modules" / module / "rust/Cargo.toml").read_text())
+            fixture = dict(version=rust["package"]["version"], checksum="a" * 64)
+            with self.subTest(module=module), patch("build_bridges.registry_pin", return_value=fixture):
+                self.check_registry_manifest(module)
+
+    def test_core_rejects_stale_release_pin(self):
+        stale = dict(version="0.0.0", checksum="a" * 64)
+        with patch("build_bridges.registry_pin", return_value=stale):
+            with self.assertRaisesRegex(ValueError, "Update the omnix-core registry pin"):
+                prepare("core", self.root / "stale-core")
 
     def check_registry_manifest(self, module):
         work = self.root / module
