@@ -5,6 +5,21 @@ exercises source and integrations. Distribution builds and tests precompiled
 bridges using published crates. A manual dispatch of either workflow runs
 its complete matrix. Use both before a release that changes shared contracts.
 
+## Follow-up pushes
+
+A single linear commit on a PR can reuse a successful workflow on the same
+PR and base. The scope job checks the previous head and both parents of the
+tested merge. Missing evidence, a changed base, a canceled run or a manual
+dispatch keeps normal coverage. No binaries cross workflow runs.
+
+- A Core Dart-only follow-up can reuse standalone Apple Rust coverage.
+- Changes limited to Windows build helpers and their tests keep Core Quality
+  and the Dart and Flutter consumers. A verified distribution run can then
+  cover unchanged prebuilt assets. Edits to the shared hook require distribution.
+- Apple simulator tests retry one stalled launch on CI after five minutes
+  without a test start following the Xcode build. A reported failure exits
+  immediately. Device compilation alone does not verify hardware inference.
+
 ## Reviewing a change
 
 - Compare the complete proposed merge with its first parent. Include deletions

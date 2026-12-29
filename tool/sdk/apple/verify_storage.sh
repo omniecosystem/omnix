@@ -2,6 +2,7 @@
 # Copyright 2026 The Omnix Authors
 # SPDX-License-Identifier: Apache-2.0
 set -euo pipefail
+simulator_test="$PWD/tool/sdk/apple/simulator_test.py"
 
 target=$1
 work=$2
@@ -58,7 +59,7 @@ devices = json.load(sys.stdin)["devices"]
 print(next(d["udid"] for runtime in reversed(list(devices)) if ".iOS-" in runtime
            for d in devices[runtime] if d["name"].startswith("iPhone")))')
     xcrun simctl bootstatus "$simulator" -b
-    flutter test "$entry" -d "$simulator" -r expanded
+    python3 "$simulator_test" "$simulator" "$entry"
     ;;
   ios-arm64)
     flutter build ios --release --no-codesign --target "$entry"

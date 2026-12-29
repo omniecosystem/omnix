@@ -1,4 +1,5 @@
 name: Dart SDK distribution
+run-name: Dart SDK distribution ${{ github.sha }}
 
 on:
   workflow_dispatch:
@@ -25,6 +26,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: dart-distribution-${{ github.event.pull_request.number || github.ref }}
@@ -39,9 +41,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
       - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: python tool/ci/scope.py
       - name: Reject invalid distribution modes before jobs can be skipped
         env:

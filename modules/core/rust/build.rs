@@ -7,7 +7,9 @@ fn main() {
     {
         // No network acquisition or external runtime wrapper: build the pinned
         // upstream C/C++ implementation and link its public C API directly.
-        println!("cargo:rerun-if-changed=vendor/llama.cpp");
+        // Cargo forwards this path to Dart hooks. Preserve the trailing slash
+        // so the hook tracks a directory instead of a missing regular file.
+        println!("cargo:rerun-if-changed=vendor/llama.cpp/");
         let mut builder = cmake::Config::new("vendor/llama.cpp");
         let target = std::env::var("TARGET").unwrap();
         if target.contains("msvc") {

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'dart:io';
-import 'package:crypto/crypto.dart';
 import 'dart:convert';
 import 'package:native_toolchain_rust/native_toolchain_rust.dart' as rust;
 import 'package:hooks/hooks.dart';
@@ -11,7 +10,7 @@ import 'package:code_assets/code_assets.dart';
 import '../tool/src/litertlm_bundle.dart';
 import '../tool/src/runtime_selection.dart';
 import '../tool/src/apple_litertlm_bundle.dart';
-import '../tool/src/windows_crt.dart';
+import '../tool/src/windows_build.dart';
 import '../tool/src/embedding_engine_bundle.dart';
 import '../tool/src/target_support.dart';
 import '../tool/src/android_litertlm_bundle.dart';
@@ -181,32 +180,18 @@ void main(List<String> args) async {
     final environment = <String, String>{
       ...androidToolchainEnvironment(input.config.code),
       if (input.config.code.targetOS == OS.windows)
-        ...staticWindowsCrt(Platform.environment),
+        ...windowsEnvironment(Platform.environment, llamaCpp: llamaCpp),
       if (features.contains('litertlm'))
         'OMNIX_CORE_LITERTLM_HOST_PACKAGING': '1',
-      if (llamaCpp && input.config.code.targetOS == OS.windows)
-        'CMAKE_GENERATOR_x86_64_pc_windows_msvc': 'NMake Makefiles',
     };
-    var buildInput = input;
-    if ((llamaCpp || embeddings == true) &&
-        Platform.isWindows &&
-        input.config.code.targetOS == OS.windows) {
-      // Both llama.cpp compiler probes and SentencePiece object paths can
-      // exceed NMake limits under the default hooks build directory.
-      final key = sha256
-          .convert(utf8.encode(input.outputDirectoryShared.toString()))
-          .toString()
-          .substring(0, 12);
-      final profile = Platform.environment['USERPROFILE'];
-      if (profile == null || profile.isEmpty) {
-        throw StateError('Windows CMake build needs USERPROFILE.');
-      }
-      final cache = Directory.fromUri(
-        Directory(profile).uri.resolve('.omnix/c/$key/'),
-      );
-      await cache.create(recursive: true);
-      buildInput = BuildInput({...input.json, 'out_dir_shared': cache.path});
-    }
+    final buildInput =
+        Platform.isWindows && input.config.code.targetOS == OS.windows
+        ? await windowsBuildInput(
+            input,
+            llamaCpp: llamaCpp,
+            embeddings: embeddings == true,
+          )
+        : input;
     await rust.RustBuilder(
       assetName: 'src/ffi/core.g.dart',
       cratePath: cratePath,

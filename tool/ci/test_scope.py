@@ -50,7 +50,8 @@ class ScopeTest(unittest.TestCase):
             ([".github/workflows/dart-distribution.yml", "tool/ci/scope.py"], "policy", False),
             (["tool/ci/scope.py", android], "all", False),
             (["tool/ci/scope.py", "modules/omnix_nexus/rust/Cargo.toml",
-              "modules/nexus/rust/Cargo.toml", "modules/core/c-api/src/lib.rs"], "policy", False),
+              "modules/nexus/rust/Cargo.toml"], "policy", False),
+            (["modules/core/c-api/src/lib.rs"], "all", True),
             (["modules/nexus/rust/Cargo.toml", "modules/storage/dart-api/hook/build.dart"], "all", False),
             (["unclassified"], "all", False),
         ]:

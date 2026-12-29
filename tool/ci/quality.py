@@ -10,6 +10,7 @@ from pathlib import Path
 
 from scope import changed_paths, git, module_path, plan
 from tested_merge import verified_merge
+from pr_reuse import follow_up
 
 MODULES = {"core", "nexus", "storage"}
 CHECKS = {"a2a", "knowledge", "kotlin", "agent", "workflow", "sqlite", "adapters"}
@@ -119,7 +120,7 @@ def select(paths, metadata=version_only):
 
 
 if __name__ == "__main__":
-    paths = changed_paths()
+    paths = follow_up("quality") or changed_paths()
     result = select([] if verified_merge() else paths or None)
     print("Quality plan", result)
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf8") as output:
