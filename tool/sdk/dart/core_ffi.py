@@ -35,9 +35,11 @@ def build(target, output, profile=None):
     target_dir = Path(os.environ.get("CARGO_TARGET_DIR", output.parent / "target")).resolve()
     hashes = {}
     for selected in sorted(profiles):
+        # The Dart build hook supplies the runtime, even for offline builds.
+        features = ["litertlm-runtime" if f == "litertlm" else f for f in selected.split("+")]
         command = ["cargo", f"+{channel}", "build", "--release", "--locked",
                    "--target", triple, "--target-dir", str(target_dir),
-                   "--no-default-features", "--features", selected.replace("+", ",")]
+                   "--no-default-features", "--features", ",".join(features)]
         subprocess.run(command, cwd=CORE / "c-api", env=env, check=True)
         name = library_name("core", target, selected, core_ffi=True)
         key = f"{target}/{selected}"

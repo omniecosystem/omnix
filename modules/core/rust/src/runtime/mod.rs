@@ -7,12 +7,12 @@ use super::*;
 
 #[cfg(all(
     not(target_arch = "wasm32"),
-    any(feature = "litertlm", feature = "llamacpp")
+    any(feature = "litertlm-runtime", feature = "llamacpp")
 ))]
 mod local;
 #[cfg(all(
     not(target_arch = "wasm32"),
-    any(feature = "litertlm", feature = "llamacpp")
+    any(feature = "litertlm-runtime", feature = "llamacpp")
 ))]
 pub use local::{LocalModelOptions, LocalModels};
 

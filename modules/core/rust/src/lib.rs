@@ -33,14 +33,20 @@ pub use runtime::*;
 
 mod generated;
 
-#[cfg(all(test, feature = "litertlm", windows))]
+#[cfg(all(test, feature = "litertlm-runtime", windows))]
 #[path = "../build_support/native_staging.rs"]
 mod native_staging_tests;
 
-#[cfg(not(any(feature = "litertlm", feature = "llamacpp", feature = "host-provider")))]
-compile_error!("Omnix Core requires a provider feature: litertlm, llamacpp or host-provider");
+#[cfg(not(any(
+    feature = "litertlm-runtime",
+    feature = "llamacpp",
+    feature = "host-provider"
+)))]
+compile_error!(
+    "Omnix Core requires a provider feature: litertlm, litertlm-runtime, llamacpp or host-provider"
+);
 
-#[cfg(all(feature = "litertlm", not(target_arch = "wasm32")))]
+#[cfg(all(feature = "litertlm-runtime", not(target_arch = "wasm32")))]
 mod bundled_runtime;
 
 #[derive(Debug, Clone, PartialEq, Eq)]

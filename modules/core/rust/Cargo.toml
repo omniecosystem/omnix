@@ -39,7 +39,10 @@ host-provider = []
 history = ["dep:serde_json", "dep:base64"]
 model-installation = ["dep:reqwest", "dep:sha2", "dep:serde_json", "dep:tokio", "dep:rustls", "dep:webpki-roots"]
 tools = ["dep:serde_json"]
-litertlm = ["tools", "history", "dep:libloading", "dep:serde_json", "dep:sha2", "dep:reqwest", "dep:windows-sys", "dep:base64", "dep:log"]
+# Keep automatic runtime delivery for Rust consumers. A packaging host
+# such as Dart can supply the verified shared libraries itself.
+litertlm = ["litertlm-runtime", "dep:reqwest"]
+litertlm-runtime = ["tools", "history", "dep:libloading", "dep:serde_json", "dep:sha2", "dep:windows-sys", "dep:base64", "dep:log"]
 llamacpp = ["history", "dep:cmake"]
 litertlm-embeddings = ["litertlm", "dep:sentencepiece"]
 litertlm-embedding-engine = ["litertlm"]

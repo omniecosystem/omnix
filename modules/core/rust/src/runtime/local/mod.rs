@@ -85,11 +85,11 @@ impl LocalModels {
         let tokens = options.context_tokens;
         let (runtime, context): (Option<PathBuf>, u32) = match request.format {
             ModelFormat::LiteRtLm => {
-                #[cfg(not(feature = "litertlm"))]
+                #[cfg(not(feature = "litertlm-runtime"))]
                 return Err(CoreError::BackendFailure(
                     "LiteRT-LM runtime is not enabled; enable the litertlm Core feature".into(),
                 ));
-                #[cfg(feature = "litertlm")]
+                #[cfg(feature = "litertlm-runtime")]
                 {
                     use crate::litertlm::LiteRtLmProvider;
                     let lib = match library {

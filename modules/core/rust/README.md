@@ -49,6 +49,7 @@ Choose at least one provider feature explicitly. No runtime is selected by defau
 | --- | --- |
 | `host-provider` | Supply a Rust provider through `RuntimeRegistry` without requiring a built-in engine |
 | `litertlm` | LiteRT-LM conversations, media input, tools and history |
+| `litertlm-runtime` | Same inference API for hosts that package their own compatible LiteRT-LM libraries. Skips the Rust runtime downloader. |
 | `llamacpp` | llama.cpp GGUF text inference and history |
 | `model-installation` | Verified imports, HTTPS downloads and host-managed transfer registration |
 | `litertlm-embedding-engine` | LiteRT-LM embedding engine, including compatible multimodal models |
