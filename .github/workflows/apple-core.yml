@@ -1,4 +1,5 @@
 name: Apple Core
+run-name: Apple Core ${{ github.sha }}
 
 on:
   workflow_dispatch:
@@ -19,13 +20,30 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: apple-core-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
+  scope:
+    runs-on: ubuntu-latest
+    outputs:
+      reuse: ${{ steps.plan.outputs.reuse }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -B tool/ci/pr_reuse.py
+
   runtime:
+    needs: scope
+    if: needs.scope.outputs.reuse != 'true'
     name: ${{ matrix.check }}
     runs-on: macos-15
     timeout-minutes: 25

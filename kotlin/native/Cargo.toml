@@ -22,7 +22,7 @@ nexus-android-jni = ["dep:omnix-nexus", "omnix-nexus/a2a", "dep:tokio"]
 
 [dependencies]
 omnix-agent = { path = "../../modules/agent/rust/backend", version = "0.1.0", default-features = false, optional = true }
-omnix-core = { path = "../../modules/core/rust", version = "0.3.0", features = ["history", "model-installation"] }
+omnix-core = { path = "../../modules/core/rust", version = "0.4.0", features = ["history", "model-installation"] }
 omnix-nexus = { path = "../../modules/nexus/rust/backend", version = "0.1.0", optional = true }
 omnix-knowledge = { path = "../../modules/knowledge/rust/backend", version = "0.1.0", optional = true }
 omnix-workflow = { path = "../../modules/workflow/rust/backend", version = "0.1.0", optional = true }

@@ -11,7 +11,7 @@ For a LiteRT-LM model, select the runtime in your application's Cargo manifest.
 
 ```toml
 [dependencies]
-omnix-core = { version = "0.3.0", features = ["litertlm"] }
+omnix-core = { version = "0.4.0", features = ["litertlm"] }
 ```
 
 For GGUF text models on Windows, select `llamacpp`. With both providers
@@ -41,14 +41,32 @@ configuration see the [LiteRT-LM example](https://github.com/omniecosystem/omnix
 Hosts can register a [custom provider](https://github.com/omniecosystem/omnix/blob/main/modules/core/rust/tests/custom_provider.rs)
 for a recognized format with `RuntimeRegistry`.
 
+## Upgrading from 0.3
+
+Keep `litertlm` for automatic runtime delivery. Use `litertlm-runtime` only
+when your host already supplies compatible native libraries. For custom
+providers, enable `host-provider` and register them with `RuntimeRegistry`.
+
+With `history`, use `conversation::snapshot::export` and
+`conversation::snapshot::restore` to save and resume a conversation.
+Restore into a fresh session with the intended system prompt. Text history
+can move between compatible providers. Media checkpoints depend on the
+original provider. Treat snapshot contents as private application data.
+
+With `model-installation`, continue passing the same installation root.
+Existing model directories stay in place. New installations use shorter
+directory names. Use the path returned by the installer. If both layouts
+exist for the same model, the installer reports a conflict and keeps both.
+
 ## Choose runtime features
 
-No runtime is selected by default. Enable `litertlm`, `llamacpp` or both.
-Building without either feature fails explicitly.
+Choose at least one provider feature explicitly. No runtime is selected by default.
 
 | Feature | Purpose |
 | --- | --- |
+| `host-provider` | Supply a Rust provider through `RuntimeRegistry` without requiring a built-in engine |
 | `litertlm` | LiteRT-LM conversations, media input, tools and history |
+| `litertlm-runtime` | Same inference API for hosts that package their own compatible LiteRT-LM libraries. Skips the Rust runtime downloader. |
 | `llamacpp` | llama.cpp GGUF text inference and history |
 | `model-installation` | Verified imports, HTTPS downloads and host-managed transfer registration |
 | `litertlm-embedding-engine` | LiteRT-LM embedding engine, including compatible multimodal models |
@@ -58,6 +76,33 @@ Features include their required dependencies; actual input modalities and
 accelerators also depend on the model and runtime distribution. The current
 llama.cpp adapter does not implement media or tool conversations. Inspect
 provider capabilities before selecting a model.
+
+### Supply your own Rust provider
+
+Use `cargo add omnix-core --no-default-features --features host-provider`
+with a version that includes this feature. Implement `RuntimeProvider` and
+`LoadedModel`, then register the provider on your own `RuntimeRegistry`.
+See [the registration test](tests/custom_provider.rs) for an existing
+format. This test uses a stub model and performs no inference.
+
+The host-only build omits `LocalModels`, which configures built-in engines.
+This feature does not add a dynamic plugin loader or custom file formats.
+Cargo features are additive. Another dependency can still enable an engine.
+
+## Model storage
+
+Give the installer an absolute, application-owned directory. Persist the path
+returned by the installer or look it up through the registry. Treat directory
+names as private to Core.
+
+New installations use a short filename label and a suffix derived from the
+full checksum, role and filename. Core checks the full specification in
+`installed.json` before reuse or removal. Earlier installations stay at
+their original paths. A conflicting directory blocks writes. Removing an
+external registration leaves the linked file in place.
+
+Older SDKs cannot discover compact installations. Avoid alternating installer
+versions against a shared directory.
 
 ## Build and run
 

@@ -77,10 +77,17 @@ impl LiteRtEmbeddingModel {
         tokenizer: &Path,
         convention: LiteRtEmbeddingConvention,
     ) -> Result<Self, CoreError> {
-        for path in [runtime, model, tokenizer] {
-            if !path.is_absolute() || !path.is_file() {
-                return Err(CoreError::InvalidModelPath);
-            }
+        if !model.is_absolute() || !model.is_file() {
+            return Err(CoreError::InvalidModelPath);
+        }
+        if !tokenizer.is_absolute() || !tokenizer.is_file() {
+            return Err(CoreError::InvalidRequest);
+        }
+        if !runtime.is_absolute() || !runtime.is_file() {
+            return Err(CoreError::BackendFailure(format!(
+                "Missing LiteRT tensor runtime at {}",
+                runtime.display()
+            )));
         }
         let paths = (runtime.to_owned(), model.to_owned(), tokenizer.to_owned());
         let (sender, receiver) = mpsc::channel();

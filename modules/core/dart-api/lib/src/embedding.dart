@@ -1,60 +1,24 @@
-import 'dart:typed_data';
-import 'rust/api/embedding.dart' as native;
-import 'rust_initialization.dart';
+// Copyright 2026 The Omnix Authors
+// SPDX-License-Identifier: Apache-2.0
 
-/// The explicitly selected tokenizer and task convention.
-enum OmnixEmbeddingConvention {
-  gemma,
-  legacyGecko,
-  embeddingGemma2,
-  embeddingGemma2Multimodal,
-}
+import 'embedding_input.dart';
+import 'ffi/encoder_stub.dart' if (dart.library.ffi) 'ffi/encoder_worker.dart';
 
-/// An ordered text or encoded media input supplied by the host.
-///
-/// Video containers must be decoded into frame images by the host. Image and
-/// admitted images are PNG/JPEG (up to 8 MB each); audio is mono 16 kHz PCM16 WAV
-/// (up to 60 seconds each). Requests contain at most 128 parts and 64 MB total.
-/// Longer recordings must be chunked by the host. Limits are admission bounds,
-/// not a promise that every input fits the model's context.
-final class OmnixEmbeddingInput {
-  const OmnixEmbeddingInput.text(this.text) : kind = 'text', bytes = null;
-  OmnixEmbeddingInput.image(Uint8List data)
-    : kind = 'image',
-      text = '',
-      bytes = Uint8List.fromList(data).asUnmodifiableView();
-  OmnixEmbeddingInput.audio(Uint8List data)
-    : kind = 'audio',
-      text = '',
-      bytes = Uint8List.fromList(data).asUnmodifiableView();
-  final String kind;
-  final String text;
-  final Uint8List? bytes;
-  native.EmbeddingPart _native() => native.EmbeddingPart(
-    kind: kind,
-    text: text,
-    bytes: bytes ?? Uint8List(0),
-  );
-}
+export 'embedding_input.dart';
 
 /// A Rust-owned CPU encoder with serialized requests and explicit disposal.
 final class OmnixEmbeddingModel {
-  OmnixEmbeddingModel._(
-    this._handle,
-    this.profile,
-    this.dimension,
-    this.sequenceLength,
-  );
-  final BigInt _handle;
+  OmnixEmbeddingModel._(this._worker);
+  final EncoderWorker _worker;
 
   /// The weights, tokenizer and convention fingerprint.
-  final String profile;
+  String get profile => _worker.profile;
 
   /// The final vector width.
-  final int dimension;
+  int get dimension => _worker.dimension;
 
   /// The encoder input width, including prefixes and special tokens.
-  final int sequenceLength;
+  int get sequenceLength => _worker.sequenceLength;
   Future<void> _tail = Future.value();
   Future<void>? _closing;
 
@@ -72,23 +36,8 @@ final class OmnixEmbeddingModel {
     String tokenizerPath = '',
     required OmnixEmbeddingConvention convention,
   }) async {
-    await ensureRustInitialized();
-    final info = await native.embeddingOpen(
-      model: modelPath,
-      tokenizer: tokenizerPath,
-      convention: switch (convention) {
-        OmnixEmbeddingConvention.gemma => 'gemma',
-        OmnixEmbeddingConvention.legacyGecko => 'gecko-legacy',
-        OmnixEmbeddingConvention.embeddingGemma2 => 'gemma2',
-        OmnixEmbeddingConvention.embeddingGemma2Multimodal =>
-          'gemma2-multimodal',
-      },
-    );
     return OmnixEmbeddingModel._(
-      info.handle,
-      info.profile,
-      info.dimension,
-      info.sequenceLength,
+      await EncoderWorker.open(modelPath, tokenizerPath, convention),
     );
   }
 
@@ -97,18 +46,9 @@ final class OmnixEmbeddingModel {
     String text, {
     required bool document,
   }) {
-    if (_closing != null) {
-      return Future.error(StateError('Encoder closed.'));
-    }
-    final pending = _tail.then(
-      (_) async => (await native.embeddingGenerate(
-        handle: _handle,
-        text: text,
-        document: document,
-      )).toList(),
+    return _enqueue(
+      () => _worker.generate([OmnixEmbeddingInput.text(text)], document),
     );
-    _tail = pending.then<void>((_) {}, onError: (Object _, StackTrace _) {});
-    return pending;
   }
 
   /// Encodes ordered inputs into one normalized vector without dropping media.
@@ -120,19 +60,17 @@ final class OmnixEmbeddingModel {
     required bool document,
   }) {
     if (_closing != null) return Future.error(StateError('Encoder closed.'));
-    final parts = inputs.map((part) => part._native()).toList(growable: false);
-    final pending = _tail.then(
-      (_) async => (await native.embeddingGenerateMultimodal(
-        handle: _handle,
-        parts: parts,
-        document: document,
-      )).toList(),
-    );
+    final parts = List<OmnixEmbeddingInput>.of(inputs, growable: false);
+    return _enqueue(() => _worker.generate(parts, document));
+  }
+
+  Future<List<double>> _enqueue(Future<List<double>> Function() operation) {
+    if (_closing != null) return Future.error(StateError('Encoder closed.'));
+    final pending = _tail.then((_) => operation());
     _tail = pending.then<void>((_) {}, onError: (Object _, StackTrace _) {});
     return pending;
   }
 
   /// Drains accepted work and releases the native encoder once.
-  Future<void> close() =>
-      _closing ??= _tail.then((_) => native.embeddingClose(handle: _handle));
+  Future<void> close() => _closing ??= _tail.then((_) => _worker.close());
 }

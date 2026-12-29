@@ -353,7 +353,8 @@ impl LiteRtLmProvider {
     }
 
     /// Selects an existing host-owned directory for native optimized caches.
-    /// Does not create, clean or move files; existing default caches stay intact.
+    /// On Windows, omitting this directory disables native caching. Supply a
+    /// writable directory to reuse optimizations across loads.
     pub fn with_cache_directory(mut self, directory: &Path) -> Result<Self, CoreError> {
         self.cache_directory = Some(cache_directory(directory)?);
         Ok(self)
@@ -531,6 +532,10 @@ impl RuntimeProvider for LiteRtLmProvider {
         let api = self.api.clone();
         let tokens = self.context_tokens;
         let cache_directory = self.cache_directory.clone();
+        // On Windows the native default can throw across the ABI when no cache
+        // path is supplied. Avoid implicit writes beside a caller-owned model.
+        #[cfg(target_os = "windows")]
+        let cache_directory = cache_directory.or_else(|| Some(c":nocache".to_owned()));
         let backend = self.backend;
         let dispatch_directory = self.dispatch_directory.clone();
         let speculative_decoding = self.speculative_decoding;

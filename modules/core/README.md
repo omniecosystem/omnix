@@ -4,11 +4,10 @@ Run local models through an independent Rust implementation with a Dart API.
 Core owns model execution, runtime resources, streaming, cancellation, embedding
 execution and optional model installation. It does not require Knowledge, Storage or Nexus.
 
-The backend crate is in `rust`. The [Dart package](dart-api/) and its FRB
-bridge live together and build through Flutter Native Assets.
-
-Native C and C++ hosts can use the [Core C API preview](c-api/README.md) from a
-source checkout. It builds against the independent Rust backend with Cargo.
+Rust developers start with [omnix-core](rust/). The [C API](c-api/README.md)
+exposes that implementation to native hosts. The [Dart SDK](dart-api/)
+calls the same C ABI through Dart FFI and resolves libraries through Dart
+native assets.
 
 ## Where to make changes
 
@@ -23,7 +22,7 @@ source checkout. It builds against the independent Rust backend with Cargo.
 | Change Flutter packaging | [Build hook](dart-api/hook/build.dart) and [helpers](dart-api/tool/src/) |
 
 The [Rust crate](rust/) and its lockfile share a single workspace root.
-The C and Dart bridges consume that crate independently.
+After editing C declarations, regenerate [Dart bindings](dart-api/tool/ffigen.dart).
 Keep provider tests beside the behavior they exercise. When adding a runtime,
 test format detection, unsupported configurations, cancellation and teardown.
 
@@ -222,29 +221,27 @@ adapter's capabilities before offering a feature in your application.
 
 ## Development
 
-Run Cargo from inside `modules/core/` so its local Cargo configuration
-selects the checked-out Rust implementation for bridge tests. The Flutter
-package excludes that configuration and pins the registry crate exactly.
-For release verification, use an independent project outside the repository
-and check the resolved crate source before testing.
+The C adapter uses the local Rust crate during development. Release builds
+substitute an exact registry pin. Verify those packages in an independent
+consumer outside this repository.
 
-From `modules/core/`:
+From the Core module directory run
 
 ```sh
 cargo test --manifest-path rust/Cargo.toml --workspace --features litertlm,llamacpp
+cargo test --manifest-path c-api/Cargo.toml --features litertlm,llamacpp
 cd dart-api
-flutter pub get
-cargo test --manifest-path rust/Cargo.toml --features litertlm,llamacpp
+dart pub get
+dart analyze lib hook test tool
+dart test
 ```
 
 The standalone Flutter application is in `dart-api/example/`. Real-model tests require
 compatible local model and runtime inputs; tests without those inputs may skip.
 Model files are not included.
 
-The backend and bridge pin their build dependencies and toolchains in their
-Cargo manifests and toolchain files. Source builds need Rust and the target
-platform's compiler tools. Only maintainers changing bridge declarations need
-`flutter_rust_bridge_codegen` version `2.13.0`.
+Source builds require Rust and platform compiler tools. Supported prebuilt
+profiles let Dart consumers run without a Rust installation.
 
 Install [omnix-core](https://crates.io/crates/omnix-core) for Rust or
 [omnix_core](https://pub.dev/packages/omnix_core) for Dart or Flutter. See the

@@ -26,7 +26,7 @@ applies to providers registered with the Rust registry.
    and explicit preferences in the [registry tests](../modules/core/rust/src/runtime/tests.rs).
 3. Test loading, cancellation and teardown. For Dart support, update the
    [build hook](../modules/core/dart-api/hook/build.dart) and
-   [native loader](../modules/core/dart-api/rust/src/native/models.rs).
+   [native loader](../modules/core/c-api/src/models.rs).
 
 ## Explicit inclusion
 

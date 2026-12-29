@@ -1,4 +1,5 @@
 name: Dart SDK distribution
+run-name: Dart SDK distribution ${{ github.sha }}
 
 on:
   workflow_dispatch:
@@ -7,12 +8,12 @@ on:
       - '.github/workflows/dart-distribution.yml'
       - 'tool/sdk/dart/**'
       - 'tool/ci/scope.py'
-      - 'modules/core/dart-api/rust/Cargo.*'
+      - 'modules/core/c-api/Cargo.*'
       - '.github/workflows/apple-distribution.yml'
       - 'modules/core/tool/apple/**'
       - 'modules/core/dart-api/tool/src/apple_litertlm_bundle.dart'
       - 'modules/core/dart-api/tool/src/target_support.dart'
-      - 'modules/core/dart-api/rust/src/api/core.rs'
+      - 'modules/core/c-api/src/**'
       - 'tool/sdk/apple/**'
       - 'modules/storage/c-api/**'
       - '!modules/storage/c-api/**/*.md'
@@ -25,6 +26,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: dart-distribution-${{ github.event.pull_request.number || github.ref }}
@@ -39,9 +41,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
       - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: python tool/ci/scope.py
       - name: Reject invalid distribution modes before jobs can be skipped
         env:
@@ -52,6 +56,21 @@ jobs:
             *) echo "::error::Unexpected distribution mode '$MODE' for $GITHUB_EVENT_NAME"; exit 1 ;;
           esac
       - run: python -B tool/sdk/dart/test_dart.py
+      - name: Verify published Core features before allocating native runners
+        if: github.event_name == 'workflow_dispatch'
+        working-directory: tool/sdk/dart
+        run: |
+          python -B - <<'PY'
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          import subprocess
+          from build_bridges import prepare
+          with TemporaryDirectory() as work:
+              prepare("core", Path(work))
+              subprocess.run(["cargo", "+stable", "tree", "--locked", "--no-default-features",
+                              "--features", "litertlm-runtime,model-installation"],
+                             cwd=work, check=True, stdout=subprocess.DEVNULL)
+          PY
       - name: Check Storage registry pin before scheduling native builds
         if: steps.plan.outputs.mode != 'policy' && steps.plan.outputs.core_only != 'true'
         working-directory: tool/sdk/dart
@@ -96,8 +115,7 @@ jobs:
       - name: Install only the selected Rust target
         shell: bash
         run: |
-          crate=modules/${{ matrix.module }}/dart-api/rust
-          if [[ "${{ matrix.module }}" == storage ]]; then crate=modules/storage/c-api; fi
+          crate=modules/${{ matrix.module }}/c-api
           channel=$(awk -F'"' '/^channel = / {print $2}' "$crate/rust-toolchain.toml")
           rustup toolchain install "$channel" --profile minimal --target ${{ matrix.target == 'windows-x64' && 'x86_64-pc-windows-msvc' || 'aarch64-linux-android' }}
       - uses: android-actions/setup-android@v3
@@ -117,8 +135,12 @@ jobs:
           path: |
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
-          key: dart-registry-${{ runner.os }}-${{ matrix.module }}-${{ hashFiles('modules/storage/c-api/Cargo.lock', format('modules/{0}/dart-api/rust/Cargo.lock', matrix.module), format('tool/sdk/dart/{0}-registry.toml', matrix.module)) }}
+          key: dart-registry-${{ runner.os }}-${{ matrix.module }}-${{ hashFiles('modules/storage/c-api/Cargo.lock', format('modules/{0}/c-api/Cargo.lock', matrix.module), format('tool/sdk/dart/{0}-registry.toml', matrix.module)) }}
+      - name: Build checkout Core profiles for review
+        if: github.event_name == 'pull_request' && matrix.module == 'core'
+        run: python tool/sdk/dart/core_ffi.py ${{ matrix.target }} "${{ runner.temp }}/native"
       - name: Build locked release profiles in a shared target directory
+        if: github.event_name != 'pull_request' || matrix.module != 'core'
         run: python tool/sdk/dart/build_bridges.py ${{ matrix.module }} ${{ matrix.target }} "${{ runner.temp }}/bridge" "${{ runner.temp }}/native"
       - uses: actions/upload-artifact@v4
         with:
@@ -162,7 +184,7 @@ jobs:
       - name: Assemble and test standalone Dart packages
         run: python tool/sdk/dart/verify_dart.py "${{ runner.temp }}/inputs" "${{ runner.temp }}/candidate" ${{ needs.scope.outputs.core_only == 'true' && '--core-only' || '' }}
       - uses: actions/upload-artifact@v4
-        if: needs.scope.outputs.core_only != 'true'
+        if: github.event_name == 'workflow_dispatch' && needs.scope.outputs.core_only != 'true'
         with:
           name: dart-candidates-${{ github.sha }}
           path: ${{ runner.temp }}/candidate/*.zip

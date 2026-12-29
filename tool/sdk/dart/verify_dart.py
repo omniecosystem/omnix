@@ -5,6 +5,7 @@
 import argparse
 import json
 import os
+from build_bridges import prepare
 from pathlib import Path
 import shutil
 import subprocess
@@ -12,11 +13,20 @@ import subprocess
 from stage_dart import PROFILES, assemble
 
 CORE_CONSUMER = """
+import 'dart:io';
 import 'package:omnix_core/omnix_core.dart';
 
 Future<void> main() async {
-  final platforms = await OmnixCore().supportedPlatforms();
+  final core = OmnixCore();
+  final platforms = await core.supportedPlatforms();
   if (!platforms.contains('windows')) throw StateError('Missing Windows Core');
+  // Platform reporting alone never opens the native library.
+  try {
+    await core.loadModel(modelPath: File('missing.litertlm').absolute.path);
+    throw StateError('A missing model was accepted');
+  } on StateError catch (error) {
+    if (!error.toString().contains('model-header-unavailable')) rethrow;
+  }
 }
 """
 
@@ -26,8 +36,16 @@ import 'package:omnix_core/omnix_core.dart';
 import 'package:omnix_storage/omnix_storage.dart';
 
 Future<void> main() async {
-  final platforms = await OmnixCore().supportedPlatforms();
+  final core = OmnixCore();
+  final platforms = await core.supportedPlatforms();
   if (!platforms.contains('windows')) throw StateError('Missing Windows Core');
+  // Platform reporting alone never opens the native library.
+  try {
+    await core.loadModel(modelPath: File('missing.litertlm').absolute.path);
+    throw StateError('A missing model was accepted');
+  } on StateError catch (error) {
+    if (!error.toString().contains('model-header-unavailable')) rethrow;
+  }
   final path = File('verify.db').absolute.path;
   final db = OmnixSqliteDatabase(path: path);
   await db.batch([const OmnixSqliteStatement('CREATE TABLE sample(id INTEGER)'),
@@ -69,6 +87,9 @@ def verify(inputs, output, windows_runtime=None, *, core_only=False):
         package = f"omnix_{module}"
         sdk = output / package
         assemble(module, inputs, sdk)
+        if module == "core" and os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch":
+            # Preserve opt-in source profiles such as llama.cpp in release packages.
+            prepare(module, sdk / "rust")
         # Archive only clean inputs, before pub creates caches and locks.
         if not core_only:
             shutil.make_archive(str(sdk), "zip", output, package)

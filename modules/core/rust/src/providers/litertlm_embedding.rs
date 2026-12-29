@@ -112,9 +112,14 @@ impl LiteRtLmEmbeddingModel {
         model: &Path,
         multimodal: bool,
     ) -> Result<Self, CoreError> {
-        if !library.is_absolute() || !library.is_file() || !model.is_absolute() || !model.is_file()
-        {
+        if !model.is_absolute() || !model.is_file() {
             return Err(CoreError::InvalidModelPath);
+        }
+        if !library.is_absolute() || !library.is_file() {
+            return Err(failure(format!(
+                "Missing LiteRT-LM embedding runtime at {}",
+                library.display()
+            )));
         }
         if crate::probe_model_format(model)? != crate::ModelFormat::LiteRtLm {
             return Err(CoreError::InvalidRequest);
@@ -295,6 +300,10 @@ impl Worker {
             settings.0,
             ffi::LiteRtLmActivationDataType_kLiteRtLmActivationDataTypeFloat32,
         );
+        // Windows may throw across the C ABI when it chooses an implicit
+        // cache beside the model. This API has no host-supplied cache path.
+        #[cfg(windows)]
+        (api.litert_lm_embedding_engine_settings_set_cache_dir)(settings.0, c":nocache".as_ptr());
         (api.litert_lm_embedding_engine_settings_set_max_input_length)(settings.0, 8192);
         let engine = Resource::new(
             (api.litert_lm_embedding_engine_create)(settings.0),

@@ -4,8 +4,6 @@ import 'dart:typed_data';
 import 'package:omnix_core/omnix_core.dart';
 import 'package:test/test.dart';
 
-import 'native_test_support.dart';
-
 // A generated, self-contained PNG fixture; no download or camera is needed.
 Uint8List redImage() {
   final output = BytesBuilder()..add([137, 80, 78, 71, 13, 10, 26, 10]);
@@ -48,7 +46,6 @@ void main() {
   test(
     'LiteRT-LM transcribes encoded WAV through the public Dart API',
     () async {
-      await initializeTestBridge();
       final model = await OmnixCore().loadModel(
         modelPath: modelPath!,
         enableAudio: true,
@@ -72,7 +69,6 @@ void main() {
   test(
     'LiteRT-LM understands an image through the public Dart API',
     () async {
-      await initializeTestBridge();
       final model = await OmnixCore().loadModel(
         modelPath: modelPath!,
         enableImages: true,

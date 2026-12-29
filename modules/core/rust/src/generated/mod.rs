@@ -11,7 +11,7 @@
     clippy::ptr_offset_with_cast
 )]
 pub(crate) mod litert_embedding_bindings;
-#[cfg(all(feature = "litertlm", not(target_arch = "wasm32")))]
+#[cfg(all(feature = "litertlm-runtime", not(target_arch = "wasm32")))]
 #[allow(
     dead_code,
     non_camel_case_types,

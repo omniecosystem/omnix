@@ -147,18 +147,21 @@ pub(super) unsafe fn open_chat_with_prefill(
         options.max_output_tokens as i32,
     );
     let sampler = if let Some(sampling) = &options.sampling {
+        // The bundled Windows backend rejects the dedicated greedy sampler.
+        // A single candidate gives greedy decoding without dividing by zero.
+        let (temperature, top_k, top_p) = if sampling.temperature == 0.0 {
+            (1.0, 1, 1.0)
+        } else {
+            (sampling.temperature, sampling.top_k as i32, sampling.top_p)
+        };
         let params = Resource::new(
-            (api.0.litert_lm_sampler_params_create)(if sampling.temperature == 0.0 {
-                3
-            } else {
-                2
-            }),
+            (api.0.litert_lm_sampler_params_create)(2),
             api.0.litert_lm_sampler_params_delete,
             "sampler-create",
         )?;
-        (api.0.litert_lm_sampler_params_set_temperature)(params.0, sampling.temperature);
-        (api.0.litert_lm_sampler_params_set_top_k)(params.0, sampling.top_k as i32);
-        (api.0.litert_lm_sampler_params_set_top_p)(params.0, sampling.top_p);
+        (api.0.litert_lm_sampler_params_set_temperature)(params.0, temperature);
+        (api.0.litert_lm_sampler_params_set_top_k)(params.0, top_k);
+        (api.0.litert_lm_sampler_params_set_top_p)(params.0, top_p);
         (api.0.litert_lm_sampler_params_set_seed)(params.0, sampling.seed as i32);
         (api.0.litert_lm_session_config_set_sampler_params)(session.0, params.0);
         Some(params)

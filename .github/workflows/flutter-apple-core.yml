@@ -2,6 +2,17 @@ name: Flutter Apple Core
 
 on:
   workflow_dispatch:
+    inputs:
+      macos_image:
+        description: Apple Silicon runner image
+        type: choice
+        options: [macos-15, macos-26]
+        default: macos-15
+      target:
+        description: Core C asset qualification
+        type: choice
+        options: [all, macos-arm64, ios-arm64, ios-sim-arm64]
+        default: all
 
 permissions:
   contents: read
@@ -12,21 +23,32 @@ concurrency:
 
 jobs:
   flutter:
-    runs-on: macos-15
-    timeout-minutes: 35
-    strategy:
-      fail-fast: false
-      matrix:
-        target: [macos-arm64, ios-sim-arm64, ios-arm64]
+    runs-on: ${{ inputs.macos_image }}
+    timeout-minutes: 45
     steps:
+      - name: Share build outputs and verified weights across targets
+        run: |
+          echo "CARGO_TARGET_DIR=$RUNNER_TEMP/core-c-target" >> "$GITHUB_ENV"
+          echo "OMNIX_APPLE_TEST_MODEL=$RUNNER_TEMP/gemma.litertlm" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.44.6'
           channel: stable
           architecture: arm64
           cache: true
-      - name: Verify Core in a fresh Flutter project
-        run: bash modules/core/tool/apple/verify.sh "${{ matrix.target }}"
+      - name: Run macOS inference
+        if: inputs.target == 'all' || inputs.target == 'macos-arm64'
+        run: bash modules/core/tool/apple/verify.sh macos-arm64
+      - name: Inspect unsigned iOS device frameworks
+        if: inputs.target == 'all' || inputs.target == 'ios-arm64'
+        run: bash modules/core/tool/apple/verify.sh ios-arm64
+      - name: Run iOS simulator inference
+        if: inputs.target == 'all' || inputs.target == 'ios-sim-arm64'
+        timeout-minutes: 20
+        run: bash modules/core/tool/apple/verify.sh ios-sim-arm64

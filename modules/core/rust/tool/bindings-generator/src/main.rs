@@ -29,7 +29,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         let bindings = bindgen::Builder::default()
             .header(vendor.join("c/embedding_engine.h").to_string_lossy())
             .clang_arg(format!("-I{}", vendor.display()))
-            .allowlist_function("litert_lm_(embedding_engine_(settings_create|settings_delete|settings_set_max_input_length|settings_set_activation_data_type|create|delete|compute_embedding)|embedding_options_(create|delete|set_normalize|set_insert_special_tokens|set_input_overflow_strategy|set_output_size)|embedding_response_(delete|get_size|get_values)|input_data_(create|delete))")
+            .allowlist_function("litert_lm_(embedding_engine_(settings_create|settings_delete|settings_set_cache_dir|settings_set_max_input_length|settings_set_activation_data_type|create|delete|compute_embedding)|embedding_options_(create|delete|set_normalize|set_insert_special_tokens|set_input_overflow_strategy|set_output_size)|embedding_response_(delete|get_size|get_values)|input_data_(create|delete))")
             .dynamic_library_name("LiteRtLmEmbeddingApi")
             .dynamic_link_require_all(true)
             .generate_comments(false).layout_tests(false)

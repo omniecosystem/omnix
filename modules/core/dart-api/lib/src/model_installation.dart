@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'dart:async';
-import 'dart:convert';
+
 import '../model_installation_types.dart';
-import 'rust/api/installation.dart' as native;
-import 'rust_initialization.dart';
+import 'installation_job.dart';
+import 'ffi/installer_stub.dart' if (dart.library.ffi) 'ffi/installer.dart';
 
 /// Installs explicit model artifacts through the optional Rust acquisition API.
 ///
@@ -16,37 +16,18 @@ import 'rust_initialization.dart';
 final class OmnixModelInstaller {
   OmnixModelInstaller({required this.root});
   final String root;
+  late final _ffi = FfiInstaller(root);
 
   /// Reserves a durable destination without starting a transfer.
   ///
   /// The host adapter writes to the returned path, or moves its completed file
   /// there on the same filesystem. Platform scheduling stays outside this API.
-  Future<OmnixTransferReservation> reserveTransfer(OmnixModelSpec spec) async {
-    await ensureRustInitialized();
-    return OmnixTransferReservation.fromJson(
-      jsonDecode(
-            await native.modelTransferReserve(
-              root: root,
-              spec: jsonEncode(spec.toJson()),
-            ),
-          )
-          as Map<String, dynamic>,
-    );
-  }
+  Future<OmnixTransferReservation> reserveTransfer(OmnixModelSpec spec) =>
+      _ffi.reserveTransfer(spec);
 
   /// Recovers reservations, not the platform adapter's task handles.
-  Future<List<OmnixTransferReservation>> pendingTransfers() async {
-    await ensureRustInitialized();
-    final records =
-        jsonDecode(await native.modelTransferPending(root: root))
-            as List<dynamic>;
-    return records
-        .map(
-          (record) =>
-              OmnixTransferReservation.fromJson(record as Map<String, dynamic>),
-        )
-        .toList();
-  }
+  Future<List<OmnixTransferReservation>> pendingTransfers() =>
+      _ffi.pendingTransfers();
 
   /// Verifies and publishes a completed transfer without copying its model.
   ///
@@ -55,38 +36,17 @@ final class OmnixModelInstaller {
   /// preserves the reservation. Publication consumes it, so a repeated call is
   /// not idempotent; inspect [installed] after an uncertain completion result.
   /// Hashing runs on the native bridge worker, not the Dart UI isolate.
-  Future<OmnixInstalledModel> completeTransfer(String id) async {
-    await ensureRustInitialized();
-    return OmnixInstalledModel.fromJson(
-      jsonDecode(await native.modelTransferComplete(root: root, id: id))
-          as Map<String, dynamic>,
-    );
-  }
+  Future<OmnixInstalledModel> completeTransfer(String id) =>
+      _ffi.completeTransfer(id);
 
-  Future<List<OmnixInstalledModel>> installed() async {
-    await ensureRustInitialized();
-    final records =
-        jsonDecode(await native.modelInstallList(root: root)) as List<dynamic>;
-    return records
-        .map(
-          (record) =>
-              OmnixInstalledModel.fromJson(record as Map<String, dynamic>),
-        )
-        .toList();
-  }
+  Future<List<OmnixInstalledModel>> installed() => _ffi.installed();
 
   /// Removes a model registration and deletes only engine-owned model bytes.
   ///
   /// Release model and transfer handles first. For adopted files the returned
   /// path remains host-owned and is not deleted. The host decides separately
   /// whether an explicit user removal should delete that file.
-  Future<String?> remove(OmnixModelSpec spec) async {
-    await ensureRustInitialized();
-    return native.modelInstallRemove(
-      root: root,
-      spec: jsonEncode(spec.toJson()),
-    );
-  }
+  Future<String?> remove(OmnixModelSpec spec) => _ffi.remove(spec);
 
   /// Registers an existing host-owned model without copying or moving it.
   ///
@@ -96,19 +56,7 @@ final class OmnixModelInstaller {
   Future<OmnixInstalledModel> adoptFile({
     required OmnixModelSpec spec,
     required String path,
-  }) async {
-    await ensureRustInitialized();
-    return OmnixInstalledModel.fromJson(
-      jsonDecode(
-            await native.modelInstallAdopt(
-              root: root,
-              spec: jsonEncode(spec.toJson()),
-              path: path,
-            ),
-          )
-          as Map<String, dynamic>,
-    );
-  }
+  }) => _ffi.adoptFile(spec, path);
 
   /// Starts downloading or importing [source] with mandatory integrity checks.
   ///
@@ -120,26 +68,18 @@ final class OmnixModelInstaller {
     bool network = true,
     String? token,
   }) async {
-    await ensureRustInitialized();
-    final id = await native.modelInstallStart(
-      root: root,
-      spec: jsonEncode(spec.toJson()),
-      source: source,
-      network: network,
-      token: token,
-    );
-    return OmnixModelInstallation._(id);
+    return OmnixModelInstallation._(_ffi.install(spec, source, network, token));
   }
 }
 
 /// Owns one native acquisition job until completion and registry release.
 final class OmnixModelInstallation {
-  OmnixModelInstallation._(this._id);
-  final String _id;
+  OmnixModelInstallation._(this._job);
+  final InstallationJob _job;
   bool _consumed = false;
 
   /// Requests cancellation without waiting for the next progress update.
-  Future<void> cancel() => native.modelInstallCancel(id: _id);
+  Future<void> cancel() => _job.cancel();
 
   /// Delivers progress and releases the job after its terminal snapshot.
   ///
@@ -153,7 +93,7 @@ final class OmnixModelInstallation {
     var terminal = false;
     try {
       while (true) {
-        final update = await _status();
+        final update = await _job.status();
         terminal = update.terminal;
         yield update;
         if (terminal) break;
@@ -162,17 +102,11 @@ final class OmnixModelInstallation {
     } finally {
       if (!terminal) {
         await cancel();
-        while (!(await _status()).terminal) {
+        while (!(await _job.status()).terminal) {
           await Future<void>.delayed(const Duration(milliseconds: 100));
         }
       }
-      await native.modelInstallRelease(id: _id);
+      await _job.release();
     }
   }
-
-  Future<OmnixInstallationProgress> _status() async =>
-      OmnixInstallationProgress.fromJson(
-        jsonDecode(await native.modelInstallStatus(id: _id))
-            as Map<String, dynamic>,
-      );
 }

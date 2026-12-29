@@ -12,7 +12,7 @@ import shutil
 import subprocess
 import tomllib
 
-from stage_dart import APPLE_TARGETS, PROFILES, RELEASE_TARGETS, ROOT, library_name, profiles_for
+from stage_dart import APPLE_TARGETS, PROFILES, RELEASE_TARGETS, ROOT, library_name, profiles_for, sdk_version
 
 TRIPLES = {"windows-x64": "x86_64-pc-windows-msvc", "android-arm64": "aarch64-linux-android"}
 TRIPLES.update({
@@ -42,9 +42,10 @@ def registry_pin(module):
 
 
 def prepare(module, work):
-    source = ROOT / "modules" / module / ("c-api" if module == "storage" else "dart-api/rust")
+    source = ROOT / "modules" / module / "c-api"
     shutil.copytree(source / "src", work / "src")
     shutil.copyfile(source / "Cargo.toml", work / "Cargo.toml")
+    shutil.copyfile(source / "rust-toolchain.toml", work / "rust-toolchain.toml")
     channel = tomllib.loads((source / "rust-toolchain.toml").read_text())["toolchain"]["channel"]
     lock = (source / "Cargo.lock").read_text(encoding="utf8")
     pin = registry_pin(module)
@@ -58,12 +59,27 @@ def prepare(module, work):
         if "path" in tomllib.loads(spec)["dependencies"]["omnix-storage"]:
             raise ValueError("Release must resolve Storage from crates.io")
         manifest.write_text(spec, encoding="utf8")
+    else:
+        # Agent is an optional checkout-only adapter, never a Dart dependency.
+        manifest = work / "Cargo.toml"
+        spec = manifest.read_text(encoding="utf8")
+        spec = re.sub(r"^(?:legacy-knowledge-agent|omnix-agent) = .*\n", "", spec, flags=re.M)
+        lib = work / "src/lib.rs"
+        code = lib.read_text(encoding="utf8")
+        start = code.index('#[cfg(feature = "legacy-knowledge-agent")]')
+        end = code.index('mod knowledge_agent;', start) + len('mod knowledge_agent;')
+        lib.write_text(code[:start] + code[end:], encoding="utf8")
+        spec = spec.replace('path = "../rust"', f'version = "={pin["version"]}"')
+        if any("path" in dep for dep in tomllib.loads(spec)["dependencies"].values()):
+            raise ValueError("Release must resolve Core from crates.io")
+        manifest.write_text(spec, encoding="utf8")
+        lock = re.sub(r'\[\[package\]\]\nname = "omnix-agent"\n.*?(?=\[\[package\]\])',
+                      "", lock, flags=re.S).replace(' "omnix-agent",\n', "")
     lock = registry_lock(module, lock, pin)
     (work / "Cargo.lock").write_text(lock, encoding="utf8")
     # The Dart package and its private bridge can ship a patch independently
     # of the public runtime crate pinned above.
-    bridge = tomllib.loads((work / "Cargo.toml").read_text())
-    return channel, bridge["package"]["version"]
+    return channel, sdk_version(module)
 
 
 def ndk_tools():
@@ -117,7 +133,7 @@ def build(module, target, work, output):
             env["CARGO_PROFILE_RELEASE_STRIP"] = "symbols"
         subprocess.run(["cargo", f"+{channel}", "build", "--release", "--locked",
                         "--target", triple, "--target-dir", str(work / "target"),
-                        "--no-default-features", "--features", profile.replace("+", ",")],
+                        "--no-default-features", "--features", profile.replace("litertlm", "litertlm-runtime").replace("+", ",")],
                        cwd=work, env=env, check=True)
         key = f"{target}/{profile}"
         destination = output / key / name
@@ -127,7 +143,7 @@ def build(module, target, work, output):
             verify_android(destination)
         with destination.open("rb") as binary:
             hashes[key] = hashlib.file_digest(binary, "sha256").hexdigest()
-    manifest = dict(schema=1, package=package, version=version, sha256=hashes)
+    manifest = dict(schema=3 if module == "core" else 1, package=package, version=version, sha256=hashes)
     (output / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf8")
 
 

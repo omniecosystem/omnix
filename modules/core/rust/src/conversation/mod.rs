@@ -5,6 +5,9 @@
 
 use super::*;
 
+#[cfg(feature = "history")]
+pub mod snapshot;
+
 /// Settings for a text conversation. Limits are enforced by the backend.
 #[derive(Debug, Clone)]
 pub struct ConversationOptions {

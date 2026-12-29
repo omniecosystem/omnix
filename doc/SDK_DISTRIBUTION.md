@@ -18,12 +18,69 @@ On Windows, look for build assets in `%LOCALAPPDATA%/omnix/native` or
 their selected libraries and do not depend on this cache after deployment.
 Model weights and user data are separate.
 
+## Naming future release assets
+
+Use separate names for the build package, the downloadable asset and the
+library loaded by the OS. Cargo builds the Rust package `omnix-core` and
+its separate ABI adapter `omnix-core-c` in the same dependency graph.
+Keep that distinction in Cargo. Dart applications import `omnix_core`.
+
+For a future manifest revision, use `omnix-<module>-<variant>-<target>.<ext>`
+for release assets. Include only dimensions that distinguish actual builds.
+The release tag already specifies the version. Examples for Storage are
+`omnix-storage-qdrant-android-arm64.so` and
+`omnix-storage-sqlite-windows-x64.dll`. These contain Omnix APIs. Keep
+upstream runtime names on unmodified third-party binaries. For multi-file
+archives, preserve the dependencies' required filenames inside the archive.
+
+Store the download name and loader filename separately in the manifest.
+Keep the loader name stable for existing clients and native dependencies.
+Never rename existing published assets in place. Migrate the producer,
+checksums, Dart hook and verification fixtures in one release. Verify old
+package downloads and an empty-cache installation of the new package.
+
 ## Consumer contract
 
 Each package works independently. Dart owns the public language API, Rust
-owns inference and storage, and Flutter supplies the app UI. Storage uses the public
-C ABI. Android hosts using JNI need the standalone Android adapter.
-The Core bridge remains private to its matching package.
+owns inference and storage, and Flutter supplies the app UI. Core and Storage use their public
+C ABIs through Dart FFI. Android hosts using JNI need the standalone Android adapter.
+Each Dart package pins the native libraries it was tested against.
+
+## Qualify the Core C ABI before release
+
+The manual **Flutter Apple Core** workflow builds the local C crate, stages
+a schema 3 package and runs a fresh Flutter consumer. Choose one target for
+a retry. The full run shares a single Mac, Cargo target directory and
+checksum-verified Gemma file. macOS and the iOS simulator run inference.
+The iOS device step inspects an unsigned app and cannot establish that the
+model runs on a physical iPhone.
+
+For a local candidate, start at the repository root with Python 3.11 or
+later, the Rust toolchain pinned in `modules/core/c-api` and the
+target toolchain installed. Use fresh output directories outside the checkout.
+
+```sh
+python tool/sdk/dart/core_ffi.py android-arm64 ../candidate/native --profile litertlm+model-installation
+python tool/sdk/dart/stage_dart.py core ../candidate/native ../candidate/omnix_core
+```
+
+Set `ANDROID_NDK_HOME` before the Android build. In a disposable Flutter
+project, use the staged package as a path dependency and point the
+`omnix_core.native_dir` hook setting at its sibling `omnix_core-assets`.
+Include the pinned LiteRT-LM runtime archive in that mirror. Select
+`model_installation: true` for the profile above. The hook verifies the
+profile and digest before registering the native asset. A schema 2 bridge
+cannot substitute for that library.
+
+For Android hardware tests, use a unique test ID, API 31 or newer, ARM64
+and extracted native libraries. Supply a verified model in app-private
+storage and pass the absolute model path and an existing cache directory
+separately. Flutter's temporary directory may resolve to `code_cache`.
+Check streaming, history export and restore, cancellation, a new reply
+after cancellation, and final handle release. Repeat after a cold restart.
+
+These packages exercise local Rust changes. The release workflow still
+uses its registry pins and requires separate qualification before publication.
 
 ## Local candidates
 
@@ -157,7 +214,7 @@ library name. Only include profiles actually built and tested.
 
 Run `python tool/sdk/dart/stage_dart.py storage BUNDLE NEW_OUTPUT` from the
 repository root. Repeat for Core using its own reviewed manifest. The tool
-writes a manifest (schema 2 for Core, schema 1 for Storage) to NEW_OUTPUT/native, places verified assets
+writes a manifest (schema 3 for Core, schema 1 for Storage) to NEW_OUTPUT/native, places verified assets
 in NEW_OUTPUT-assets and omits the development Cargo lockfile. Pass
 `--android-runtime PATH` only for an approved Core redistribution. The
 stager verifies the CPU prefill archive against its fixed pin before

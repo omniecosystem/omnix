@@ -51,7 +51,10 @@ pub enum TargetPlatform {
     Web,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    any(feature = "litertlm-runtime", feature = "llamacpp")
+))]
 pub(crate) fn current_platform() -> Result<TargetPlatform, CoreError> {
     if cfg!(target_os = "windows") {
         Ok(TargetPlatform::Windows)

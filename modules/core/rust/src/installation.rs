@@ -12,7 +12,7 @@ use std::{
     time::Duration,
 };
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ModelSpec {
     pub filename: String,
     pub sha256: String,
@@ -55,10 +55,10 @@ impl ModelSpec {
         }
         Ok(())
     }
-    fn key(&self) -> String {
-        format!("{}-{}-{}", self.sha256, self.role, self.filename)
-    }
 }
+
+mod layout;
+
 fn checked_root(root: &Path) -> Result<PathBuf, String> {
     if !root.is_absolute() {
         return Err("Model store must be an absolute host-owned path".into());
@@ -332,8 +332,8 @@ pub fn complete_transfer(
         .and_then(|file| file.sync_all())
         .map_err(|_| "Cannot flush transferred model")?;
     cancelled(cancel)?;
-    let destination = root.join(reservation.spec.key());
-    if destination.exists() {
+    let destination = reservation.spec.directory(&root)?;
+    if layout::occupied(&destination)? {
         return Err("Installation already exists; transfer was preserved".into());
     }
     fs::rename(root.join(format!(".transfer-{id}")), &destination)
@@ -361,13 +361,10 @@ pub fn install(
     spec.validate()?;
     cancelled(cancel)?;
     let root = checked_root(root)?;
-    let destination = root.join(spec.key());
+    let destination = spec.directory(&root)?;
     if existing_installation(&root, &spec)? {
         let record = read_record(&root, &destination)?;
-        if record.spec.sha256 != spec.sha256
-            || record.spec.bytes != spec.bytes
-            || digest_file(Path::new(&record.path), cancel)? != spec.sha256
-        {
+        if record.spec != spec || digest_file(Path::new(&record.path), cancel)? != spec.sha256 {
             return Err("Existing installation failed verification; it was not overwritten".into());
         }
         return Ok(record);
@@ -549,10 +546,10 @@ pub fn adopt_file(
         return Err("Adopted model container does not match its filename".into());
     }
     let root = checked_root(root)?;
-    let destination = root.join(spec.key());
+    let destination = spec.directory(&root)?;
     if existing_installation(&root, &spec)? {
         let record = read_record(&root, &destination)?;
-        if Path::new(&record.path) != source {
+        if record.spec != spec || Path::new(&record.path) != source {
             return Err(
                 "Another installation already owns this identity; it was not overwritten".into(),
             );
@@ -595,14 +592,14 @@ pub fn adopt_file(
 // A moved external file must not permanently block re-linking or a download.
 // Retire only missing links. Never replace an inaccessible or modified file.
 fn existing_installation(root: &Path, spec: &ModelSpec) -> Result<bool, String> {
-    let directory = root.join(spec.key());
+    let directory = spec.directory(root)?;
     match fs::symlink_metadata(&directory) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
         Err(_) => return Err("Cannot inspect installation".into()),
         Ok(_) => {}
     }
     let record = read_metadata(root, &directory)?;
-    if record.spec.bytes != spec.bytes {
+    if &record.spec != spec {
         return Err("Installation specification mismatch".into());
     }
     match fs::symlink_metadata(&record.path) {
@@ -652,7 +649,7 @@ fn read_metadata(root: &Path, directory: &Path) -> Result<InstalledModel, String
         serde_json::from_slice(&fs::read(metadata).map_err(|_| "Cannot read installation record")?)
             .map_err(|_| "Invalid installation record")?;
     spec.validate()?;
-    if directory != root.join(spec.key()) {
+    if directory != spec.directory(root)? {
         return Err("Installation identity mismatch".into());
     }
     let external = directory.join("external.json");
@@ -696,9 +693,9 @@ fn read_record(root: &Path, directory: &Path) -> Result<InstalledModel, String> 
 pub fn remove(root: &Path, spec: ModelSpec) -> Result<Option<String>, String> {
     spec.validate()?;
     let root = checked_root(root)?;
-    let directory = root.join(spec.key());
+    let directory = spec.directory(&root)?;
     let record = read_record(&root, &directory)?;
-    if record.spec.bytes != spec.bytes {
+    if record.spec != spec {
         return Err("Removal specification differs from the installed artifact".into());
     }
     let external = directory.join("external.json");

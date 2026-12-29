@@ -2,15 +2,15 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'dart:io';
-import 'package:crypto/crypto.dart';
 import 'dart:convert';
 import 'package:native_toolchain_rust/native_toolchain_rust.dart' as rust;
-import 'package:flutter_rust_bridge_hooks/flutter_rust_bridge_hooks.dart';
+import 'package:hooks/hooks.dart';
 import 'package:code_assets/code_assets.dart';
+
 import '../tool/src/litertlm_bundle.dart';
 import '../tool/src/runtime_selection.dart';
 import '../tool/src/apple_litertlm_bundle.dart';
-import '../tool/src/windows_crt.dart';
+import '../tool/src/windows_build.dart';
 import '../tool/src/embedding_engine_bundle.dart';
 import '../tool/src/target_support.dart';
 import '../tool/src/android_litertlm_bundle.dart';
@@ -163,51 +163,42 @@ void main(List<String> args) async {
       }
     }
     if (await bundlePrebuiltBridge(input, output, features)) return;
+    // Only a source checkout or a staged source distribution has this crate.
+    final cratePath =
+        await File.fromUri(
+          input.packageRoot.resolve('rust/Cargo.toml'),
+        ).exists()
+        ? 'rust'
+        : '../c-api';
+    if (!await File.fromUri(
+      input.packageRoot.resolve('$cratePath/Cargo.toml'),
+    ).exists()) {
+      throw UnsupportedError(
+        'No matching compiled Core profile or C adapter sources.',
+      );
+    }
     final environment = <String, String>{
       ...androidToolchainEnvironment(input.config.code),
       if (input.config.code.targetOS == OS.windows)
-        ...staticWindowsCrt(Platform.environment),
+        ...windowsEnvironment(Platform.environment, llamaCpp: llamaCpp),
       if (features.contains('litertlm'))
         'OMNIX_CORE_LITERTLM_HOST_PACKAGING': '1',
-      if (llamaCpp && input.config.code.targetOS == OS.windows)
-        'CMAKE_GENERATOR_x86_64_pc_windows_msvc': 'NMake Makefiles',
     };
-    if (embeddings == true &&
-        Platform.isWindows &&
-        input.config.code.targetOS == OS.windows) {
-      // SentencePiece's protobuf object names need a shorter root than the
-      // bridge helper's Temp/frb_native_assets_* directory. Preserve the hook
-      // configuration discriminator and use the same official Rust builder.
-      final key = sha256
-          .convert(utf8.encode(input.outputDirectoryShared.toString()))
-          .toString()
-          .substring(0, 12);
-      final profile = Platform.environment['USERPROFILE'];
-      if (profile == null || profile.isEmpty) {
-        throw StateError('Windows native embedding build needs USERPROFILE.');
-      }
-      final cache = Directory.fromUri(
-        Directory(profile).uri.resolve('.omnix/c/$key/'),
-      );
-      await cache.create(recursive: true);
-      await rust.RustBuilder(
-        assetName: 'src/rust/frb_generated.io.dart',
-        cratePath: 'rust',
-        enableDefaultFeatures: false,
-        features: features,
-        extraCargoEnvironmentVariables: environment,
-      ).run(
-        input: BuildInput({...input.json, 'out_dir_shared': cache.path}),
-        output: output,
-      );
-      return;
-    }
-    await FlutterRustBridgeNativeAssetsBuilder(
-      cratePath: 'rust',
+    final buildInput =
+        Platform.isWindows && input.config.code.targetOS == OS.windows
+        ? await windowsBuildInput(
+            input,
+            llamaCpp: llamaCpp,
+            embeddings: embeddings == true,
+          )
+        : input;
+    await rust.RustBuilder(
+      assetName: 'src/ffi/core.g.dart',
+      cratePath: cratePath,
       enableDefaultFeatures: false,
       features: features,
       extraCargoEnvironmentVariables: environment,
-    ).run(input: input, output: output);
+    ).run(input: buildInput, output: output);
   });
 }
 
@@ -227,9 +218,7 @@ Future<File> _androidCpuAsset(
     output.dependencies.add(index.uri);
     final manifest =
         jsonDecode(await index.readAsString()) as Map<String, dynamic>;
-    if (manifest['schema'] != 2 || manifest['package'] != input.packageName) {
-      throw const FormatException('Invalid Core runtime manifest.');
-    }
+    validateCoreManifest(manifest, package: input.packageName);
     if (manifest.containsKey('android_cpu')) {
       if (manifest['android_cpu'] != androidLiteRtLmPrefillSha256) {
         throw const FormatException('Unknown Android CPU runtime pin.');

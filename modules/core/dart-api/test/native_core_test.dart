@@ -2,13 +2,11 @@ import 'dart:io';
 
 import 'package:omnix_core/omnix_core.dart';
 import 'package:test/test.dart';
-import 'native_test_support.dart';
 
 void main() {
-  setUpAll(initializeTestBridge);
   test('standalone Core initializes and reports qualified platforms', () async {
     final platforms = await OmnixCore().supportedPlatforms();
-    expect(platforms, Platform.isWindows ? ['windows'] : isEmpty);
+    expect(platforms, [Platform.operatingSystem]);
   });
   final library = Platform.environment['OMNIX_CORE_TEST_LIBRARY'];
   final model = Platform.environment['OMNIX_CORE_TEST_MODEL'];

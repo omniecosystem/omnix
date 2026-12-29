@@ -25,14 +25,12 @@ void main() {
   setUp(() async {
     root = await Directory.systemTemp.createTemp('omnix_bridge_');
     addTearDown(() => root.delete(recursive: true));
-    dll = File.fromUri(
-      root.uri.resolve('windows-x64-litertlm-omnix_core_bridge.dll'),
-    );
+    dll = File.fromUri(root.uri.resolve('windows-x64-litertlm-omnix_core.dll'));
     await dll.create(recursive: true);
     await dll.writeAsString('sample');
     await File.fromUri(root.uri.resolve('manifest.json')).writeAsString(
       jsonEncode({
-        'schema': 2,
+        'schema': 3,
         'version': '0.1.0',
         'package': 'omnix_core',
         'sha256': {
@@ -42,6 +40,26 @@ void main() {
         },
       }),
     );
+  });
+
+  test('Core library names stay independent of binding language', () {
+    for (final entry in const {
+      'windows-x64': 'omnix_core.dll',
+      'android-arm64': 'libomnix_core.so',
+      'macos-arm64': 'libomnix_core.dylib',
+      'ios-arm64': 'libomnix_core.dylib',
+      'ios-sim-arm64': 'libomnix_core.dylib',
+    }.entries) {
+      expect(bridgeName(entry.key, 'omnix_core'), entry.value);
+    }
+  });
+
+  test('refuses legacy manifests even in auto mode', () async {
+    final index = File.fromUri(root.uri.resolve('manifest.json'));
+    final data = jsonDecode(await index.readAsString()) as Map;
+    data['schema'] = 2;
+    await index.writeAsString(jsonEncode(data));
+    await expectLater(resolve('auto'), throwsFormatException);
   });
 
   test('matches only an exact profile', () async {

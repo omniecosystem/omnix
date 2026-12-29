@@ -10,7 +10,7 @@ from pathlib import Path
 # These consumers and independent modules do not supply inputs to the
 # published Core and Storage Dart bridges. Unknown paths keep full coverage.
 CONSUMERS = (
-    "examples/", "kotlin/", "modules/core/c-api/", "tool/matter_",
+    "examples/", "kotlin/", "tool/matter_",
     "tool/test_matter", "tool/stage_matter", "tool/sdk/pack-knowledge-",
     ".github/workflows/nexus-transport.yml",
 )
@@ -73,7 +73,7 @@ def plan(paths):
     if all(p.startswith("tool/sdk/apple/") or p == ".github/workflows/apple-distribution.yml"
            for p in changes):
         return dict(mode="apple", core_only=False)
-    return dict(mode="all", core_only=all(p.startswith((core, "modules/core/tool/apple/"))
+    return dict(mode="all", core_only=all(p.startswith((core, "modules/core/c-api/", "modules/core/tool/apple/"))
                                           for p in changes))
 
 
@@ -84,7 +84,13 @@ def write_outputs(result, output):
 
 
 if __name__ == "__main__":
-    result = plan(changed_paths())
+    from pr_reuse import follow_up
+
+    # Windows source-only helpers are exercised by the two Quality consumers.
+    if follow_up("dart-distribution"):
+        result = dict(mode="policy", core_only=False)
+    else:
+        result = plan(changed_paths())
     print("Distribution plan", result)
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf8") as output:
         write_outputs(result, output)

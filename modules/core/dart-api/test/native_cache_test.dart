@@ -4,15 +4,12 @@ import 'package:omnix_core/omnix_core.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
-import 'native_test_support.dart';
-
 void main() {
   final model = Platform.environment['OMNIX_CORE_TEST_MODEL'];
   final cache = Platform.environment['OMNIX_CORE_TEST_CACHE'];
   test(
     'public Dart cache configuration survives close and reload',
     () async {
-      await initializeTestBridge();
       Map<String, (int, DateTime)> cacheFiles() => {
         for (final file in Directory(cache!).listSync().whereType<File>())
           if (p.extension(file.path) == '.xnnpack_cache')

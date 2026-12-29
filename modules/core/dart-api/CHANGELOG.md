@@ -1,3 +1,10 @@
+## 0.4.0
+
+- Call the Core C ABI through Dart FFI for conversations, installation and embeddings.
+- Keep the same installation root to reuse existing models. New installations use shorter paths.
+- Use matching 0.4.0 native assets for offline builds. Earlier Flutter Rust Bridge binaries are incompatible.
+- Applications using the public SDK can remove any direct initialization of the retired bridge.
+
 ## 0.3.0
 
 - Run local LiteRT-LM CPU text conversations on Apple Silicon with macOS 14 or later and on ARM64 iOS targets. Apple builds require the prebuilt Flutter profile.

@@ -99,8 +99,7 @@ jobs:
           modules=(core)
           if [[ "${{ inputs.core_only }}" != true ]]; then modules+=(storage); fi
           for module in "${modules[@]}"; do
-            crate="modules/$module/dart-api/rust"
-            if [[ "$module" == storage ]]; then crate=modules/storage/c-api; fi
+            crate="modules/$module/c-api"
             channel=$(awk -F'"' '/^channel = / {print $2}' "$crate/rust-toolchain.toml")
             rustup toolchain install "$channel" --profile minimal --target "$triple"
           done
@@ -111,11 +110,15 @@ jobs:
             ~/.cargo/registry/cache
             ${{ runner.temp }}/core/bridge/target
             ${{ runner.temp }}/storage/bridge/target
-          key: apple-sdk-v1-${{ matrix.target }}-${{ inputs.core_only }}-${{ hashFiles('modules/core/dart-api/rust/Cargo.lock', 'modules/storage/c-api/Cargo.lock', 'modules/*/dart-api/rust/rust-toolchain.toml', 'tool/sdk/dart/*-registry.toml', 'tool/sdk/dart/build_bridges.py') }}
+          key: apple-sdk-v1-${{ matrix.target }}-${{ inputs.core_only }}-${{ hashFiles('modules/core/c-api/Cargo.lock', 'modules/storage/c-api/Cargo.lock', 'modules/*/c-api/rust-toolchain.toml', 'tool/sdk/dart/*-registry.toml', 'tool/sdk/dart/build_bridges.py') }}
       - name: Verify the core release bridge in a fresh Flutter app
         run: |
           work="$RUNNER_TEMP/core"
-          python -B tool/sdk/dart/build_bridges.py core "$TARGET" "$work/bridge" "$work/native"
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            CARGO_TARGET_DIR="$work/bridge/target" python -B tool/sdk/dart/core_ffi.py "$TARGET" "$work/native"
+          else
+            python -B tool/sdk/dart/build_bridges.py core "$TARGET" "$work/bridge" "$work/native"
+          fi
           python -B tool/sdk/dart/stage_dart.py core "$work/native" "$work/omnix_core"
           bash modules/core/tool/apple/verify.sh "$TARGET" "$work"
       - uses: actions/upload-artifact@v4
