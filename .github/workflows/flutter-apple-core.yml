@@ -3,6 +3,11 @@ name: Flutter Apple Core
 on:
   workflow_dispatch:
     inputs:
+      macos_image:
+        description: Apple Silicon runner image
+        type: choice
+        options: [macos-15, macos-26]
+        default: macos-15
       target:
         description: Core C asset qualification
         type: choice
@@ -18,7 +23,7 @@ concurrency:
 
 jobs:
   flutter:
-    runs-on: macos-15
+    runs-on: ${{ inputs.macos_image }}
     timeout-minutes: 45
     steps:
       - name: Share build outputs and verified weights across targets
