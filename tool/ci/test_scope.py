@@ -34,6 +34,14 @@ class ScopeTest(unittest.TestCase):
     def test_missing_merge_parent_falls_back_to_full(self, _git):
         self.assertEqual(plan(changed_paths())["mode"], "all")
 
+    def test_core_pin_verifies_registry_without_checkout_rebuilds(self):
+        pin = "tool/sdk/dart/core-registry.toml"
+        for paths in [[pin], [pin, "tool/ci/scope.py", ".github/workflows/dart-distribution.yml"]]:
+            self.assertEqual(plan(paths), dict(mode="registry", core_only=True))
+        for path in ("modules/core/c-api/src/lib.rs", "tool/sdk/dart/build_bridges.py",
+                     "modules/storage/dart-api/pubspec.yaml", "unknown"):
+            self.assertEqual(plan([pin, path])["mode"], "all")
+
     def test_platform_selection(self):
         core = "modules/core/dart-api/"
         android = core + "tool/src/android_litertlm_bundle.dart"

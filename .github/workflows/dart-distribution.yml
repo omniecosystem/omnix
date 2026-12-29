@@ -52,12 +52,12 @@ jobs:
           MODE: ${{ steps.plan.outputs.mode }}
         run: |
           case "$GITHUB_EVENT_NAME/$MODE" in
-            workflow_dispatch/all|pull_request/all|pull_request/android|pull_request/apple|pull_request/policy) ;;
+            workflow_dispatch/all|pull_request/all|pull_request/android|pull_request/apple|pull_request/policy|pull_request/registry) ;;
             *) echo "::error::Unexpected distribution mode '$MODE' for $GITHUB_EVENT_NAME"; exit 1 ;;
           esac
       - run: python -B tool/sdk/dart/test_dart.py
       - name: Verify published Core features before allocating native runners
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || steps.plan.outputs.mode == 'registry'
         working-directory: tool/sdk/dart
         run: |
           python -B - <<'PY'
