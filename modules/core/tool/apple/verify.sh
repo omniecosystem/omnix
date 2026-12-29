@@ -13,32 +13,16 @@ case "$target" in
 esac
 
 sdk="$work/omnix_core"
-if [[ $# -eq 2 ]]; then
-  # Release qualification uses the same bytes as package assembly.
-  test -f "$sdk/native/manifest.json"
-  ln -s "$work/omnix_core-assets" "$work/mirror"
-else
-  # Compile the bridge once against this checkout, outside the consumer build.
-  mkdir -p "$sdk" "$work/mirror"
-  git archive HEAD:modules/core/dart-api | tar -x -C "$sdk"
-  (
-    cd modules/core/dart-api/rust
-    channel=$(awk -F'"' '/^channel = / {print $2}' rust-toolchain.toml)
-    rustup toolchain install "$channel" --profile minimal --target "$triple"
-    # Match the iOS runtime minimum and request modern Mach-O platform metadata.
-    if [[ "$host" == ios ]]; then export IPHONEOS_DEPLOYMENT_TARGET=13.0; fi
-    OMNIX_CORE_LITERTLM_HOST_PACKAGING=1 cargo +"$channel" build --locked \
-      --target "$triple" --target-dir "$work/build" --features litertlm --lib
-  )
-  bridge="$target-litertlm-libomnix_core_bridge.dylib"
-  cp "$work/build/$triple/debug/libomnix_core_bridge.dylib" "$work/mirror/$bridge"
-  digest=$(shasum -a 256 "$work/mirror/$bridge" | awk '{print $1}')
-  version=$(awk '/^version:/ {print $2}' "$sdk/pubspec.yaml")
-  mkdir -p "$sdk/native"
-  cat > "$sdk/native/manifest.json" <<EOF
-{"schema":2,"package":"omnix_core","version":"$version","sha256":{"$target/litertlm":"$digest"}}
-EOF
+if [[ $# -eq 1 ]]; then
+  # Checkout qualification uses the local C crate. Release callers pass a
+  # staged package as the second argument and keep their exact binaries.
+  channel=$(awk -F'"' '/^channel = / {print $2}' modules/core/dart-api/rust/rust-toolchain.toml)
+  rustup toolchain install "$channel" --profile minimal --target "$triple"
+  python3 tool/sdk/dart/core_ffi.py "$target" "$work/native"
+  python3 tool/sdk/dart/stage_dart.py core "$work/native" "$sdk"
 fi
+test -f "$sdk/native/manifest.json"
+ln -s "$work/omnix_core-assets" "$work/mirror"
 archive="litertlm-${target//-/_}.tar.gz"
 curl -fsSL --retry 3 -o "$work/mirror/$archive" \
   "https://github.com/DenisovAV/flutter_edge_ai/releases/download/native-v0.18.0-h/$archive"
@@ -54,7 +38,11 @@ if [[ "$target" == ios-arm64 ]]; then
   touch gemma.litertlm
   flutter build ios --release --no-codesign --target integration_test/chat_test.dart
   frameworks=build/ios/iphoneos/Runner.app/Frameworks
-  for name in omnix_core_bridge LiteRtLm GemmaModelConstraintProvider; do
+  core=omnix_core_bridge
+  if grep -Eq '"schema":[[:space:]]*3' "$sdk/native/manifest.json"; then
+    core=omnix_core
+  fi
+  for name in "$core" LiteRtLm GemmaModelConstraintProvider; do
     file="$frameworks/$name.framework/$name"
     echo "Inspecting $file"
     test -f "$file" || { ls -la "$frameworks"; exit 1; }
@@ -69,9 +57,13 @@ if [[ "$target" == ios-arm64 ]]; then
   grep -F 'GemmaModelConstraintProvider.framework/' "$work/dependencies"
   exit 0
 fi
-curl -fsSL --retry 3 -o gemma.litertlm \
-  https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/b3ca0d2f076785a8f4b2219ddbd2bdb99954eae1/gemma-4-E2B-it.litertlm
-echo '181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c  gemma.litertlm' | shasum -a 256 --check
+model=${OMNIX_APPLE_TEST_MODEL:-"$work/gemma.litertlm"}
+if [[ ! -f "$model" ]]; then
+  curl -fsSL --retry 3 -o "$model" \
+    https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/b3ca0d2f076785a8f4b2219ddbd2bdb99954eae1/gemma-4-E2B-it.litertlm
+fi
+echo "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c  $model" | shasum -a 256 --check
+ln "$model" gemma.litertlm || cp "$model" gemma.litertlm
 device=macos
 if [[ "$host" == ios ]]; then
   device=$(xcrun simctl list devices available -j | python3 -c '

@@ -145,6 +145,26 @@ class DistributionTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "profiles"):
                 assemble("core", self.root, self.root / "incomplete")
 
+    def test_core_c_apple_candidates(self):
+        crate = ROOT / "modules/core/dart-api/rust/Cargo.toml"
+        version = tomllib.loads(crate.read_text())["package"]["version"]
+        for target in APPLE_TARGETS:
+            with self.subTest(target=target):
+                key = f"{target}/litertlm"
+                bundle = self.root / target
+                binary = bundle / key / "libomnix_core_c.dylib"
+                binary.parent.mkdir(parents=True)
+                binary.write_bytes(target.encode())
+                checksum = hashlib.sha256(binary.read_bytes()).hexdigest()
+                manifest = dict(schema=3, package="omnix_core", version=version,
+                                sha256={key: checksum})
+                (bundle / "manifest.json").write_text(json.dumps(manifest))
+                output = self.root / f"sdk-{target}"
+                stage("core", bundle, output)
+                asset, = output.with_name(output.name + "-assets").iterdir()
+                self.assertEqual(asset.name, f"{target}-litertlm-libomnix_core.dylib")
+                self.assertEqual(asset.read_bytes(), binary.read_bytes())
+
     def test_core_c_distribution(self):
         crate = ROOT / "modules/core/dart-api/rust/Cargo.toml"
         version = tomllib.loads(crate.read_text())["package"]["version"]

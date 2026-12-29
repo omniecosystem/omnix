@@ -46,6 +46,42 @@ owns inference and storage, and Flutter supplies the app UI. Storage uses the pu
 C ABI. Android hosts using JNI need the standalone Android adapter.
 The Core bridge remains private to its matching package.
 
+## Qualify the Core C ABI before release
+
+The manual **Flutter Apple Core** workflow builds the local C crate, stages
+a schema 3 package and runs a fresh Flutter consumer. Choose one target for
+a retry. The full run shares a single Mac, Cargo target directory and
+checksum-verified Gemma file. macOS and the iOS simulator run inference.
+The iOS device step inspects an unsigned app and cannot establish that the
+model runs on a physical iPhone.
+
+For a local candidate, start at the repository root with Python 3.11 or
+later, the Rust toolchain pinned in `modules/core/dart-api/rust` and the
+target toolchain installed. Use fresh output directories outside the checkout.
+
+```sh
+python tool/sdk/dart/core_ffi.py android-arm64 ../candidate/native --profile litertlm+model-installation
+python tool/sdk/dart/stage_dart.py core ../candidate/native ../candidate/omnix_core
+```
+
+Set `ANDROID_NDK_HOME` before the Android build. In a disposable Flutter
+project, use the staged package as a path dependency and point the
+`omnix_core.native_dir` hook setting at its sibling `omnix_core-assets`.
+Include the pinned LiteRT-LM runtime archive in that mirror. Select
+`model_installation: true` for the profile above. The hook verifies the
+profile and digest before registering the native asset. A schema 2 bridge
+cannot substitute for that library.
+
+For Android hardware tests, use a unique test ID, API 31 or newer, ARM64
+and extracted native libraries. Supply a verified model in app-private
+storage and pass the absolute model path and an existing cache directory
+separately. Flutter's temporary directory may resolve to `code_cache`.
+Check streaming, history export and restore, cancellation, a new reply
+after cancellation, and final handle release. Repeat after a cold restart.
+
+These packages exercise local Rust changes. The release workflow still
+uses its registry pins and requires separate qualification before publication.
+
 ## Local candidates
 
 Extract both SDK ZIPs under a common directory. Extract each assets ZIP to
