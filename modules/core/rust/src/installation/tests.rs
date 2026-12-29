@@ -363,3 +363,78 @@ fn changed_external_file_keeps_its_registration() {
     assert!(store.join(spec.key()).join("external.json").is_file());
     assert_eq!(fs::read(source).unwrap(), b"modified");
 }
+
+#[test]
+fn compact_keys_bound_paths_and_distinguish_roles_and_long_filenames() {
+    let (_root, _, mut spec) = fixture();
+    spec.filename = format!("{}a.litertlm", "m".repeat(110));
+    spec.validate().unwrap();
+    let first = spec.key();
+    assert_eq!(first.len(), 41);
+    spec.role = "embedding".into();
+    assert_ne!(first, spec.key());
+    spec.role = "chat".into();
+    spec.filename = spec.filename.replace("a.", "b.");
+    assert_ne!(first, spec.key());
+}
+
+#[test]
+fn existing_owned_and_linked_models_keep_their_legacy_paths() {
+    for linked in [true, false] {
+        let (root, source, spec) = fixture();
+        let store = root.0.join("models");
+        let cancel = AtomicBool::new(false);
+        let acquire = || {
+            if linked {
+                adopt_file(&store, spec.clone(), &source, &cancel)
+            } else {
+                install(
+                    &store,
+                    spec.clone(),
+                    source.to_str().unwrap(),
+                    false,
+                    None,
+                    &cancel,
+                    |_| {},
+                )
+            }
+        };
+        acquire().unwrap();
+        let compact = store.join(spec.key());
+        let legacy = store.join(format!("{}-chat-test.litertlm", spec.sha256));
+        fs::rename(&compact, &legacy).unwrap();
+        let before = list(&store).unwrap();
+        assert_eq!(before.len(), 1);
+        assert_eq!(acquire().unwrap().path, before[0].path);
+        assert!(!compact.exists());
+        assert!(reserve_transfer(&store, spec.clone()).is_err());
+        assert_eq!(remove(&store, spec).unwrap().is_some(), linked);
+        assert!(source.exists());
+        assert!(!legacy.exists());
+    }
+}
+
+#[test]
+fn conflicting_layouts_and_mismatched_manifests_preserve_files() {
+    let (root, source, spec) = fixture();
+    let store = root.0.join("models");
+    let cancel = AtomicBool::new(false);
+    adopt_file(&store, spec.clone(), &source, &cancel).unwrap();
+    let compact = store.join(spec.key());
+    let legacy = store.join(format!("{}-chat-test.litertlm", spec.sha256));
+    fs::create_dir(&legacy).unwrap();
+    assert!(remove(&store, spec.clone()).is_err());
+    assert!(adopt_file(&store, spec.clone(), &source, &cancel).is_err());
+    fs::remove_dir(legacy).unwrap();
+    let mut other = spec.clone();
+    other.role = "embedding".into();
+    fs::write(
+        compact.join("installed.json"),
+        serde_json::to_vec(&other).unwrap(),
+    )
+    .unwrap();
+    assert!(remove(&store, spec.clone()).is_err());
+    assert!(reserve_transfer(&store, spec).is_err());
+    assert!(compact.join("external.json").exists());
+    assert!(source.exists());
+}

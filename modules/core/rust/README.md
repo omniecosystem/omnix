@@ -71,6 +71,21 @@ The host-only build omits `LocalModels`, which configures built-in engines.
 This feature does not add a dynamic plugin loader or custom file formats.
 Cargo features are additive. Another dependency can still enable an engine.
 
+## Model storage
+
+Give the installer an absolute, application-owned directory. Persist the path
+returned by the installer or look it up through the registry. Treat directory
+names as private to Core.
+
+New installations use a short filename label and a suffix derived from the
+full checksum, role and filename. Core checks the full specification in
+`installed.json` before reuse or removal. Earlier installations stay at
+their original paths. A conflicting directory blocks writes. Removing an
+external registration leaves the linked file in place.
+
+Older SDKs cannot discover compact installations. Avoid alternating installer
+versions against a shared directory.
+
 ## Build and run
 
 From this directory, with a compatible model at an absolute path:
