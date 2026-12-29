@@ -3,7 +3,6 @@
 
 import 'dart:io';
 
-import 'package:omnix_core/src/ffi/distribution.dart';
 import 'package:omnix_core/src/ffi/model_worker.dart';
 import 'package:test/test.dart';
 
@@ -66,7 +65,7 @@ void main() {
         await expectLater(worker.count(), throwsStateError);
         await closing;
       },
-      skip: !usesCoreCAssets || path == null,
+      skip: path == null,
       timeout: const Timeout(Duration(minutes: 3)),
     );
   }

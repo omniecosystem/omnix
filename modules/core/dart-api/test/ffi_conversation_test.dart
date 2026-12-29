@@ -3,7 +3,6 @@
 
 import 'dart:io';
 import 'package:omnix_core/omnix_core.dart';
-import 'package:omnix_core/src/ffi/distribution.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -55,7 +54,7 @@ void main() {
       await resumed.close();
       expect(await core.sharedModelCount(), 0);
     },
-    skip: !usesCoreCAssets || modelPath == null,
+    skip: modelPath == null,
     timeout: const Timeout(Duration(minutes: 4)),
   );
 }

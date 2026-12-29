@@ -5,9 +5,9 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'dart:convert';
 import 'package:native_toolchain_rust/native_toolchain_rust.dart' as rust;
-import 'package:flutter_rust_bridge_hooks/flutter_rust_bridge_hooks.dart';
+import 'package:hooks/hooks.dart';
 import 'package:code_assets/code_assets.dart';
-import 'package:omnix_core/src/ffi/distribution.dart';
+
 import '../tool/src/litertlm_bundle.dart';
 import '../tool/src/runtime_selection.dart';
 import '../tool/src/apple_litertlm_bundle.dart';
@@ -164,6 +164,20 @@ void main(List<String> args) async {
       }
     }
     if (await bundlePrebuiltBridge(input, output, features)) return;
+    // Only a source checkout or a staged source distribution has this crate.
+    final cratePath =
+        await File.fromUri(
+          input.packageRoot.resolve('rust/Cargo.toml'),
+        ).exists()
+        ? 'rust'
+        : '../c-api';
+    if (!await File.fromUri(
+      input.packageRoot.resolve('$cratePath/Cargo.toml'),
+    ).exists()) {
+      throw UnsupportedError(
+        'No matching compiled Core profile or C adapter sources.',
+      );
+    }
     final environment = <String, String>{
       ...androidToolchainEnvironment(input.config.code),
       if (input.config.code.targetOS == OS.windows)
@@ -177,7 +191,7 @@ void main(List<String> args) async {
         Platform.isWindows &&
         input.config.code.targetOS == OS.windows) {
       // SentencePiece's protobuf object names need a shorter root than the
-      // bridge helper's Temp/frb_native_assets_* directory. Preserve the hook
+      // default temporary build directory. Preserve the hook
       // configuration discriminator and use the same official Rust builder.
       final key = sha256
           .convert(utf8.encode(input.outputDirectoryShared.toString()))
@@ -192,8 +206,8 @@ void main(List<String> args) async {
       );
       await cache.create(recursive: true);
       await rust.RustBuilder(
-        assetName: 'src/rust/frb_generated.io.dart',
-        cratePath: 'rust',
+        assetName: 'src/ffi/core.g.dart',
+        cratePath: cratePath,
         enableDefaultFeatures: false,
         features: features,
         extraCargoEnvironmentVariables: environment,
@@ -203,8 +217,9 @@ void main(List<String> args) async {
       );
       return;
     }
-    await FlutterRustBridgeNativeAssetsBuilder(
-      cratePath: 'rust',
+    await rust.RustBuilder(
+      assetName: 'src/ffi/core.g.dart',
+      cratePath: cratePath,
       enableDefaultFeatures: false,
       features: features,
       extraCargoEnvironmentVariables: environment,
@@ -228,11 +243,7 @@ Future<File> _androidCpuAsset(
     output.dependencies.add(index.uri);
     final manifest =
         jsonDecode(await index.readAsString()) as Map<String, dynamic>;
-    validateCoreManifest(
-      manifest,
-      package: input.packageName,
-      cAssets: usesCoreCAssets,
-    );
+    validateCoreManifest(manifest, package: input.packageName);
     if (manifest.containsKey('android_cpu')) {
       if (manifest['android_cpu'] != androidLiteRtLmPrefillSha256) {
         throw const FormatException('Unknown Android CPU runtime pin.');

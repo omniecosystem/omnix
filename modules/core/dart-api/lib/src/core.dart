@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'core_transport.dart';
-import 'ffi/distribution.dart';
 import 'ffi/core_transport_stub.dart'
     if (dart.library.ffi) 'ffi/core_transport.dart';
 import 'message.dart';
@@ -17,11 +16,7 @@ import 'output.dart';
 final class OmnixCore {
   /// Creates an inference entry point with an optional test [transport].
   OmnixCore({OmnixCoreTransport? transport})
-    : _transport = transport ?? _defaultTransport();
-
-  static OmnixCoreTransport _defaultTransport() {
-    return usesCoreCAssets ? createFfiTransport() : NativeCoreTransport();
-  }
+    : _transport = transport ?? createFfiTransport();
 
   final OmnixCoreTransport _transport;
 

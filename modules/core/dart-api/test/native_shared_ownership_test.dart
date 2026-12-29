@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'package:omnix_core/omnix_core.dart';
 import 'package:test/test.dart';
-import 'native_test_support.dart';
 
 void main() {
   final model = Platform.environment['OMNIX_CORE_TEST_MODEL'];
@@ -9,7 +8,6 @@ void main() {
   test(
     'llama.cpp shares weights while retaining independent live histories',
     () async {
-      await initializeTestBridge();
       final core = OmnixCore();
       final owners = await Future.wait([
         core.loadModel(modelPath: gguf!, shareRuntime: true),
@@ -46,7 +44,6 @@ void main() {
   test(
     'native shared owners retain one engine without leaking chat history',
     () async {
-      await initializeTestBridge();
       final core = OmnixCore();
       expect(await core.sharedModelCount(), 0);
       final owners = await Future.wait([

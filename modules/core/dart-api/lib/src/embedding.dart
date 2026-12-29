@@ -1,36 +1,24 @@
 // Copyright 2026 The Omnix Authors
 // SPDX-License-Identifier: Apache-2.0
 
-import 'dart:typed_data';
-
 import 'embedding_input.dart';
-import 'ffi/distribution.dart';
 import 'ffi/encoder_stub.dart' if (dart.library.ffi) 'ffi/encoder_worker.dart';
-import 'rust/api/embedding.dart' as native;
-import 'rust_initialization.dart';
 
 export 'embedding_input.dart';
 
 /// A Rust-owned CPU encoder with serialized requests and explicit disposal.
 final class OmnixEmbeddingModel {
-  OmnixEmbeddingModel._(
-    this._handle,
-    this._worker,
-    this.profile,
-    this.dimension,
-    this.sequenceLength,
-  ) : assert((_handle == null) != (_worker == null));
-  final BigInt? _handle;
-  final EncoderWorker? _worker;
+  OmnixEmbeddingModel._(this._worker);
+  final EncoderWorker _worker;
 
   /// The weights, tokenizer and convention fingerprint.
-  final String profile;
+  String get profile => _worker.profile;
 
   /// The final vector width.
-  final int dimension;
+  int get dimension => _worker.dimension;
 
   /// The encoder input width, including prefixes and special tokens.
-  final int sequenceLength;
+  int get sequenceLength => _worker.sequenceLength;
   Future<void> _tail = Future.value();
   Future<void>? _closing;
 
@@ -48,40 +36,8 @@ final class OmnixEmbeddingModel {
     String tokenizerPath = '',
     required OmnixEmbeddingConvention convention,
   }) async {
-    // Maintainer qualification only. Published builds retain the current
-    // bridge until their Native Assets include the new ABI.
-    if (usesCoreCAssets) {
-      final worker = await EncoderWorker.open(
-        modelPath,
-        tokenizerPath,
-        convention,
-      );
-      return OmnixEmbeddingModel._(
-        null,
-        worker,
-        worker.profile,
-        worker.dimension,
-        worker.sequenceLength,
-      );
-    }
-    await ensureRustInitialized();
-    final info = await native.embeddingOpen(
-      model: modelPath,
-      tokenizer: tokenizerPath,
-      convention: switch (convention) {
-        OmnixEmbeddingConvention.gemma => 'gemma',
-        OmnixEmbeddingConvention.legacyGecko => 'gecko-legacy',
-        OmnixEmbeddingConvention.embeddingGemma2 => 'gemma2',
-        OmnixEmbeddingConvention.embeddingGemma2Multimodal =>
-          'gemma2-multimodal',
-      },
-    );
     return OmnixEmbeddingModel._(
-      info.handle,
-      null,
-      info.profile,
-      info.dimension,
-      info.sequenceLength,
+      await EncoderWorker.open(modelPath, tokenizerPath, convention),
     );
   }
 
@@ -90,17 +46,9 @@ final class OmnixEmbeddingModel {
     String text, {
     required bool document,
   }) {
-    return _enqueue(() async {
-      final worker = _worker;
-      if (worker != null) {
-        return worker.generate([OmnixEmbeddingInput.text(text)], document);
-      }
-      return (await native.embeddingGenerate(
-        handle: _handle!,
-        text: text,
-        document: document,
-      )).toList();
-    });
+    return _enqueue(
+      () => _worker.generate([OmnixEmbeddingInput.text(text)], document),
+    );
   }
 
   /// Encodes ordered inputs into one normalized vector without dropping media.
@@ -113,22 +61,7 @@ final class OmnixEmbeddingModel {
   }) {
     if (_closing != null) return Future.error(StateError('Encoder closed.'));
     final parts = List<OmnixEmbeddingInput>.of(inputs, growable: false);
-    return _enqueue(() async {
-      final worker = _worker;
-      if (worker != null) return worker.generate(parts, document);
-      return (await native.embeddingGenerateMultimodal(
-        handle: _handle!,
-        parts: [
-          for (final part in parts)
-            native.EmbeddingPart(
-              kind: part.kind,
-              text: part.text,
-              bytes: part.bytes ?? Uint8List(0),
-            ),
-        ],
-        document: document,
-      )).toList();
-    });
+    return _enqueue(() => _worker.generate(parts, document));
   }
 
   Future<List<double>> _enqueue(Future<List<double>> Function() operation) {
@@ -139,7 +72,5 @@ final class OmnixEmbeddingModel {
   }
 
   /// Drains accepted work and releases the native encoder once.
-  Future<void> close() => _closing ??= _tail.then(
-    (_) => _worker?.close() ?? native.embeddingClose(handle: _handle!),
-  );
+  Future<void> close() => _closing ??= _tail.then((_) => _worker.close());
 }

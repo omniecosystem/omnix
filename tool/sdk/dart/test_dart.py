@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from build_bridges import REGISTRY, prepare, registry_lock
 from storage_ffi import stage as stage_storage_ffi
-from stage_dart import APPLE_TARGETS, ROOT, TARGETS, assemble, library_name, stage
+from stage_dart import APPLE_TARGETS, ROOT, TARGETS, assemble, library_name, sdk_version, stage
 
 
 class DistributionTest(unittest.TestCase):
@@ -83,7 +83,11 @@ class DistributionTest(unittest.TestCase):
                            if name in target.get("dependencies", {}))
         self.assertNotIn("path", dependency)
         self.assertEqual(dependency["version"], "=" + crate["version"])
-        self.assertEqual(version, manifest["package"]["version"])
+        if module == "storage":
+            self.assertEqual(version, manifest["package"]["version"])
+        else:
+            self.assertNotIn("omnix-agent", manifest["dependencies"])
+            self.assertNotIn("omnix-agent", {dep["name"] for dep in lock["package"]})
         pubspec = ROOT / "modules" / module / "dart-api/pubspec.yaml"
         self.assertIn(f"version: {version}", pubspec.read_text().splitlines())
 
@@ -122,19 +126,19 @@ class DistributionTest(unittest.TestCase):
                 self.assertEqual(asset.read_bytes(), binary.read_bytes())
 
     def test_core_release_profiles(self):
-        version = tomllib.loads((ROOT / "modules/core/dart-api/rust/Cargo.toml").read_text())["package"]["version"]
+        version = sdk_version("core")
         for target, filename in (TARGETS | APPLE_TARGETS).items():
             folder = self.root / f"core-{target}"
             profiles = ["litertlm"] if target in APPLE_TARGETS else ["litertlm", "litertlm+model-installation"]
             hashes = {}
             for profile in profiles:
                 key = f"{target}/{profile}"
-                binary = folder / key / filename.format(package="omnix_core")
+                binary = folder / key / filename.format(package="omnix_core_c")
                 binary.parent.mkdir(parents=True)
                 binary.write_bytes(key.encode())
                 hashes[key] = hashlib.sha256(key.encode()).hexdigest()
             (folder / "manifest.json").write_text(json.dumps(dict(
-                schema=1, package="omnix_core", version=version, sha256=hashes)))
+                schema=3, package="omnix_core", version=version, sha256=hashes)))
         assemble("core", self.root, self.output)
         self.assertEqual(len(list((self.root / "sdk-assets").iterdir())), 7)
         path = self.root / "core-ios-arm64/manifest.json"
@@ -146,8 +150,7 @@ class DistributionTest(unittest.TestCase):
                 assemble("core", self.root, self.root / "incomplete")
 
     def test_core_c_apple_candidates(self):
-        crate = ROOT / "modules/core/dart-api/rust/Cargo.toml"
-        version = tomllib.loads(crate.read_text())["package"]["version"]
+        version = sdk_version("core")
         for target in APPLE_TARGETS:
             with self.subTest(target=target):
                 key = f"{target}/litertlm"
@@ -166,8 +169,7 @@ class DistributionTest(unittest.TestCase):
                 self.assertEqual(asset.read_bytes(), binary.read_bytes())
 
     def test_core_c_distribution(self):
-        crate = ROOT / "modules/core/dart-api/rust/Cargo.toml"
-        version = tomllib.loads(crate.read_text())["package"]["version"]
+        version = sdk_version("core")
         key = "windows-x64/litertlm+model-installation"
         bundle = self.root / "core-c"
         binary = bundle / key / "omnix_core_c.dll"
@@ -177,8 +179,8 @@ class DistributionTest(unittest.TestCase):
         manifest = dict(schema=3, package="omnix_core", version=version, sha256={key: checksum})
         (bundle / "manifest.json").write_text(json.dumps(manifest))
         stage("core", bundle, self.output)
-        selector = self.output / "lib/src/ffi/distribution.dart"
-        self.assertIn("usesCoreCAssets = true", selector.read_text())
+        self.assertFalse((self.output / "lib/src/rust").exists())
+        self.assertNotIn("flutter_rust_bridge", (self.output / "pubspec.yaml").read_text())
         self.assertEqual(json.loads((self.output / "native/manifest.json").read_text()), manifest)
         asset = self.root / "sdk-assets/windows-x64-litertlm-model-installation-omnix_core.dll"
         self.assertEqual(asset.read_bytes(), binary.read_bytes())

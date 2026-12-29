@@ -12,7 +12,7 @@ import subprocess
 import tomllib
 
 from build_bridges import TRIPLES, environment, verify_android
-from stage_dart import ROOT, library_name, profiles_for
+from stage_dart import ROOT, library_name, profiles_for, sdk_version
 
 CORE = ROOT / "modules/core"
 
@@ -25,9 +25,9 @@ def build(target, output, profile=None):
         profiles = {profile}
     if output.exists() or output.resolve().is_relative_to(ROOT):
         raise ValueError("Choose a fresh output outside the checkout")
-    sdk = CORE / "dart-api/rust"
+    sdk = CORE / "c-api"
     channel = tomllib.loads((sdk / "rust-toolchain.toml").read_text())["toolchain"]["channel"]
-    version = tomllib.loads((sdk / "Cargo.toml").read_text())["package"]["version"]
+    version = sdk_version("core")
     triple = TRIPLES[target]
     env = environment(target)
     if target == "macos-arm64":
@@ -41,7 +41,7 @@ def build(target, output, profile=None):
                    "--target", triple, "--target-dir", str(target_dir),
                    "--no-default-features", "--features", ",".join(features)]
         subprocess.run(command, cwd=CORE / "c-api", env=env, check=True)
-        name = library_name("core", target, selected, core_ffi=True)
+        name = library_name("core", target, selected)
         key = f"{target}/{selected}"
         binary = output / key / name
         binary.parent.mkdir(parents=True)

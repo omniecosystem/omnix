@@ -1,13 +1,10 @@
 import 'dart:io';
 import 'package:omnix_core/omnix_core.dart';
 import 'package:test/test.dart';
-import 'native_test_support.dart';
 
 void main() {
   final artifact = Platform.environment['OMNIX_GGUF_MODEL'];
-  setUpAll(() async {
-    if (artifact != null && Platform.isWindows) await initializeTestBridge();
-  });
+
   test(
     'GGUF routes and retains history after stream cancellation through Dart',
     () async {

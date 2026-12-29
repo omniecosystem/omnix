@@ -6,18 +6,18 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
-import tomllib
 
 ROOT = Path(__file__).resolve().parents[3]
 TARGETS = {
-    "windows-x64": "{package}_bridge.dll",
-    "android-arm64": "lib{package}_bridge.so",
+    "windows-x64": "{package}.dll",
+    "android-arm64": "lib{package}.so",
 }
 APPLE_TARGETS = dict.fromkeys(
-    ("macos-arm64", "ios-arm64", "ios-sim-arm64"), "lib{package}_bridge.dylib"
+    ("macos-arm64", "ios-arm64", "ios-sim-arm64"), "lib{package}.dylib"
 )
 PROFILES = {"core": {"litertlm", "litertlm+model-installation"}, "storage": {"sqlite", "qdrant"}}
 
@@ -44,23 +44,28 @@ def copy_verified(source, output, checksum):
             raise ValueError(f"Checksum mismatch for {source.name}")
 
 
-def library_name(module, target, profile, *, core_ffi=False):
-    name = RELEASE_TARGETS[target].format(package=f"omnix_{module}")
-    if module == "storage":
-        stem = {"sqlite": "omnix_storage_c", "qdrant": "omnix_vector_c"}[profile]
-        return name.replace("omnix_storage_bridge", stem)
-    return name.replace("omnix_core_bridge", "omnix_core_c") if core_ffi else name
+def sdk_version(module):
+    pubspec = ROOT / "modules" / module / "dart-api/pubspec.yaml"
+    match = re.search(r"^version:\s*([0-9]+\.[0-9]+\.[0-9]+)\s*$", pubspec.read_text(), re.M)
+    if not match:
+        raise ValueError(f"Missing stable Dart version for {module}")
+    return match[1]
+
+
+def library_name(module, target, profile):
+    stem = "omnix_core_c" if module == "core" else {
+        "sqlite": "omnix_storage_c", "qdrant": "omnix_vector_c"
+    }[profile]
+    return RELEASE_TARGETS[target].format(package=stem)
 
 
 def copy_bridges(module, bundle, destination, assets, android_runtime):
     package = f"omnix_{module}"
     manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf8"))
-    core_ffi = module == "core" and manifest["schema"] == 3
-    if (manifest["schema"] != 1 and not core_ffi) or manifest["package"] != package:
+    schema = 3 if module == "core" else 1
+    if manifest["schema"] != schema or manifest["package"] != package:
         raise ValueError("Wrong bridge manifest")
-    source = ROOT / "modules/storage/c-api" if module == "storage" else destination / "rust"
-    crate = tomllib.loads((source / "Cargo.toml").read_text(encoding="utf8"))
-    version = crate["package"]["version"]
+    version = sdk_version(module)
     if manifest["version"] != version:
         raise ValueError(f"Expected bridge version {version}")
     if not manifest["sha256"]:
@@ -71,24 +76,19 @@ def copy_bridges(module, bundle, destination, assets, android_runtime):
         target, profile = key.split("/")
         if profile not in profiles_for(module, target):
             raise ValueError(f"Unsupported bridge configuration {key}")
-        relative = Path(key) / library_name(module, target, profile, core_ffi=core_ffi)
+        relative = Path(key) / library_name(module, target, profile)
         source = bundle / relative
         if not source.resolve().is_relative_to(bundle.resolve()):
             raise ValueError(f"Invalid input path {source}")
         name = f"{target}-{profile.replace('+', '-')}-{relative.name}"
-        if core_ffi:
+        if module == "core":
             # Cargo distinguishes the binding crate from its Rust dependency.
             # Dart loads the module by name without the internal crate suffix.
             name = name.replace("omnix_core_c.", "omnix_core.")
         if module == "storage":
             name = f"{target}-{profile}-c-{relative.name}"
         copy_verified(source, assets / name, checksum)
-    if core_ffi:
-        selector = destination / "lib/src/ffi/distribution.dart"
-        selector.write_text("// Generated for the Core C asset distribution.\n"
-                            "const bool usesCoreCAssets = true;\n", encoding="utf8")
-    manifest = dict(schema=3 if core_ffi else 2, package=package, version=version,
-                    sha256=manifest["sha256"])
+    manifest = dict(schema=schema, package=package, version=version, sha256=manifest["sha256"])
     if module == "storage":
         manifest = dict(schema=1, sha256={f"{k}-c": v for k, v in manifest["sha256"].items()},
                         asset_base=f"https://github.com/omniecosystem/omnix/releases/download/dart-storage-v{version}")

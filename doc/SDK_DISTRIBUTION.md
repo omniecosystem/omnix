@@ -42,9 +42,9 @@ package downloads and an empty-cache installation of the new package.
 ## Consumer contract
 
 Each package works independently. Dart owns the public language API, Rust
-owns inference and storage, and Flutter supplies the app UI. Storage uses the public
-C ABI. Android hosts using JNI need the standalone Android adapter.
-The Core bridge remains private to its matching package.
+owns inference and storage, and Flutter supplies the app UI. Core and Storage use their public
+C ABIs through Dart FFI. Android hosts using JNI need the standalone Android adapter.
+Each Dart package pins the native libraries it was tested against.
 
 ## Qualify the Core C ABI before release
 
@@ -56,7 +56,7 @@ The iOS device step inspects an unsigned app and cannot establish that the
 model runs on a physical iPhone.
 
 For a local candidate, start at the repository root with Python 3.11 or
-later, the Rust toolchain pinned in `modules/core/dart-api/rust` and the
+later, the Rust toolchain pinned in `modules/core/c-api` and the
 target toolchain installed. Use fresh output directories outside the checkout.
 
 ```sh
@@ -214,7 +214,7 @@ library name. Only include profiles actually built and tested.
 
 Run `python tool/sdk/dart/stage_dart.py storage BUNDLE NEW_OUTPUT` from the
 repository root. Repeat for Core using its own reviewed manifest. The tool
-writes a manifest (schema 2 for Core, schema 1 for Storage) to NEW_OUTPUT/native, places verified assets
+writes a manifest (schema 3 for Core, schema 1 for Storage) to NEW_OUTPUT/native, places verified assets
 in NEW_OUTPUT-assets and omits the development Cargo lockfile. Pass
 `--android-runtime PATH` only for an approved Core redistribution. The
 stager verifies the CPU prefill archive against its fixed pin before

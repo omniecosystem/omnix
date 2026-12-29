@@ -5,10 +5,17 @@ model header, selects a compiled runtime and manages native handles. Your app
 controls the UI, model acquisition and where conversation history is stored.
 No OmniAsk installation or account is required.
 
+## How the package works
+
+Dart calls the public Omnix Core C ABI through `dart:ffi`. The build hook
+selects a library for your target and runtime features. Supported prebuilt
+profiles need no Rust installation or manual library paths. Model weights
+are separate and remain under your app's control.
+
 ## Flutter on Apple Silicon
 
 Run `flutter pub add omnix_core` and use the text conversation API below.
-The default ARM64 Flutter build retrieves the verified bridge and LiteRT-LM
+The default ARM64 Flutter build retrieves the verified Core library and LiteRT-LM
 CPU runtime. Supply a trusted local model and a writable cache directory.
 Use macOS 14+ or an ARM64 iOS target with deployment target 13.0 or higher
 (and the minimum required by your Flutter SDK). Test on a physical iPhone
@@ -16,15 +23,15 @@ before shipping. The simulator cannot establish a phone's memory budget.
 
 The Apple profile supports CPU text chat. Leave installation, embeddings,
 custom backend selection and llama.cpp disabled. The build hook requires
-a prebuilt bridge. For offline builds, the native mirror must include
-the bridge and the matching `litertlm-macos_arm64.tar.gz`,
+a prebuilt Core library. For offline builds, the native mirror must include
+the Core library and the matching `litertlm-macos_arm64.tar.gz`,
 `litertlm-ios_arm64.tar.gz` or `litertlm-ios_sim_arm64.tar.gz` archive.
 
 ## Start on Windows x64
 
 Use Dart 3.12.2 or later. For a published release, run `dart pub add omnix_core`
 or `flutter pub add omnix_core`. The first build of the default LiteRT-LM CPU
-profile fetches the matching prebuilt bridge and verifies the pinned Windows
+profile fetches the matching prebuilt Core library and verifies the pinned Windows
 runtime archive (about 98 MB). The app supplies a trusted model file.
 Once installed, chat works offline.
 

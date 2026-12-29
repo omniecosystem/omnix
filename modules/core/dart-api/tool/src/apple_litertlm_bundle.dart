@@ -5,7 +5,7 @@ import 'dart:io';
 
 import 'package:archive/archive.dart';
 import 'package:code_assets/code_assets.dart';
-import 'package:flutter_rust_bridge_hooks/flutter_rust_bridge_hooks.dart';
+import 'package:hooks/hooks.dart';
 
 import 'native_asset.dart';
 import 'prebuilt_bridge.dart';

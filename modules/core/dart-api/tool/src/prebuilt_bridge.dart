@@ -5,8 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:code_assets/code_assets.dart';
-import 'package:flutter_rust_bridge_hooks/flutter_rust_bridge_hooks.dart';
-import 'package:omnix_core/src/ffi/distribution.dart';
+import 'package:hooks/hooks.dart';
 
 import 'bridge_target.dart';
 import 'native_asset.dart';
@@ -16,10 +15,8 @@ export 'bridge_target.dart';
 void validateCoreManifest(
   Map<String, dynamic> manifest, {
   required String package,
-  required bool cAssets,
 }) {
-  if (manifest['package'] != package ||
-      manifest['schema'] != (cAssets ? 3 : 2)) {
+  if (manifest['package'] != package || manifest['schema'] != 3) {
     throw FormatException('Invalid $package bridge manifest.');
   }
 }
@@ -34,14 +31,6 @@ Future<bool> bundlePrebuiltBridge(
   final code = input.config.code;
   final mode = input.userDefines['bridge'] ?? 'auto';
   final os = code.targetOS;
-  // The ARM64 release binaries are linked against API 31. A source build
-  // can still target older devices where the selected module permits it.
-  if (os == OS.android && code.android.targetNdkApi < 31) {
-    if (usesCoreCAssets || mode == 'prebuilt') {
-      throw UnsupportedError('Prebuilt Android bridges require API 31+.');
-    }
-    if (mode == 'auto' || mode == 'source') return false;
-  }
   final target = bridgeTarget(
     os,
     code.targetArchitecture,
@@ -54,7 +43,6 @@ Future<bool> bundlePrebuiltBridge(
     mirror: nativeMirror(input),
     offline: nativeOffline(input),
     mode: mode,
-    cAssets: usesCoreCAssets,
     target: target,
     profile: profile,
     package: input.packageName,
@@ -63,16 +51,14 @@ Future<bool> bundlePrebuiltBridge(
   output.dependencies.add(directory.resolve('manifest.json'));
   output.dependencies.add(file);
   // Keep the loader basename independent of the release asset filename.
-  final name = bridgeName(target, input.packageName, cAssets: usesCoreCAssets);
+  final name = bridgeName(target, input.packageName);
   final staged = File.fromUri(input.outputDirectory.resolve(name));
   await staged.parent.create(recursive: true);
   await File.fromUri(file).copy(staged.path);
   output.assets.code.add(
     CodeAsset(
       package: input.packageName,
-      name: usesCoreCAssets
-          ? 'src/ffi/core.g.dart'
-          : 'src/rust/frb_generated.io.dart',
+      name: 'src/ffi/core.g.dart',
       file: staged.uri,
       linkMode: DynamicLoadingBundled(),
     ),
@@ -100,12 +86,11 @@ Directory? nativeMirror(BuildInput input) {
   return uri == null ? null : Directory.fromUri(uri);
 }
 
-String bridgeName(String target, String package, {bool cAssets = false}) {
-  final stem = cAssets ? package : '${package}_bridge';
+String bridgeName(String target, String package) {
   return switch (target) {
-    'windows-x64' => '$stem.dll',
-    'android-arm64' => 'lib$stem.so',
-    'macos-arm64' || 'ios-arm64' || 'ios-sim-arm64' => 'lib$stem.dylib',
+    'windows-x64' => '$package.dll',
+    'android-arm64' => 'lib$package.so',
+    'macos-arm64' || 'ios-arm64' || 'ios-sim-arm64' => 'lib$package.dylib',
     _ => throw UnsupportedError('Unsupported prebuilt target $target'),
   };
 }
@@ -129,7 +114,6 @@ Future<Uri?> verifiedBridge({
   Directory? mirror,
   bool offline = false,
   required Object mode,
-  bool cAssets = false,
   required String target,
   required String profile,
   required String package,
@@ -139,21 +123,16 @@ Future<Uri?> verifiedBridge({
       'Expected $package.bridge to be auto, source or prebuilt.',
     );
   }
-  if (mode == 'source') {
-    if (cAssets) {
-      throw UnsupportedError('Core C assets require a prebuilt profile.');
-    }
-    return null;
-  }
+  if (mode == 'source') return null;
   final index = File.fromUri(directory.resolve('manifest.json'));
   final key = '$target/$profile';
   if (await index.exists()) {
     final manifest =
         jsonDecode(await index.readAsString()) as Map<String, dynamic>;
-    validateCoreManifest(manifest, package: package, cAssets: cAssets);
+    validateCoreManifest(manifest, package: package);
     final hashes = manifest['sha256'] as Map<String, dynamic>;
     if (hashes.containsKey(key)) {
-      final name = bridgeName(target, package, cAssets: cAssets);
+      final name = bridgeName(target, package);
       final asset = "$target-${profile.replaceAll('+', '-')}-$name";
       final file = await acquireAsset(
         url: releaseAsset(package, manifest['version'] as String, asset),
@@ -165,7 +144,7 @@ Future<Uri?> verifiedBridge({
       return file.uri;
     }
   }
-  if (cAssets || mode == 'prebuilt') {
+  if (mode == 'prebuilt') {
     throw UnsupportedError('No prebuilt $package bridge for $key.');
   }
   return null;

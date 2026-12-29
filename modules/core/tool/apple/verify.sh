@@ -16,7 +16,7 @@ sdk="$work/omnix_core"
 if [[ $# -eq 1 ]]; then
   # Checkout qualification uses the local C crate. Release callers pass a
   # staged package as the second argument and keep their exact binaries.
-  channel=$(awk -F'"' '/^channel = / {print $2}' modules/core/dart-api/rust/rust-toolchain.toml)
+  channel=$(awk -F'"' '/^channel = / {print $2}' modules/core/c-api/rust-toolchain.toml)
   rustup toolchain install "$channel" --profile minimal --target "$triple"
   python3 tool/sdk/dart/core_ffi.py "$target" "$work/native"
   python3 tool/sdk/dart/stage_dart.py core "$work/native" "$sdk"
@@ -38,11 +38,7 @@ if [[ "$target" == ios-arm64 ]]; then
   touch gemma.litertlm
   flutter build ios --release --no-codesign --target integration_test/chat_test.dart
   frameworks=build/ios/iphoneos/Runner.app/Frameworks
-  core=omnix_core_bridge
-  if grep -Eq '"schema":[[:space:]]*3' "$sdk/native/manifest.json"; then
-    core=omnix_core
-  fi
-  for name in "$core" LiteRtLm GemmaModelConstraintProvider; do
+  for name in omnix_core LiteRtLm GemmaModelConstraintProvider; do
     file="$frameworks/$name.framework/$name"
     echo "Inspecting $file"
     test -f "$file" || { ls -la "$frameworks"; exit 1; }

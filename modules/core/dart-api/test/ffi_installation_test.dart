@@ -3,7 +3,6 @@
 
 import 'dart:io';
 import 'package:omnix_core/omnix_core.dart';
-import 'package:omnix_core/src/ffi/distribution.dart';
 import 'package:test/test.dart';
 
 const spec = OmnixModelSpec(
@@ -165,6 +164,6 @@ void main() {
         skip: !const bool.fromEnvironment('OMNIX_TEST_NETWORK'),
       );
     },
-    skip: !usesCoreCAssets ? 'Requires local direct FFI build.' : false,
+    skip: Platform.environment['OMNIX_TEST_INSTALLATION'] != '1',
   );
 }

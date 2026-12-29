@@ -210,15 +210,15 @@ jobs:
         uses: ilammy/msvc-dev-cmd@v1
       - run: flutter analyze
       - run: dart format --output=none --set-exit-if-changed lib test hook example/lib example/test example/integration_test example/test_driver
-      - name: Reuse compiled dependencies between Core and its bridge
+      - name: Reuse compiled dependencies across Core profiles
         if: matrix.module == 'core'
         shell: pwsh
         run: '"CARGO_TARGET_DIR=$env:RUNNER_TEMP/core-target" >> $env:GITHUB_ENV'
-      - if: matrix.module != 'storage'
+      - if: matrix.module == 'nexus'
         run: cargo fmt --manifest-path rust/Cargo.toml --all -- --check
-      - if: matrix.module != 'storage'
+      - if: matrix.module == 'nexus'
         run: cargo clippy --manifest-path rust/Cargo.toml --workspace --all-targets --features ${{ matrix.module == 'core' && 'litertlm' || matrix.module == 'nexus' && 'a2a' || 'sqlite' }} -- -D warnings
-      - if: matrix.module != 'storage'
+      - if: matrix.module == 'nexus'
         run: cargo test --manifest-path rust/Cargo.toml --workspace --features ${{ matrix.module == 'core' && 'litertlm' || matrix.module == 'nexus' && 'a2a' || 'sqlite' }}
       - name: Test independent Rust backend
         run: |
@@ -228,15 +228,13 @@ jobs:
       - name: Check the optional GGUF provider without downloading models
         if: matrix.module == 'core'
         run: |
-          cargo clippy --manifest-path rust/Cargo.toml --workspace --all-targets --features llamacpp -- -D warnings
-          cargo test --manifest-path rust/Cargo.toml --workspace --features llamacpp
           cargo clippy --manifest-path ../rust/Cargo.toml --workspace --all-targets --features llamacpp -- -D warnings
           cargo test --manifest-path ../rust/Cargo.toml --workspace --features llamacpp
       - name: Reject an engine-less Core build
         if: matrix.module == 'core'
         shell: bash
         run: |
-          if cargo check --manifest-path rust/Cargo.toml --no-default-features; then
+          if cargo check --manifest-path ../rust/Cargo.toml --no-default-features; then
             echo 'Core unexpectedly compiled without a runtime selection'
             exit 1
           fi
@@ -299,12 +297,7 @@ jobs:
       - run: flutter pub get
         working-directory: modules/core/dart-api
       - run: flutter pub get
-      - name: Build the standalone LiteRT-LM bridge
-        if: matrix.suite == 'dart'
-        run: cargo build --locked --release --manifest-path ../rust/Cargo.toml --features litertlm
       - run: dart test ../test
         if: matrix.suite == 'dart'
-        env:
-          LD_LIBRARY_PATH: ${{ github.workspace }}/modules/core/dart-api/rust/target/release
       - run: flutter test
         if: matrix.suite == 'flutter'

@@ -4,7 +4,6 @@
 import 'dart:io';
 
 import 'package:omnix_core/omnix_core.dart';
-import 'package:omnix_core/src/ffi/distribution.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -92,6 +91,6 @@ void main() {
         timeout: const Timeout(Duration(minutes: 4)),
       );
     },
-    skip: !usesCoreCAssets ? 'Requires the direct FFI build.' : false,
+    skip: Platform.environment['OMNIX_TEST_EMBEDDINGS'] != '1',
   );
 }
