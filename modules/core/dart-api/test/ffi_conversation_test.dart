@@ -3,7 +3,6 @@
 
 import 'dart:io';
 import 'package:omnix_core/omnix_core.dart';
-import 'package:omnix_core/src/ffi/core_transport.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -12,9 +11,8 @@ void main() {
   test(
     'FFI streams, restores and stops an actual LiteRT-LM session',
     () async {
-      final transport = await FfiCoreTransport.open(library);
-      addTearDown(transport.close);
-      final core = OmnixCore(transport: transport);
+      final core = OmnixCore();
+      expect(await core.sharedModelCount(), 0);
       final model = await core.loadModel(
         modelPath: modelPath!,
         libraryPath: Platform.environment['OMNIX_TEST_LITERT_LIBRARY'],

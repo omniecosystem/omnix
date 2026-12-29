@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'core_transport.dart';
+import 'ffi/core_transport_stub.dart'
+    if (dart.library.ffi) 'ffi/core_transport.dart';
 import 'message.dart';
 import 'sampling.dart';
 import 'output.dart';
@@ -14,7 +16,15 @@ import 'output.dart';
 final class OmnixCore {
   /// Creates an inference entry point with an optional test [transport].
   OmnixCore({OmnixCoreTransport? transport})
-    : _transport = transport ?? NativeCoreTransport();
+    : _transport = transport ?? _defaultTransport();
+
+  static OmnixCoreTransport _defaultTransport() {
+    const library = String.fromEnvironment('OMNIX_CORE_FFI_LIBRARY');
+    return library.isEmpty
+        ? NativeCoreTransport()
+        : createFfiTransport(library);
+  }
+
   final OmnixCoreTransport _transport;
 
   /// Reports the currently qualified native adapter platforms.

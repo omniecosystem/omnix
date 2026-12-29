@@ -8,8 +8,11 @@ import '../message.dart';
 import '../output.dart';
 import 'model_worker.dart';
 
-/// Opt-in native transport. One owner keeps the worker alive until all
-/// models and conversations have closed.
+OmnixCoreTransport createFfiTransport(String library) =>
+    FfiCoreTransport._(library);
+
+/// A single pool per transport. A pending open also keeps the worker alive.
+/// Closing the final lease drains the worker and releases its receive port.
 final class FfiCoreTransport
     implements
         OmnixCoreSharedTransport,
@@ -19,13 +22,33 @@ final class FfiCoreTransport
         OmnixCoreReconfigurationTransport,
         OmnixCoreSamplingTransport,
         OmnixCoreHistoryTransport {
-  FfiCoreTransport._(this._worker);
-  final ModelWorker _worker;
+  FfiCoreTransport._(this._library);
+  final String _library;
+  Future<ModelWorker>? _starting;
+  ModelWorker? _active;
+  int _leases = 0;
+  ModelWorker get _worker =>
+      _active ?? (throw StateError('No live Core handles.'));
 
-  static Future<FfiCoreTransport> open(String library) async =>
-      FfiCoreTransport._(await ModelWorker.spawn(library));
+  Future<BigInt> _retain(Future<BigInt> Function(ModelWorker) acquire) async {
+    _leases++;
+    try {
+      final worker = await (_starting ??= ModelWorker.spawn(_library));
+      _active = worker;
+      return await acquire(worker);
+    } catch (_) {
+      await _release();
+      rethrow;
+    }
+  }
 
-  Future<void> close() => _worker.close();
+  Future<void> _release() async {
+    if (--_leases != 0) return;
+    final previous = _active;
+    _active = null;
+    _starting = null;
+    await previous?.close();
+  }
 
   @override
   Future<List<String>> supportedPlatforms() async => [Platform.operatingSystem];
@@ -38,8 +61,8 @@ final class FfiCoreTransport
     bool audio = false,
     bool shared = false,
     String? cache,
-  }) async {
-    final (id, _) = await _worker.open((
+  }) => _retain((worker) async {
+    final (id, _) = await worker.open((
       path: path,
       library: library,
       cache: cache,
@@ -49,7 +72,7 @@ final class FfiCoreTransport
       shared: shared,
     ));
     return id;
-  }
+  });
 
   @override
   Future<BigInt> loadTrustedModel(String library, String path, int context) =>
@@ -93,28 +116,34 @@ final class FfiCoreTransport
     shared: true,
   );
   @override
-  Future<int> sharedModelCount() => _worker.count();
+  Future<int> sharedModelCount() async => await _active?.count() ?? 0;
   @override
-  Future<void> closeModel(BigInt id) => _worker.closeModel(id);
+  Future<void> closeModel(BigInt id) =>
+      _worker.closeModel(id).whenComplete(_release);
   @override
-  Future<void> closeConversation(BigInt id) => _worker.closeConversation(id);
+  Future<void> closeConversation(BigInt id) =>
+      _worker.closeConversation(id).whenComplete(_release);
   @override
   Future<BigInt> startConversation(BigInt id, String? prompt, int tokens) =>
-      _worker.start(id, prompt, tokens);
+      _retain((worker) => worker.start(id, prompt, tokens));
   @override
   Future<BigInt> startSampledConversation(
     BigInt id,
     String? prompt,
     int tokens,
     String sampling,
-  ) => _worker.start(id, prompt, tokens, sampling: sampling);
+  ) =>
+      _retain((worker) => worker.start(id, prompt, tokens, sampling: sampling));
   @override
   Future<BigInt> startThinkingConversation(
     BigInt id,
     String? prompt,
     int tokens,
     String? sampling,
-  ) => _worker.start(id, prompt, tokens, sampling: sampling, thinking: true);
+  ) => _retain(
+    (worker) =>
+        worker.start(id, prompt, tokens, sampling: sampling, thinking: true),
+  );
   @override
   Future<void> reconfigureConversation(
     BigInt id,
