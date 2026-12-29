@@ -14,8 +14,9 @@ mod errors;
 pub use errors::omnix_error_code;
 mod models;
 pub use models::{
-    omnix_model_close, omnix_model_open, omnix_model_pool_close, omnix_model_pool_count,
-    omnix_model_pool_new, omnix_model_pool_open, omnix_model_provider_id, OmnixModelPool,
+    omnix_model_close, omnix_model_open, omnix_model_open_configured, omnix_model_pool_close,
+    omnix_model_pool_count, omnix_model_pool_new, omnix_model_pool_open, omnix_model_provider_id,
+    OmnixModelPool,
 };
 mod session;
 pub use session::{

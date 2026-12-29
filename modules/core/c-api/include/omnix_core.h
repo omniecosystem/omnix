@@ -111,6 +111,12 @@ OmnixModel *omnix_model_open(const char *path, const char *cache_dir, uint32_t c
 OmnixModelPool *omnix_model_pool_new(void);
 OmnixModel *omnix_model_pool_open(const OmnixModelPool *pool, const char *path, const char *cache_dir,
                                   uint32_t context_tokens, bool images, bool audio, char **error);
+/* NULL pool opens an independent engine. NULL library selects the bundled
+ * runtime. An override must be an absolute path to a host-verified LiteRT-LM
+ * library with trusted dependencies and the pinned ABI. Never accept a path
+ * from untrusted model metadata. */
+OmnixModel *omnix_model_open_configured(const OmnixModelPool *pool, const char *library,
+    const char *path, const char *cache_dir, uint32_t context_tokens, bool images, bool audio, char **error);
 size_t omnix_model_pool_count(const OmnixModelPool *pool, char **error);
 void omnix_model_pool_close(OmnixModelPool *pool);
 /* Owned UTF-8 provider ID for this loaded model. NULL on error.

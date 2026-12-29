@@ -54,8 +54,9 @@ pub unsafe extern "C" fn omnix_model_pool_open(
         });
     };
     unsafe {
-        open(
-            Some(pool),
+        omnix_model_open_configured(
+            pool,
+            std::ptr::null(),
             path,
             cache_dir,
             context_tokens,
@@ -77,11 +78,28 @@ pub unsafe extern "C" fn omnix_model_open(
     audio: bool,
     error: *mut *mut c_char,
 ) -> *mut OmnixModel {
-    unsafe { open(None, path, cache_dir, context_tokens, images, audio, error) }
+    unsafe {
+        omnix_model_open_configured(
+            std::ptr::null(),
+            std::ptr::null(),
+            path,
+            cache_dir,
+            context_tokens,
+            images,
+            audio,
+            error,
+        )
+    }
 }
 
-unsafe fn open(
-    pool: Option<&OmnixModelPool>,
+/// # Safety
+/// Paths must be valid UTF-8 strings. Pass a live pool or null and a writable
+/// error slot or null. A non-null library must be trusted by the host, including
+/// its dependencies, and implement the pinned LiteRT-LM ABI.
+#[no_mangle]
+pub unsafe extern "C" fn omnix_model_open_configured(
+    pool: *const OmnixModelPool,
+    library: *const c_char,
     path: *const c_char,
     cache_dir: *const c_char,
     context_tokens: u32,
@@ -91,6 +109,7 @@ unsafe fn open(
 ) -> *mut OmnixModel {
     result(unsafe { error.as_mut() }, null_mut(), || {
         let path = Path::new(unsafe { utf8(path)? });
+        let pool = unsafe { pool.as_ref() };
         let options = LocalModelOptions {
             context_tokens,
             images,
@@ -102,9 +121,22 @@ unsafe fn open(
             },
             shared: pool.is_some(),
         };
-        let model = match pool {
-            Some(pool) => pool.0.load(path, options)?,
-            None => LocalModels::default().load(path, options)?,
+        let independent;
+        let models = match pool {
+            Some(pool) => &pool.0,
+            None => {
+                independent = LocalModels::default();
+                &independent
+            }
+        };
+        let model = if library.is_null() {
+            models.load(path, options)?
+        } else {
+            let library = Path::new(unsafe { utf8(library)? });
+            if !library.is_absolute() {
+                return Err(CoreError::InvalidRequest);
+            }
+            unsafe { models.load_with_library(path, options, library)? }
         };
         Ok(Box::into_raw(Box::new(OmnixModel(model))))
     })
@@ -138,6 +170,29 @@ pub unsafe extern "C" fn omnix_model_close(model: *mut OmnixModel) {
 mod tests {
     use super::*;
     use std::ptr::null;
+
+    #[test]
+    fn configured_open_rejects_relative_libraries_before_model_access() {
+        let mut error = null_mut();
+        // SAFETY: both inputs are static C strings. A relative library path
+        // must be rejected before opening the model or loading any code.
+        unsafe {
+            let model = omnix_model_open_configured(
+                null(),
+                c"untrusted.dll".as_ptr(),
+                c"missing.litertlm".as_ptr(),
+                null(),
+                2048,
+                false,
+                false,
+                &mut error,
+            );
+            assert!(model.is_null());
+            assert!(!error.is_null());
+            assert_eq!(crate::omnix_error_code(error), 1);
+            crate::omnix_string_free(error);
+        }
+    }
 
     #[test]
     fn pool_counts_engines_and_rejects_missing_handles() {
