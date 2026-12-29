@@ -44,18 +44,19 @@ def copy_verified(source, output, checksum):
             raise ValueError(f"Checksum mismatch for {source.name}")
 
 
-def library_name(module, target, profile):
+def library_name(module, target, profile, *, core_ffi=False):
     name = RELEASE_TARGETS[target].format(package=f"omnix_{module}")
     if module == "storage":
         stem = {"sqlite": "omnix_storage_c", "qdrant": "omnix_vector_c"}[profile]
         return name.replace("omnix_storage_bridge", stem)
-    return name
+    return name.replace("omnix_core_bridge", "omnix_core_c") if core_ffi else name
 
 
 def copy_bridges(module, bundle, destination, assets, android_runtime):
     package = f"omnix_{module}"
     manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf8"))
-    if manifest["schema"] != 1 or manifest["package"] != package:
+    core_ffi = module == "core" and manifest["schema"] == 3
+    if (manifest["schema"] != 1 and not core_ffi) or manifest["package"] != package:
         raise ValueError("Wrong bridge manifest")
     source = ROOT / "modules/storage/c-api" if module == "storage" else destination / "rust"
     crate = tomllib.loads((source / "Cargo.toml").read_text(encoding="utf8"))
@@ -70,7 +71,7 @@ def copy_bridges(module, bundle, destination, assets, android_runtime):
         target, profile = key.split("/")
         if profile not in profiles_for(module, target):
             raise ValueError(f"Unsupported bridge configuration {key}")
-        relative = Path(key) / library_name(module, target, profile)
+        relative = Path(key) / library_name(module, target, profile, core_ffi=core_ffi)
         source = bundle / relative
         if not source.resolve().is_relative_to(bundle.resolve()):
             raise ValueError(f"Invalid input path {source}")
@@ -78,7 +79,12 @@ def copy_bridges(module, bundle, destination, assets, android_runtime):
         if module == "storage":
             name = f"{target}-{profile}-c-{relative.name}"
         copy_verified(source, assets / name, checksum)
-    manifest = dict(schema=2, package=package, version=version, sha256=manifest["sha256"])
+    if core_ffi:
+        selector = destination / "lib/src/ffi/distribution.dart"
+        selector.write_text("// Generated for the Core C asset distribution.\n"
+                            "const bool usesCoreCAssets = true;\n", encoding="utf8")
+    manifest = dict(schema=3 if core_ffi else 2, package=package, version=version,
+                    sha256=manifest["sha256"])
     if module == "storage":
         manifest = dict(schema=1, sha256={f"{k}-c": v for k, v in manifest["sha256"].items()},
                         asset_base=f"https://github.com/omniecosystem/omnix/releases/download/dart-storage-v{version}")

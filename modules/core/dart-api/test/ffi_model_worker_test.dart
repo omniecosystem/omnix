@@ -3,11 +3,11 @@
 
 import 'dart:io';
 
+import 'package:omnix_core/src/ffi/distribution.dart';
 import 'package:omnix_core/src/ffi/model_worker.dart';
 import 'package:test/test.dart';
 
 void main() {
-  const library = String.fromEnvironment('OMNIX_CORE_FFI_LIBRARY');
   for (final (key, provider) in [
     ('OMNIX_GGUF_MODEL', 'llamacpp-cpu'),
     ('OMNIX_LITERT_MODEL', 'litertlm-cpu'),
@@ -16,7 +16,7 @@ void main() {
     test(
       '$provider shares only opted-in loads and retains live sessions',
       () async {
-        final worker = await ModelWorker.spawn(library);
+        final worker = await ModelWorker.spawn();
         addTearDown(worker.close);
         final options = (
           path: path!,
@@ -66,7 +66,7 @@ void main() {
         await expectLater(worker.count(), throwsStateError);
         await closing;
       },
-      skip: library.isEmpty || path == null,
+      skip: !usesCoreCAssets || path == null,
       timeout: const Timeout(Duration(minutes: 3)),
     );
   }

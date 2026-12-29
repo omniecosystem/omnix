@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:code_assets/code_assets.dart';
 import 'package:flutter_rust_bridge_hooks/flutter_rust_bridge_hooks.dart';
+import 'package:omnix_core/src/ffi/distribution.dart';
 
 import 'bridge_target.dart';
 import 'native_asset.dart';
@@ -25,7 +26,7 @@ Future<bool> bundlePrebuiltBridge(
   // The ARM64 release binaries are linked against API 31. A source build
   // can still target older devices where the selected module permits it.
   if (os == OS.android && code.android.targetNdkApi < 31) {
-    if (mode == 'prebuilt') {
+    if (usesCoreCAssets || mode == 'prebuilt') {
       throw UnsupportedError('Prebuilt Android bridges require API 31+.');
     }
     if (mode == 'auto' || mode == 'source') return false;
@@ -42,6 +43,7 @@ Future<bool> bundlePrebuiltBridge(
     mirror: nativeMirror(input),
     offline: nativeOffline(input),
     mode: mode,
+    cAssets: usesCoreCAssets,
     target: target,
     profile: profile,
     package: input.packageName,
@@ -50,15 +52,16 @@ Future<bool> bundlePrebuiltBridge(
   output.dependencies.add(directory.resolve('manifest.json'));
   output.dependencies.add(file);
   // Keep the loader basename independent of the release asset filename.
-  final staged = File.fromUri(
-    input.outputDirectory.resolve(bridgeName(target, input.packageName)),
-  );
+  final name = bridgeName(target, input.packageName, cAssets: usesCoreCAssets);
+  final staged = File.fromUri(input.outputDirectory.resolve(name));
   await staged.parent.create(recursive: true);
   await File.fromUri(file).copy(staged.path);
   output.assets.code.add(
     CodeAsset(
       package: input.packageName,
-      name: 'src/rust/frb_generated.io.dart',
+      name: usesCoreCAssets
+          ? 'src/ffi/core.g.dart'
+          : 'src/rust/frb_generated.io.dart',
       file: staged.uri,
       linkMode: DynamicLoadingBundled(),
     ),
@@ -86,14 +89,15 @@ Directory? nativeMirror(BuildInput input) {
   return uri == null ? null : Directory.fromUri(uri);
 }
 
-String bridgeName(String target, String package) => switch (target) {
-  'windows-x64' => '${package}_bridge.dll',
-  'android-arm64' => 'lib${package}_bridge.so',
-  'macos-arm64' ||
-  'ios-arm64' ||
-  'ios-sim-arm64' => 'lib${package}_bridge.dylib',
-  _ => throw UnsupportedError('Unsupported prebuilt target $target'),
-};
+String bridgeName(String target, String package, {bool cAssets = false}) {
+  final stem = '${package}_${cAssets ? "c" : "bridge"}';
+  return switch (target) {
+    'windows-x64' => '$stem.dll',
+    'android-arm64' => 'lib$stem.so',
+    'macos-arm64' || 'ios-arm64' || 'ios-sim-arm64' => 'lib$stem.dylib',
+    _ => throw UnsupportedError('Unsupported prebuilt target $target'),
+  };
+}
 
 Uri releaseAsset(String package, String version, String asset) {
   if (!RegExp(r'^[0-9]+\.[0-9]+\.[0-9]+$').hasMatch(version) ||
@@ -114,6 +118,7 @@ Future<Uri?> verifiedBridge({
   Directory? mirror,
   bool offline = false,
   required Object mode,
+  bool cAssets = false,
   required String target,
   required String profile,
   required String package,
@@ -123,18 +128,24 @@ Future<Uri?> verifiedBridge({
       'Expected $package.bridge to be auto, source or prebuilt.',
     );
   }
-  if (mode == 'source') return null;
+  if (mode == 'source') {
+    if (cAssets) {
+      throw UnsupportedError('Core C assets require a prebuilt profile.');
+    }
+    return null;
+  }
   final index = File.fromUri(directory.resolve('manifest.json'));
   final key = '$target/$profile';
   if (await index.exists()) {
     final manifest =
         jsonDecode(await index.readAsString()) as Map<String, dynamic>;
-    if (manifest['package'] != package || manifest['schema'] != 2) {
+    if (manifest['package'] != package ||
+        manifest['schema'] != (cAssets ? 3 : 2)) {
       throw FormatException('Invalid $package bridge manifest.');
     }
     final hashes = manifest['sha256'] as Map<String, dynamic>;
     if (hashes.containsKey(key)) {
-      final name = bridgeName(target, package);
+      final name = bridgeName(target, package, cAssets: cAssets);
       final asset = "$target-${profile.replaceAll('+', '-')}-$name";
       final file = await acquireAsset(
         url: releaseAsset(package, manifest['version'] as String, asset),
@@ -146,7 +157,7 @@ Future<Uri?> verifiedBridge({
       return file.uri;
     }
   }
-  if (mode == 'prebuilt') {
+  if (cAssets || mode == 'prebuilt') {
     throw UnsupportedError('No prebuilt $package bridge for $key.');
   }
   return null;

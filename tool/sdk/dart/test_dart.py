@@ -145,6 +145,24 @@ class DistributionTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "profiles"):
                 assemble("core", self.root, self.root / "incomplete")
 
+    def test_core_c_distribution(self):
+        crate = ROOT / "modules/core/dart-api/rust/Cargo.toml"
+        version = tomllib.loads(crate.read_text())["package"]["version"]
+        key = "windows-x64/litertlm+model-installation"
+        bundle = self.root / "core-c"
+        binary = bundle / key / "omnix_core_c.dll"
+        binary.parent.mkdir(parents=True)
+        binary.write_bytes(b"test")
+        checksum = hashlib.sha256(binary.read_bytes()).hexdigest()
+        manifest = dict(schema=3, package="omnix_core", version=version, sha256={key: checksum})
+        (bundle / "manifest.json").write_text(json.dumps(manifest))
+        stage("core", bundle, self.output)
+        selector = self.output / "lib/src/ffi/distribution.dart"
+        self.assertIn("usesCoreCAssets = true", selector.read_text())
+        self.assertEqual(json.loads((self.output / "native/manifest.json").read_text()), manifest)
+        asset = self.root / "sdk-assets/windows-x64-litertlm-model-installation-omnix_core_c.dll"
+        self.assertEqual(asset.read_bytes(), binary.read_bytes())
+
     def test_manifest_only(self):
         assemble("storage", self.root, self.output)
         native = self.output / "native"

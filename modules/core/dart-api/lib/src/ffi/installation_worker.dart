@@ -4,7 +4,6 @@
 part of 'installer.dart';
 
 typedef _Request = ({
-  String library,
   String root,
   OmnixModelSpec spec,
   String source,
@@ -15,8 +14,8 @@ typedef _Request = ({
 /// Keep a single snapshot even when a listener is paused or never attaches.
 /// The owning isolate frees the cancellation handle after the worker exits.
 final class _Transfer implements InstallationJob {
-  _Transfer(this._api, _Request request)
-    : _handle = _api.omnix_cancellation_new(),
+  _Transfer(_Request request)
+    : _handle = omnix_cancellation_new(),
       _latest = OmnixInstallationProgress(
         phase: 'starting',
         received: 0,
@@ -30,7 +29,6 @@ final class _Transfer implements InstallationJob {
   static int _active = 0;
   static const maxActive = 32;
 
-  final CoreBindings _api;
   final Pointer<OmnixCancellation> _handle;
   late final Future<void> _done;
   OmnixInstallationProgress _latest;
@@ -60,7 +58,7 @@ final class _Transfer implements InstallationJob {
     } finally {
       _active--;
       port.close();
-      _api.omnix_cancellation_free(_handle);
+      omnix_cancellation_free(_handle);
     }
   }
 
@@ -70,7 +68,7 @@ final class _Transfer implements InstallationJob {
   Future<void> cancel() async {
     if (_latest.terminal || _cancelled) return;
     _cancelled = true;
-    _api.omnix_cancel(_handle);
+    omnix_cancel(_handle);
   }
 
   @override
@@ -86,7 +84,7 @@ Future<String> _runTransfer(_Request request, int address, SendPort progress) =>
 
 String _install(_Request request, int address, SendPort progress) =>
     using((arena) {
-      final c = _Call(loadCore(request.library), arena, request.root);
+      final c = _Call(arena, request.root);
       final clock = Stopwatch()..start();
       int? previous;
       final callback =
@@ -106,7 +104,7 @@ String _install(_Request request, int address, SendPort progress) =>
           });
       try {
         return c.read(
-          c.api.omnix_install_model(
+          omnix_install_model(
             c.root,
             c.spec(request.spec),
             c.text(request.source),

@@ -9,7 +9,6 @@ import '../message.dart';
 import '../output.dart';
 import 'core.g.dart';
 import 'model_registry.dart';
-import 'native_call.dart';
 
 enum _Op {
   open,
@@ -26,8 +25,7 @@ enum _Op {
 /// One pool per worker. Serialize requests, including shutdown, so concurrent
 /// callers cannot race native releases or consume another caller's response.
 final class ModelWorker {
-  ModelWorker._(this._port, this._replies, this._commands, this._api);
-  final CoreBindings _api;
+  ModelWorker._(this._port, this._replies, this._commands);
   final _active = <BigInt, Pointer<OmnixCancellation>>{};
   final ReceivePort _port;
   final StreamIterator<dynamic> _replies;
@@ -35,23 +33,18 @@ final class ModelWorker {
   Future<void> _tail = Future.value();
   Future<void>? _closing;
 
-  static Future<ModelWorker> spawn(String library) async {
+  static Future<ModelWorker> spawn() async {
     final port = ReceivePort();
     final replies = StreamIterator<dynamic>(port);
     try {
       await Isolate.spawn(
         _serve,
-        (library, port.sendPort),
+        port.sendPort,
         debugName: 'Omnix models',
         onExit: port.sendPort,
         onError: port.sendPort,
       );
-      return ModelWorker._(
-        port,
-        replies,
-        await _read(replies) as SendPort,
-        loadCore(library),
-      );
+      return ModelWorker._(port, replies, await _read(replies) as SendPort);
     } catch (_) {
       port.close();
       rethrow;
@@ -117,7 +110,7 @@ final class ModelWorker {
 
   void cancel(BigInt id) {
     final token = _active[id];
-    if (token != null) _api.omnix_cancel(token);
+    if (token != null) omnix_cancel(token);
   }
 
   Stream<OmnixCoreOutput> send(BigInt id, List<OmnixInputPart> parts) {
@@ -126,7 +119,7 @@ final class ModelWorker {
     output.onListen = () async {
       try {
         if (_active.containsKey(id)) throw StateError('Conversation busy.');
-        final token = _api.omnix_cancellation_new();
+        final token = omnix_cancellation_new();
         if (token == nullptr) throw StateError('Cannot allocate cancellation.');
         _active[id] = token;
         ownsTurn = true;
@@ -135,7 +128,7 @@ final class ModelWorker {
         } finally {
           ownsTurn = false;
           _active.remove(id);
-          _api.omnix_cancellation_free(token);
+          omnix_cancellation_free(token);
         }
       } catch (e, stack) {
         output.addError(e, stack);
@@ -155,9 +148,8 @@ final class ModelWorker {
   Future<void> close() =>
       _closing ??= _call<bool>(null).whenComplete(_port.close);
 
-  static Future<void> _serve((String, SendPort) setup) async {
-    final (library, reply) = setup;
-    final registry = ModelRegistry(loadCore(library));
+  static Future<void> _serve(SendPort reply) async {
+    final registry = ModelRegistry();
     final commands = ReceivePort();
     try {
       reply.send(commands.sendPort);

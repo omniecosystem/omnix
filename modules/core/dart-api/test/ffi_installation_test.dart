@@ -3,6 +3,7 @@
 
 import 'dart:io';
 import 'package:omnix_core/omnix_core.dart';
+import 'package:omnix_core/src/ffi/distribution.dart';
 import 'package:test/test.dart';
 
 const spec = OmnixModelSpec(
@@ -13,7 +14,6 @@ const spec = OmnixModelSpec(
 );
 
 void main() {
-  const library = String.fromEnvironment('OMNIX_CORE_FFI_LIBRARY');
   group(
     'Installer via C ABI',
     () {
@@ -165,6 +165,6 @@ void main() {
         skip: !const bool.fromEnvironment('OMNIX_TEST_NETWORK'),
       );
     },
-    skip: library.isEmpty ? 'Requires local direct FFI build.' : false,
+    skip: !usesCoreCAssets ? 'Requires local direct FFI build.' : false,
   );
 }

@@ -5,7 +5,7 @@ import '../../model_installation_types.dart';
 import '../installation_job.dart';
 
 abstract interface class FfiInstaller {
-  factory FfiInstaller(String library, String root) =>
+  factory FfiInstaller(String root) =>
       throw UnsupportedError('Native installation requires Dart FFI.');
   Future<OmnixTransferReservation> reserveTransfer(OmnixModelSpec spec);
   Future<List<OmnixTransferReservation>> pendingTransfers();

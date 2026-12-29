@@ -15,30 +15,27 @@ import 'native_call.dart';
 
 part 'installation_worker.dart';
 
-/// Only send paths and metadata to workers. Each worker opens its own bindings.
+/// Only send paths and metadata to workers. Native handles stay with their owner.
 final class FfiInstaller implements contract.FfiInstaller {
-  FfiInstaller(this.library, this.root);
-  final String library;
+  FfiInstaller(this.root);
+
   final String root;
 
   Future<T> _run<T>(T Function(_Call) action) => Isolate.run(
-    () => using((arena) => action(_Call(loadCore(library), arena, root))),
+    () => using((arena) => action(_Call(arena, root))),
     debugName: 'Omnix model store',
   );
 
   @override
   Future<List<OmnixInstalledModel>> installed() => _run((c) {
-    final list =
-        jsonDecode(c.read(c.api.omnix_list_models(c.root, c.error))) as List;
+    final list = jsonDecode(c.read(omnix_list_models(c.root, c.error))) as List;
     return [for (final record in list) OmnixInstalledModel.fromJson(record)];
   });
 
   @override
   Future<String?> remove(OmnixModelSpec spec) => _run(
     (c) =>
-        jsonDecode(
-              c.read(c.api.omnix_remove_model(c.root, c.spec(spec), c.error)),
-            )
+        jsonDecode(c.read(omnix_remove_model(c.root, c.spec(spec), c.error)))
             as String?,
   );
 
@@ -46,7 +43,7 @@ final class FfiInstaller implements contract.FfiInstaller {
   Future<OmnixInstalledModel> adoptFile(OmnixModelSpec spec, String path) =>
       _run((c) {
         final adopted = c.read(
-          c.api.omnix_adopt_model(
+          omnix_adopt_model(
             c.root,
             c.spec(spec),
             c.text(path),
@@ -61,16 +58,14 @@ final class FfiInstaller implements contract.FfiInstaller {
   Future<OmnixTransferReservation> reserveTransfer(OmnixModelSpec spec) =>
       _run((c) {
         final value = c.read(
-          c.api.omnix_reserve_transfer(c.root, c.spec(spec), nullptr, c.error),
+          omnix_reserve_transfer(c.root, c.spec(spec), nullptr, c.error),
         );
         return OmnixTransferReservation.fromJson(jsonDecode(value));
       });
 
   @override
   Future<List<OmnixTransferReservation>> pendingTransfers() => _run((c) {
-    final value = c.read(
-      c.api.omnix_pending_transfers(c.root, nullptr, c.error),
-    );
+    final value = c.read(omnix_pending_transfers(c.root, nullptr, c.error));
     return [
       for (final record in jsonDecode(value) as List)
         OmnixTransferReservation.fromJson(record),
@@ -80,7 +75,7 @@ final class FfiInstaller implements contract.FfiInstaller {
   @override
   Future<OmnixInstalledModel> completeTransfer(String id) => _run((c) {
     final value = c.read(
-      c.api.omnix_complete_transfer_record(
+      omnix_complete_transfer_record(
         c.root,
         c.text(id),
         c.cancellation(),
@@ -97,22 +92,16 @@ final class FfiInstaller implements contract.FfiInstaller {
     bool network,
     String? token,
   ) {
-    final api = loadCore(library);
     using((arena) {
-      final c = _Call(api, arena, root);
-      final status = api.omnix_validate_installation(
-        c.root,
-        c.spec(spec),
-        c.error,
-      );
-      checkError(api, c.error);
+      final c = _Call(arena, root);
+      final status = omnix_validate_installation(c.root, c.spec(spec), c.error);
+      checkError(c.error);
       if (status != 0) throw ArgumentError('Invalid model installation.');
     });
     if (_Transfer._active >= _Transfer.maxActive) {
       throw StateError('Too many concurrent model installations.');
     }
-    return _Transfer(api, (
-      library: library,
+    return _Transfer((
       root: root,
       spec: spec,
       source: source,
@@ -124,10 +113,9 @@ final class FfiInstaller implements contract.FfiInstaller {
 
 /// Borrows input strings for one synchronous C operation.
 final class _Call {
-  _Call(this.api, this.arena, String path) {
+  _Call(this.arena, String path) {
     root = text(path);
   }
-  final CoreBindings api;
   final Arena arena;
   late final Pointer<Char> root;
   late final error = arena<Pointer<Char>>();
@@ -142,13 +130,13 @@ final class _Call {
   Pointer<Char> spec(OmnixModelSpec spec) => text(jsonEncode(spec.toJson()));
 
   Pointer<OmnixCancellation> cancellation() {
-    final handle = api.omnix_cancellation_new();
-    arena.onReleaseAll(() => api.omnix_cancellation_free(handle));
+    final handle = omnix_cancellation_new();
+    arena.onReleaseAll(() => omnix_cancellation_free(handle));
     return handle;
   }
 
   String read(Pointer<Char> result) {
-    checkError(api, error);
-    return takeString(api, result);
+    checkError(error);
+    return takeString(result);
   }
 }

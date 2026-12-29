@@ -7,7 +7,7 @@ import 'dart:isolate';
 import '../embedding_input.dart';
 import 'encoder.dart';
 
-typedef _Start = (SendPort, String, String, String, OmnixEmbeddingConvention);
+typedef _Start = (SendPort, String, String, OmnixEmbeddingConvention);
 typedef _Request = (List<OmnixEmbeddingInput>, bool);
 typedef _Ready = (SendPort, String, int, int);
 
@@ -28,7 +28,6 @@ final class EncoderWorker {
   final int sequenceLength;
 
   static Future<EncoderWorker> open(
-    String library,
     String model,
     String tokenizer,
     OmnixEmbeddingConvention convention,
@@ -38,7 +37,7 @@ final class EncoderWorker {
     try {
       await Isolate.spawn<_Start>(
         _serve,
-        (port.sendPort, library, model, tokenizer, convention),
+        (port.sendPort, model, tokenizer, convention),
         debugName: 'Omnix encoder',
         onExit: port.sendPort,
         onError: port.sendPort,
@@ -91,10 +90,10 @@ final class EncoderWorker {
   }
 
   static Future<void> _serve(_Start start) async {
-    final (reply, library, path, tokenizer, convention) = start;
+    final (reply, path, tokenizer, convention) = start;
     final requests = ReceivePort();
     try {
-      final encoder = Encoder.open(library, path, tokenizer, convention);
+      final encoder = Encoder.open(path, tokenizer, convention);
       try {
         reply.send((
           requests.sendPort,

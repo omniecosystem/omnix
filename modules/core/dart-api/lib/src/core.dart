@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'core_transport.dart';
+import 'ffi/distribution.dart';
 import 'ffi/core_transport_stub.dart'
     if (dart.library.ffi) 'ffi/core_transport.dart';
 import 'message.dart';
@@ -19,10 +20,7 @@ final class OmnixCore {
     : _transport = transport ?? _defaultTransport();
 
   static OmnixCoreTransport _defaultTransport() {
-    const library = String.fromEnvironment('OMNIX_CORE_FFI_LIBRARY');
-    return library.isEmpty
-        ? NativeCoreTransport()
-        : createFfiTransport(library);
+    return usesCoreCAssets ? createFfiTransport() : NativeCoreTransport();
   }
 
   final OmnixCoreTransport _transport;

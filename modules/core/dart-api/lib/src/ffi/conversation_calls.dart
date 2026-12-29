@@ -27,17 +27,17 @@ extension ConversationCalls on ModelRegistry {
     final session = _session(id);
     final error = arena<Pointer<Char>>();
     if (snapshot != null) {
-      _api.omnix_conversation_restore(
+      omnix_conversation_restore(
         session,
         _text(arena, snapshot),
         thinking == null ? -1 : (thinking ? 1 : 0),
         error,
       );
-      checkError(_api, error);
+      checkError(error);
     }
-    final result = _api.omnix_conversation_export(session, error);
-    checkError(_api, error);
-    return takeString(_api, result);
+    final result = omnix_conversation_export(session, error);
+    checkError(error);
+    return takeString(result);
   });
 
   void configure(BigInt id, int tokens, String? sampling) => using((arena) {
@@ -45,19 +45,19 @@ extension ConversationCalls on ModelRegistry {
       throw ArgumentError('Invalid output limit.');
     }
     final error = arena<Pointer<Char>>();
-    _api.omnix_conversation_reconfigure(
+    omnix_conversation_reconfigure(
       _session(id),
       tokens,
       _sampling(arena, sampling),
       error,
     );
-    checkError(_api, error);
+    checkError(error);
   });
 
   void setThinking(BigInt id, bool enabled) => using((arena) {
     final error = arena<Pointer<Char>>();
-    _api.omnix_conversation_set_thinking(_session(id), enabled, error);
-    checkError(_api, error);
+    omnix_conversation_set_thinking(_session(id), enabled, error);
+    checkError(error);
   });
 
   void send(
@@ -103,7 +103,7 @@ extension ConversationCalls on ModelRegistry {
       }
     }, exceptionalReturn: false);
     try {
-      final status = _api.omnix_conversation_send_events_on_caller(
+      final status = omnix_conversation_send_events_on_caller(
         _session(id),
         parts,
         input.length,
@@ -112,7 +112,7 @@ extension ConversationCalls on ModelRegistry {
         nullptr,
         error,
       );
-      checkError(_api, error);
+      checkError(error);
       if (failure != null) throw StateError('Invalid native event: $failure');
       if (status != 0 && status != 1) throw StateError('Generation failed.');
     } finally {

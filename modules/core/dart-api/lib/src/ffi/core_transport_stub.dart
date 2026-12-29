@@ -3,5 +3,5 @@
 
 import '../core_transport.dart';
 
-OmnixCoreTransport createFfiTransport(String library) =>
+OmnixCoreTransport createFfiTransport() =>
     throw UnsupportedError('Core native conversations require Dart FFI.');

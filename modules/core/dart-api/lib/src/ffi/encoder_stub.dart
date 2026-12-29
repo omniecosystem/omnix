@@ -5,7 +5,6 @@ import '../embedding_input.dart';
 
 abstract interface class EncoderWorker {
   static Future<EncoderWorker> open(
-    String library,
     String model,
     String tokenizer,
     OmnixEmbeddingConvention convention,

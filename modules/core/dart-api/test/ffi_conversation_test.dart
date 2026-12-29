@@ -3,10 +3,10 @@
 
 import 'dart:io';
 import 'package:omnix_core/omnix_core.dart';
+import 'package:omnix_core/src/ffi/distribution.dart';
 import 'package:test/test.dart';
 
 void main() {
-  const library = String.fromEnvironment('OMNIX_CORE_FFI_LIBRARY');
   final modelPath = Platform.environment['OMNIX_LITERT_MODEL'];
   test(
     'FFI streams, restores and stops an actual LiteRT-LM session',
@@ -55,7 +55,7 @@ void main() {
       await resumed.close();
       expect(await core.sharedModelCount(), 0);
     },
-    skip: library.isEmpty || modelPath == null,
+    skip: !usesCoreCAssets || modelPath == null,
     timeout: const Timeout(Duration(minutes: 4)),
   );
 }

@@ -4,10 +4,10 @@
 import 'dart:io';
 
 import 'package:omnix_core/omnix_core.dart';
+import 'package:omnix_core/src/ffi/distribution.dart';
 import 'package:test/test.dart';
 
 void main() {
-  const library = String.fromEnvironment('OMNIX_CORE_FFI_LIBRARY');
   final path = Platform.environment['OMNIX_EMBEDDING_MODEL'];
   group(
     'Direct FFI embedding',
@@ -92,6 +92,6 @@ void main() {
         timeout: const Timeout(Duration(minutes: 4)),
       );
     },
-    skip: library.isEmpty ? 'Requires the direct FFI build.' : false,
+    skip: !usesCoreCAssets ? 'Requires the direct FFI build.' : false,
   );
 }

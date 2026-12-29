@@ -4,6 +4,7 @@
 import 'dart:typed_data';
 
 import 'embedding_input.dart';
+import 'ffi/distribution.dart';
 import 'ffi/encoder_stub.dart' if (dart.library.ffi) 'ffi/encoder_worker.dart';
 import 'rust/api/embedding.dart' as native;
 import 'rust_initialization.dart';
@@ -49,10 +50,8 @@ final class OmnixEmbeddingModel {
   }) async {
     // Maintainer qualification only. Published builds retain the current
     // bridge until their Native Assets include the new ABI.
-    const library = String.fromEnvironment('OMNIX_CORE_FFI_LIBRARY');
-    if (library.isNotEmpty) {
+    if (usesCoreCAssets) {
       final worker = await EncoderWorker.open(
-        library,
         modelPath,
         tokenizerPath,
         convention,

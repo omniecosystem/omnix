@@ -8,8 +8,7 @@ import '../message.dart';
 import '../output.dart';
 import 'model_worker.dart';
 
-OmnixCoreTransport createFfiTransport(String library) =>
-    FfiCoreTransport._(library);
+OmnixCoreTransport createFfiTransport() => FfiCoreTransport._();
 
 /// A single pool per transport. A pending open also keeps the worker alive.
 /// Closing the final lease drains the worker and releases its receive port.
@@ -22,8 +21,7 @@ final class FfiCoreTransport
         OmnixCoreReconfigurationTransport,
         OmnixCoreSamplingTransport,
         OmnixCoreHistoryTransport {
-  FfiCoreTransport._(this._library);
-  final String _library;
+  FfiCoreTransport._();
   Future<ModelWorker>? _starting;
   ModelWorker? _active;
   int _leases = 0;
@@ -33,7 +31,7 @@ final class FfiCoreTransport
   Future<BigInt> _retain(Future<BigInt> Function(ModelWorker) acquire) async {
     _leases++;
     try {
-      final worker = await (_starting ??= ModelWorker.spawn(_library));
+      final worker = await (_starting ??= ModelWorker.spawn());
       _active = worker;
       return await acquire(worker);
     } catch (_) {

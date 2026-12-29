@@ -12,66 +12,56 @@ import 'native_call.dart';
 
 /// Owned exclusively by the worker. No pointers cross an isolate boundary.
 final class Encoder {
-  Encoder._(
-    this._api,
-    this._handle,
-    this.profile,
-    this.dimension,
-    this.sequenceLength,
-  );
+  Encoder._(this._handle, this.profile, this.dimension, this.sequenceLength);
 
-  final CoreBindings _api;
   final Pointer<OmnixEncoder> _handle;
   final String profile;
   final int dimension;
   final int sequenceLength;
 
   static Encoder open(
-    String library,
     String model,
     String tokenizer,
     OmnixEmbeddingConvention convention,
   ) => using((arena) {
     if (model.contains('\x00') || tokenizer.contains('\x00')) {
       throw ArgumentError(
-        'Expected an absolute library path and a valid model path.',
+        'Model and tokenizer paths cannot contain null bytes.',
       );
     }
-    final api = loadCore(library);
+
     final error = arena<Pointer<Char>>();
     final dimension = arena<Size>();
     final path = model.toNativeUtf8(allocator: arena).cast<Char>();
     final handle = switch (convention) {
       OmnixEmbeddingConvention.gemma ||
-      OmnixEmbeddingConvention.legacyGecko => api.omnix_tensor_encoder_open(
+      OmnixEmbeddingConvention.legacyGecko => omnix_tensor_encoder_open(
         path,
         tokenizer.toNativeUtf8(allocator: arena).cast(),
         convention == OmnixEmbeddingConvention.legacyGecko,
         error,
       ),
       OmnixEmbeddingConvention.embeddingGemma2 ||
-      OmnixEmbeddingConvention.embeddingGemma2Multimodal =>
-        api.omnix_encoder_open(
-          path,
-          convention == OmnixEmbeddingConvention.embeddingGemma2Multimodal,
-          error,
-        ),
+      OmnixEmbeddingConvention.embeddingGemma2Multimodal => omnix_encoder_open(
+        path,
+        convention == OmnixEmbeddingConvention.embeddingGemma2Multimodal,
+        error,
+      ),
     };
-    checkError(api, error);
+    checkError(error);
     if (handle == nullptr) throw StateError('Encoder did not open.');
     try {
-      final id = api.omnix_encoder_profile(handle, dimension, error);
-      checkError(api, error);
+      final id = omnix_encoder_profile(handle, dimension, error);
+      checkError(error);
       if (id == nullptr) throw StateError('Missing encoder profile.');
       return Encoder._(
-        api,
         handle,
-        takeString(api, id),
+        takeString(id),
         dimension.value,
-        api.omnix_encoder_sequence_length(handle),
+        omnix_encoder_sequence_length(handle),
       );
     } catch (_) {
-      api.omnix_encoder_close(handle);
+      omnix_encoder_close(handle);
       rethrow;
     }
   });
@@ -104,7 +94,7 @@ final class Encoder {
         }
         final output = arena<Float>(dimension);
         final error = arena<Pointer<Char>>();
-        final result = _api.omnix_encoder_embed(
+        final result = omnix_encoder_embed(
           _handle,
           document ? 1 : 0,
           parts,
@@ -113,10 +103,10 @@ final class Encoder {
           dimension,
           error,
         );
-        checkError(_api, error);
+        checkError(error);
         if (result != 0) throw StateError('Embedding failed.');
         return output.asTypedList(dimension).toList();
       });
 
-  void close() => _api.omnix_encoder_close(_handle);
+  void close() => omnix_encoder_close(_handle);
 }

@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 import '../model_installation_types.dart';
 import 'installation_job.dart';
+import 'ffi/distribution.dart';
 import 'ffi/installer_stub.dart' if (dart.library.ffi) 'ffi/installer.dart';
 import 'rust/api/installation.dart' as native;
 import 'rust_initialization.dart';
@@ -18,8 +19,7 @@ import 'rust_initialization.dart';
 final class OmnixModelInstaller {
   OmnixModelInstaller({required this.root});
   final String root;
-  static const _library = String.fromEnvironment('OMNIX_CORE_FFI_LIBRARY');
-  late final _ffi = _library.isEmpty ? null : FfiInstaller(_library, root);
+  late final _ffi = usesCoreCAssets ? FfiInstaller(root) : null;
 
   /// Reserves a durable destination without starting a transfer.
   ///
