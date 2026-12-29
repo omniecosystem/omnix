@@ -20,6 +20,7 @@ void main() {
         addTearDown(worker.close);
         final options = (
           path: path!,
+          library: null as String?,
           cache: key == 'OMNIX_LITERT_MODEL'
               ? Platform.environment['OMNIX_TEST_CACHE']
               : null,
@@ -52,6 +53,7 @@ void main() {
         expect(await worker.count(), 0);
         final independent = await worker.open((
           path: path,
+          library: null as String?,
           cache: options.cache,
           context: 2048,
           images: false,

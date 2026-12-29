@@ -1,15 +1,22 @@
 // Copyright 2026 The Omnix Authors
 // SPDX-License-Identifier: Apache-2.0
 
+import 'dart:convert';
 import 'dart:ffi';
 
 import 'package:ffi/ffi.dart';
 
+import '../sampling.dart';
+import '../message.dart';
+import '../output.dart';
 import 'core.g.dart';
 import 'native_call.dart';
 
+part 'conversation_calls.dart';
+
 typedef ModelOptions = ({
   String path,
+  String? library,
   String? cache,
   int context,
   bool images,
@@ -49,24 +56,16 @@ final class ModelRegistry {
     final path = _text(arena, o.path);
     final cache = _text(arena, o.cache);
     final error = arena<Pointer<Char>>();
-    final model = o.shared
-        ? _api.omnix_model_pool_open(
-            _pool,
-            path,
-            cache,
-            o.context,
-            o.images,
-            o.audio,
-            error,
-          )
-        : _api.omnix_model_open(
-            path,
-            cache,
-            o.context,
-            o.images,
-            o.audio,
-            error,
-          );
+    final model = _api.omnix_model_open_configured(
+      o.shared ? _pool : nullptr,
+      _text(arena, o.library),
+      path,
+      cache,
+      o.context,
+      o.images,
+      o.audio,
+      error,
+    );
     checkError(_api, error);
     if (model == nullptr) throw StateError('Model did not open.');
     try {
@@ -82,21 +81,37 @@ final class ModelRegistry {
     }
   });
 
-  BigInt start(BigInt id, String? prompt, int tokens) => using((arena) {
+  BigInt start(
+    BigInt id,
+    String? prompt,
+    int tokens,
+    String? sampling,
+    bool thinking,
+  ) => using((arena) {
     final model = _models[id];
     if (model == null) throw StateError('Unknown model handle.');
     if (tokens <= 0 || tokens > 0x7fffffff) {
       throw ArgumentError('Invalid output limit.');
     }
     final error = arena<Pointer<Char>>();
-    final session = _api.omnix_conversation_open(
+    final session = _api.omnix_conversation_open_with_sampling(
       model,
       _text(arena, prompt),
       tokens,
+      _sampling(arena, sampling),
       error,
     );
     checkError(_api, error);
     if (session == nullptr) throw StateError('Conversation did not open.');
+    if (thinking) {
+      try {
+        _api.omnix_conversation_set_thinking(session, true, error);
+        checkError(_api, error);
+      } catch (_) {
+        _api.omnix_conversation_close(session);
+        rethrow;
+      }
+    }
     final key = _id();
     _sessions[key] = session;
     return key;

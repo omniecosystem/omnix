@@ -415,49 +415,6 @@ class CoreBindings {
         )
       >();
 
-  ffi.Pointer<OmnixModel> omnix_model_open(
-    ffi.Pointer<ffi.Char> path,
-    ffi.Pointer<ffi.Char> cache_dir,
-    int context_tokens,
-    bool images,
-    bool audio,
-    ffi.Pointer<ffi.Pointer<ffi.Char>> error,
-  ) {
-    return _omnix_model_open(
-      path,
-      cache_dir,
-      context_tokens,
-      images,
-      audio,
-      error,
-    );
-  }
-
-  late final _omnix_model_openPtr =
-      _lookup<
-        ffi.NativeFunction<
-          ffi.Pointer<OmnixModel> Function(
-            ffi.Pointer<ffi.Char>,
-            ffi.Pointer<ffi.Char>,
-            ffi.Uint32,
-            ffi.Bool,
-            ffi.Bool,
-            ffi.Pointer<ffi.Pointer<ffi.Char>>,
-          )
-        >
-      >('omnix_model_open');
-  late final _omnix_model_open = _omnix_model_openPtr
-      .asFunction<
-        ffi.Pointer<OmnixModel> Function(
-          ffi.Pointer<ffi.Char>,
-          ffi.Pointer<ffi.Char>,
-          int,
-          bool,
-          bool,
-          ffi.Pointer<ffi.Pointer<ffi.Char>>,
-        )
-      >();
-
   ffi.Pointer<OmnixModelPool> omnix_model_pool_new() {
     return _omnix_model_pool_new();
   }
@@ -469,8 +426,9 @@ class CoreBindings {
   late final _omnix_model_pool_new = _omnix_model_pool_newPtr
       .asFunction<ffi.Pointer<OmnixModelPool> Function()>();
 
-  ffi.Pointer<OmnixModel> omnix_model_pool_open(
+  ffi.Pointer<OmnixModel> omnix_model_open_configured(
     ffi.Pointer<OmnixModelPool> pool,
+    ffi.Pointer<ffi.Char> library,
     ffi.Pointer<ffi.Char> path,
     ffi.Pointer<ffi.Char> cache_dir,
     int context_tokens,
@@ -478,8 +436,9 @@ class CoreBindings {
     bool audio,
     ffi.Pointer<ffi.Pointer<ffi.Char>> error,
   ) {
-    return _omnix_model_pool_open(
+    return _omnix_model_open_configured(
       pool,
+      library,
       path,
       cache_dir,
       context_tokens,
@@ -489,11 +448,12 @@ class CoreBindings {
     );
   }
 
-  late final _omnix_model_pool_openPtr =
+  late final _omnix_model_open_configuredPtr =
       _lookup<
         ffi.NativeFunction<
           ffi.Pointer<OmnixModel> Function(
             ffi.Pointer<OmnixModelPool>,
+            ffi.Pointer<ffi.Char>,
             ffi.Pointer<ffi.Char>,
             ffi.Pointer<ffi.Char>,
             ffi.Uint32,
@@ -502,11 +462,12 @@ class CoreBindings {
             ffi.Pointer<ffi.Pointer<ffi.Char>>,
           )
         >
-      >('omnix_model_pool_open');
-  late final _omnix_model_pool_open = _omnix_model_pool_openPtr
+      >('omnix_model_open_configured');
+  late final _omnix_model_open_configured = _omnix_model_open_configuredPtr
       .asFunction<
         ffi.Pointer<OmnixModel> Function(
           ffi.Pointer<OmnixModelPool>,
+          ffi.Pointer<ffi.Char>,
           ffi.Pointer<ffi.Char>,
           ffi.Pointer<ffi.Char>,
           int,
@@ -586,35 +547,163 @@ class CoreBindings {
   late final _omnix_model_close = _omnix_model_closePtr
       .asFunction<void Function(ffi.Pointer<OmnixModel>)>();
 
-  ffi.Pointer<OmnixConversation> omnix_conversation_open(
+  ffi.Pointer<OmnixConversation> omnix_conversation_open_with_sampling(
     ffi.Pointer<OmnixModel> model,
     ffi.Pointer<ffi.Char> system_prompt,
     int output_tokens,
+    ffi.Pointer<OmnixSampling> sampling,
     ffi.Pointer<ffi.Pointer<ffi.Char>> error,
   ) {
-    return _omnix_conversation_open(model, system_prompt, output_tokens, error);
+    return _omnix_conversation_open_with_sampling(
+      model,
+      system_prompt,
+      output_tokens,
+      sampling,
+      error,
+    );
   }
 
-  late final _omnix_conversation_openPtr =
+  late final _omnix_conversation_open_with_samplingPtr =
       _lookup<
         ffi.NativeFunction<
           ffi.Pointer<OmnixConversation> Function(
             ffi.Pointer<OmnixModel>,
             ffi.Pointer<ffi.Char>,
             ffi.Uint32,
+            ffi.Pointer<OmnixSampling>,
             ffi.Pointer<ffi.Pointer<ffi.Char>>,
           )
         >
-      >('omnix_conversation_open');
-  late final _omnix_conversation_open = _omnix_conversation_openPtr
+      >('omnix_conversation_open_with_sampling');
+  late final _omnix_conversation_open_with_sampling =
+      _omnix_conversation_open_with_samplingPtr
+          .asFunction<
+            ffi.Pointer<OmnixConversation> Function(
+              ffi.Pointer<OmnixModel>,
+              ffi.Pointer<ffi.Char>,
+              int,
+              ffi.Pointer<OmnixSampling>,
+              ffi.Pointer<ffi.Pointer<ffi.Char>>,
+            )
+          >();
+
+  ffi.Pointer<ffi.Char> omnix_conversation_export(
+    ffi.Pointer<OmnixConversation> conversation,
+    ffi.Pointer<ffi.Pointer<ffi.Char>> error,
+  ) {
+    return _omnix_conversation_export(conversation, error);
+  }
+
+  late final _omnix_conversation_exportPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<ffi.Char> Function(
+            ffi.Pointer<OmnixConversation>,
+            ffi.Pointer<ffi.Pointer<ffi.Char>>,
+          )
+        >
+      >('omnix_conversation_export');
+  late final _omnix_conversation_export = _omnix_conversation_exportPtr
       .asFunction<
-        ffi.Pointer<OmnixConversation> Function(
-          ffi.Pointer<OmnixModel>,
+        ffi.Pointer<ffi.Char> Function(
+          ffi.Pointer<OmnixConversation>,
+          ffi.Pointer<ffi.Pointer<ffi.Char>>,
+        )
+      >();
+
+  int omnix_conversation_restore(
+    ffi.Pointer<OmnixConversation> conversation,
+    ffi.Pointer<ffi.Char> document,
+    int thinking,
+    ffi.Pointer<ffi.Pointer<ffi.Char>> error,
+  ) {
+    return _omnix_conversation_restore(conversation, document, thinking, error);
+  }
+
+  late final _omnix_conversation_restorePtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Int32 Function(
+            ffi.Pointer<OmnixConversation>,
+            ffi.Pointer<ffi.Char>,
+            ffi.Int32,
+            ffi.Pointer<ffi.Pointer<ffi.Char>>,
+          )
+        >
+      >('omnix_conversation_restore');
+  late final _omnix_conversation_restore = _omnix_conversation_restorePtr
+      .asFunction<
+        int Function(
+          ffi.Pointer<OmnixConversation>,
           ffi.Pointer<ffi.Char>,
           int,
           ffi.Pointer<ffi.Pointer<ffi.Char>>,
         )
       >();
+
+  int omnix_conversation_reconfigure(
+    ffi.Pointer<OmnixConversation> conversation,
+    int output_tokens,
+    ffi.Pointer<OmnixSampling> sampling,
+    ffi.Pointer<ffi.Pointer<ffi.Char>> error,
+  ) {
+    return _omnix_conversation_reconfigure(
+      conversation,
+      output_tokens,
+      sampling,
+      error,
+    );
+  }
+
+  late final _omnix_conversation_reconfigurePtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Int32 Function(
+            ffi.Pointer<OmnixConversation>,
+            ffi.Uint32,
+            ffi.Pointer<OmnixSampling>,
+            ffi.Pointer<ffi.Pointer<ffi.Char>>,
+          )
+        >
+      >('omnix_conversation_reconfigure');
+  late final _omnix_conversation_reconfigure =
+      _omnix_conversation_reconfigurePtr
+          .asFunction<
+            int Function(
+              ffi.Pointer<OmnixConversation>,
+              int,
+              ffi.Pointer<OmnixSampling>,
+              ffi.Pointer<ffi.Pointer<ffi.Char>>,
+            )
+          >();
+
+  int omnix_conversation_set_thinking(
+    ffi.Pointer<OmnixConversation> conversation,
+    bool enabled,
+    ffi.Pointer<ffi.Pointer<ffi.Char>> error,
+  ) {
+    return _omnix_conversation_set_thinking(conversation, enabled, error);
+  }
+
+  late final _omnix_conversation_set_thinkingPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Int32 Function(
+            ffi.Pointer<OmnixConversation>,
+            ffi.Bool,
+            ffi.Pointer<ffi.Pointer<ffi.Char>>,
+          )
+        >
+      >('omnix_conversation_set_thinking');
+  late final _omnix_conversation_set_thinking =
+      _omnix_conversation_set_thinkingPtr
+          .asFunction<
+            int Function(
+              ffi.Pointer<OmnixConversation>,
+              bool,
+              ffi.Pointer<ffi.Pointer<ffi.Char>>,
+            )
+          >();
 
   void omnix_conversation_close(ffi.Pointer<OmnixConversation> conversation) {
     return _omnix_conversation_close(conversation);
@@ -660,6 +749,82 @@ class CoreBindings {
   late final _omnix_cancellation_free = _omnix_cancellation_freePtr
       .asFunction<void Function(ffi.Pointer<OmnixCancellation>)>();
 
+  int omnix_conversation_send_events_on_caller(
+    ffi.Pointer<OmnixConversation> conversation,
+    ffi.Pointer<OmnixPart> parts,
+    int count,
+    ffi.Pointer<OmnixCancellation> cancel,
+    ffi.Pointer<
+      ffi.NativeFunction<
+        ffi.Bool Function(
+          ffi.Pointer<ffi.Void> user,
+          ffi.Uint32 kind,
+          ffi.Pointer<ffi.Uint8> data,
+          ffi.Size size,
+        )
+      >
+    >
+    callback,
+    ffi.Pointer<ffi.Void> user,
+    ffi.Pointer<ffi.Pointer<ffi.Char>> error,
+  ) {
+    return _omnix_conversation_send_events_on_caller(
+      conversation,
+      parts,
+      count,
+      cancel,
+      callback,
+      user,
+      error,
+    );
+  }
+
+  late final _omnix_conversation_send_events_on_callerPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Int32 Function(
+            ffi.Pointer<OmnixConversation>,
+            ffi.Pointer<OmnixPart>,
+            ffi.Size,
+            ffi.Pointer<OmnixCancellation>,
+            ffi.Pointer<
+              ffi.NativeFunction<
+                ffi.Bool Function(
+                  ffi.Pointer<ffi.Void> user,
+                  ffi.Uint32 kind,
+                  ffi.Pointer<ffi.Uint8> data,
+                  ffi.Size size,
+                )
+              >
+            >,
+            ffi.Pointer<ffi.Void>,
+            ffi.Pointer<ffi.Pointer<ffi.Char>>,
+          )
+        >
+      >('omnix_conversation_send_events_on_caller');
+  late final _omnix_conversation_send_events_on_caller =
+      _omnix_conversation_send_events_on_callerPtr
+          .asFunction<
+            int Function(
+              ffi.Pointer<OmnixConversation>,
+              ffi.Pointer<OmnixPart>,
+              int,
+              ffi.Pointer<OmnixCancellation>,
+              ffi.Pointer<
+                ffi.NativeFunction<
+                  ffi.Bool Function(
+                    ffi.Pointer<ffi.Void> user,
+                    ffi.Uint32 kind,
+                    ffi.Pointer<ffi.Uint8> data,
+                    ffi.Size size,
+                  )
+                >
+              >,
+              ffi.Pointer<ffi.Void>,
+              ffi.Pointer<ffi.Pointer<ffi.Char>>,
+            )
+          >();
+
   int omnix_error_code(ffi.Pointer<ffi.Char> error) {
     return _omnix_error_code(error);
   }
@@ -699,6 +864,20 @@ final class OmnixPart extends ffi.Struct {
 
   @ffi.Size()
   external int size;
+}
+
+final class OmnixSampling extends ffi.Struct {
+  @ffi.Float()
+  external double temperature;
+
+  @ffi.Uint32()
+  external int top_k;
+
+  @ffi.Float()
+  external double top_p;
+
+  @ffi.Uint32()
+  external int seed;
 }
 
 final class OmnixEncoder extends ffi.Opaque {}
