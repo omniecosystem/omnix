@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:native_toolchain_rust/native_toolchain_rust.dart' as rust;
 import 'package:flutter_rust_bridge_hooks/flutter_rust_bridge_hooks.dart';
 import 'package:code_assets/code_assets.dart';
+import 'package:omnix_core/src/ffi/distribution.dart';
 import '../tool/src/litertlm_bundle.dart';
 import '../tool/src/runtime_selection.dart';
 import '../tool/src/apple_litertlm_bundle.dart';
@@ -227,9 +228,11 @@ Future<File> _androidCpuAsset(
     output.dependencies.add(index.uri);
     final manifest =
         jsonDecode(await index.readAsString()) as Map<String, dynamic>;
-    if (manifest['schema'] != 2 || manifest['package'] != input.packageName) {
-      throw const FormatException('Invalid Core runtime manifest.');
-    }
+    validateCoreManifest(
+      manifest,
+      package: input.packageName,
+      cAssets: usesCoreCAssets,
+    );
     if (manifest.containsKey('android_cpu')) {
       if (manifest['android_cpu'] != androidLiteRtLmPrefillSha256) {
         throw const FormatException('Unknown Android CPU runtime pin.');

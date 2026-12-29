@@ -13,6 +13,17 @@ import 'native_asset.dart';
 
 export 'bridge_target.dart';
 
+void validateCoreManifest(
+  Map<String, dynamic> manifest, {
+  required String package,
+  required bool cAssets,
+}) {
+  if (manifest['package'] != package ||
+      manifest['schema'] != (cAssets ? 3 : 2)) {
+    throw FormatException('Invalid $package bridge manifest.');
+  }
+}
+
 /// A distribution may contain a subset of the possible bridge builds.
 /// Source checkouts retain the normal Rust builder.
 Future<bool> bundlePrebuiltBridge(
@@ -139,10 +150,7 @@ Future<Uri?> verifiedBridge({
   if (await index.exists()) {
     final manifest =
         jsonDecode(await index.readAsString()) as Map<String, dynamic>;
-    if (manifest['package'] != package ||
-        manifest['schema'] != (cAssets ? 3 : 2)) {
-      throw FormatException('Invalid $package bridge manifest.');
-    }
+    validateCoreManifest(manifest, package: package, cAssets: cAssets);
     final hashes = manifest['sha256'] as Map<String, dynamic>;
     if (hashes.containsKey(key)) {
       final name = bridgeName(target, package, cAssets: cAssets);
