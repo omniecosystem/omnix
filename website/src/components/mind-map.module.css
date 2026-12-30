@@ -4,21 +4,13 @@
   fill: #d9f9fc;
   font: 500 20px var(--font-geist-mono), monospace;
 }
-.region { fill: #00ffff06; transition: fill .2s; }
+.region { fill: transparent; transition: fill .2s; }
 .map a:hover .region, .map a:focus-visible .region { fill: #00ffff26; }
 .map a:hover text, .map a:focus-visible text { fill: var(--cyan); }
 .map a:focus-visible { outline: none; }
 .map a:focus-visible .region { stroke: white; stroke-width: 5; }
-.dots { opacity: .44; transition: opacity .3s; }
-.map a:is(:hover, :focus-visible) .dots { opacity: .95; }
-.loop {
-  fill: none;
-  stroke: var(--cyan);
-  stroke-width: 3.5;
-  stroke-linecap: round;
-  filter: drop-shadow(0 0 6px #00ffff88);
-}
-.trace { display: none; }
+.marker { fill: none; color: var(--cyan); stroke-width: 1.5; }
+.loop { filter: drop-shadow(0 0 6px #00ffff88); }
 @media (prefers-reduced-motion: no-preference) {
   /* Keep all four hit areas aligned with the rings while the labels stay still. */
   .breathe {
@@ -26,16 +18,9 @@
     transform-origin: center;
     animation: breathe 9s ease-in-out infinite;
   }
-  .trace {
-    display: block;
-    stroke: #e7ffff;
-    stroke-dasharray: 9 91;
-    animation: trace 4.8s linear infinite;
-  }
 }
 @keyframes breathe {
   0%, 100% { transform: scale(.98, 1.015); }
   50% { transform: scale(1.025, .975); }
 }
-@keyframes trace { to { stroke-dashoffset: -100; } }
 @media (max-width: 620px) { .map text { font-size: 23px; } }

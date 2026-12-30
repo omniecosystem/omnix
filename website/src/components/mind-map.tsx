@@ -1,5 +1,5 @@
 import { faculties } from "@/modules";
-import { loopPath } from "./logos";
+import { OmniLoop } from "./logos";
 import styles from "./mind-map.module.css";
 
 // Twice the radii of the brand mark. The two ellipses meet on the axes.
@@ -9,27 +9,27 @@ const cross = Math.sqrt(2 / (1 / (a * a) + 1 / (b * b)));
 const lobe = `M0 -${cross} A${a} ${b} 45 0 0 -${cross} 0 A${a} ${b} -45 0 1 0 -${cross}Z`;
 
 const corners = {
-  Memory: [-1, -1], Knowledge: [1, -1], Agency: [-1, 1], Cognition: [1, 1],
+  Agency: [-1, -1], Cognition: [1, -1],
+  Knowledge: [-1, 1], Memory: [1, 1],
 } as const;
 
 export function MindMap() {
   return (
     <figure className={styles.map}>
       <svg viewBox="-290 -262 580 524" role="group" aria-label="Explore the four faculties of the Extended Mind">
-        <defs>
-          <pattern id="mind-dots" width="9" height="9" patternUnits="userSpaceOnUse">
-            <circle cx="4.5" cy="4.5" r="1.1" fill="#71e7ef" />
-          </pattern>
-        </defs>
         {faculties.map(({ name, question }) => {
           const [x, y] = corners[name];
           return (
             <a key={name} href={`#${name.toLowerCase()}`} aria-label={`${name}. ${question}`}>
               <g className={styles.breathe}>
                 <g transform={`scale(${-x} ${-y})`}>
-                  <path className={styles.dots} d={lobe} fill="url(#mind-dots)" />
                   <path className={styles.region} d={lobe} />
                 </g>
+              </g>
+              <g transform={`scale(${x} ${y}) translate(137 137)`} className={styles.marker}>
+                <path d="M0 0L56 56V72" stroke="#94bdc4" />
+                <circle r="13" fill="var(--bg-deep)" stroke="currentColor" />
+                <circle r="5" fill="currentColor" />
               </g>
               <text x={193 * x} y={228 * y + 7} textAnchor="middle">{name}</text>
             </a>
@@ -41,8 +41,7 @@ export function MindMap() {
           ))}
         </g>
         <g transform="scale(1.55) translate(-150 -150)" className={styles.loop} aria-hidden="true">
-          <path d={loopPath} />
-          <path d={loopPath} pathLength="100" className={styles.trace} />
+          <OmniLoop />
         </g>
       </svg>
     </figure>

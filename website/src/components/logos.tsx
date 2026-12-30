@@ -1,12 +1,12 @@
 import styles from "./logos.module.css";
 
 const cyan = "#00ffff";
-export const loopPath = "M110 150C110 120 135 120 150 150C165 180 190 180 190 150C190 120 165 120 150 150C135 180 110 180 110 150";
+const loopPath = "M110 150C110 120 135 120 150 150C165 180 190 180 190 150C190 120 165 120 150 150C135 180 110 180 110 150";
 type LogoProps = { className?: string; label?: string };
 
 // Same source geometry as the ecosystem's original SVGs. A few stroked paths
 // replace dozens of individually filtered particles; no client component needed.
-function OmniLoop() {
+export function OmniLoop() {
   return <g fill="none" stroke={cyan} strokeLinecap="round" strokeLinejoin="round">
     <path d={loopPath} strokeWidth="5" opacity=".25" />
     {[{ length: 70, opacity: .12 }, { length: 35, opacity: .28 }, { length: 12, opacity: .6 }, { length: 1, opacity: 1 }].map(({ length, opacity }) =>

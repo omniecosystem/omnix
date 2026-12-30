@@ -17,8 +17,8 @@ about what may leave the device. Installing a module grants no such approval.
 ## Four faculties, six modules
 
 The infinity symbol at the center represents the Extended Mind as a whole.
-Clockwise from the upper left, the four dotted regions represent Memory,
-Knowledge, Cognition and Agency. The diagram describes capabilities rather
+Clockwise from the upper left, the four regions represent Agency,
+Cognition, Memory and Knowledge. The diagram describes capabilities rather
 than dependency order or biological mechanisms.
 
 | Faculty | Purpose | Current implementation and limits |
