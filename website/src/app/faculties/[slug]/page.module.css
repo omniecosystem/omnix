@@ -1,0 +1,18 @@
+.guide { max-width: 880px; padding-block: clamp(48px, 7vw, 96px); }
+.guide h1 { font-size: clamp(38px, 10vw, 88px); letter-spacing: -.05em; }
+.guide blockquote { font-size: clamp(21px, 3vw, 32px); line-height: 1.35; color: #bdcdd7; }
+.guide ol { list-style: none; margin-block: 48px; }
+.guide li {
+  border-top: 1px solid var(--line-soft);
+  padding-block: 26px;
+  display: grid;
+  grid-template-columns: 1fr 2.5fr;
+  gap: 16px;
+}
+.guide h2 { font-size: 22px; }
+.guide li p { color: #bdcdd7; line-height: 1.65; }
+.related { display: flex; gap: 24px; flex-wrap: wrap; margin-top: 64px; color: var(--cyan); }
+.related a:hover { text-decoration: underline; }
+@media (max-width: 620px) {
+  .guide li { grid-template-columns: 1fr; gap: 10px; }
+}

@@ -1,14 +1,13 @@
 import Link from "next/link";
-import { ApiQuickstart } from "@/components/api-quickstart";
-import { RuntimeDiagram } from "@/components/runtime-diagram";
+import { MindMap } from "@/components/mind-map";
+import { ModuleIcon } from "@/components/module-icon";
+import { faculties, modules, repository } from "@/modules";
+import styles from "./page.module.css";
 
-const modules = [
-  { index: "01", title: "Core", description: "Select LiteRT-LM or llama.cpp for local inference. Streaming, cancellation, runtime controls and embeddings; multimodal input depends on the model and adapter.", state: "SDK available" },
-  { index: "02", title: "Agent", description: "Run a model and tools in a loop. Your app supplies tools, skills and approval rules.", state: "Preview" },
-  { index: "03", title: "Workflow", description: "Durable execution state, step results, retry rules and recovery. Hosts provide triggers and OS scheduling; Android has an example scheduling adapter.", state: "Preview" },
-  { index: "04", title: "Knowledge", description: "Index local text and retrieve passages with source attribution. Use the Rust package or Windows x64 C SDK.", state: "SDK available" },
-  { index: "05", title: "Nexus", description: "Build and host a public A2A agent with the Rust SDK. Connect paired agents across networks. Matter adapters are in preview.", state: "A2A SDK available" },
-  { index: "06", title: "Storage", description: "Persist structured records with SQLite and embedding vectors with Qdrant. Choose either backend independently or use both.", state: "SDK available" },
+const integrations = [
+  { name: "Rust", detail: "Call the implementation directly and select runtime features with Cargo.", href: "/docs#developer-path" },
+  { name: "C / C++", detail: "Embed the native library or build bindings for another language.", href: `${repository}/tree/main/modules/core/c-api` },
+  { name: "Dart / Flutter", detail: "Use prebuilt libraries for Android, iOS, macOS and Windows.", href: "/docs#getting-started" },
 ];
 
 export default function Home() {
@@ -16,67 +15,83 @@ export default function Home() {
     <>
       <section className="hero shell">
         <div className="hero-copy-block">
-          <p className="eyebrow"><span className="pulse" /> OPEN SOURCE · EXTENDED MIND</p>
-          <h1>Build AI that runs<br /><span>on your devices.</span></h1>
-          <p className="hero-copy">Omnix gives a device an Extended Mind. Run a model locally, let it draw on information you choose, and give it permission to act through your app.</p>
+          <p className="eyebrow"><span className="pulse" /> OMNIX · OPEN SOURCE</p>
+          <h1>Extended<br /><span>Mind.</span></h1>
+          <p className="hero-copy">Give people a way to think, remember and act with AI on their own devices. Choose the capabilities your app needs.</p>
           <div className="hero-actions">
-            <Link className="button" href="/docs#getting-started">Start building <span aria-hidden="true">&#8594;</span></Link>
-            <a className="button quiet" href="https://github.com/omniecosystem/omnix" target="_blank" rel="noopener noreferrer" title="Opens in a new tab">Explore the source</a>
+            <a className="button" href="#modules">Explore faculties ↓</a>
+            <a className="button quiet" href="#build">Start building</a>
           </div>
-          <div className="release-note"><span>DART &amp; FLUTTER</span><p>Install <a href="https://pub.dev/packages/omnix_core">Core</a> for conversations and <a href="https://pub.dev/packages/omnix_storage">Storage</a> for local history.</p></div>
         </div>
-
-        <RuntimeDiagram />
+        <MindMap />
       </section>
 
-      <section className="signal-strip" aria-label="Omnix principles">
-        <div className="shell signals"><span>LOCAL-FIRST</span><i /><span>PROVIDER-NEUTRAL</span><i /><span>HEADLESS BY DESIGN</span><i /><span>OPEN SOURCE</span></div>
-      </section>
-
-      <section className="section shell quickstart-section">
-        <div className="quickstart-copy">
-          <h2>Run your first local model.</h2>
-          <p>Choose your API to preview the integration. Use a compatible model and the runtime listed in the setup guide.</p>
-          <Link className="button" href="/docs#getting-started">Read the quick start <span aria-hidden="true">&#8594;</span></Link>
-          <p><a href="https://github.com/omniecosystem/omnix/tree/main/examples">Browse runnable examples on GitHub ↗</a></p>
-        </div>
-        <ApiQuickstart />
-      </section>
-
-      <section className="section shell" id="architecture">
-        <div className="section-heading split-heading">
-          <div><span className="kicker">ARCHITECTURE</span><h2>Choose what your device can do.</h2></div>
-          <p>Choose the capabilities your application needs, with shared behavior implemented in Rust. Keep your own interface, consent flow and OS integration while Omnix coordinates local models, tools and tasks.</p>
-        </div>
-        <div className="architecture-flow">
-          <article><span>HOST</span><strong>Your app or service</strong><p>Interface, consent, permissions and OS integration.</p></article>
-          <div className="flow-arrow" aria-hidden="true">&#8594;</div>
-          <article className="active-layer"><span>MODULES</span><strong>Omnix</strong><p>Core runs the model. Storage saves records. Nexus connects agents. Your app chooses which modules to install.</p></article>
-          <div className="flow-arrow" aria-hidden="true">&#8594;</div>
-          <article><span>BACKENDS</span><strong>Proven native libraries</strong><p>Explicitly selected model runtimes, stores and protocols.</p></article>
-        </div>
-      </section>
-
-      <section className="section shell" id="modules">
-        <div className="section-heading">
-          <div><span className="kicker">COMPOSABLE CAPABILITIES</span><h2>Start with one module. Build your system.</h2></div>
-          <Link className="text-link" href="/docs#modules">Explore the modules <span aria-hidden="true">&#8594;</span></Link>
-        </div>
-        <div className="module-grid">
-          {modules.map((module) => (
-            <article className="module-card" key={module.title}>
-              <div className="module-top"><span className="module-index">{module.index}</span><span className={`status status-${module.state.toLowerCase()}`}>{module.state}</span></div>
-              <div><h3>{module.title}</h3><p>{module.description}</p></div>
+      <section className={styles.faculties} id="modules">
+        <div className="shell section">
+          <div className="section-heading split-heading">
+            <div><span className="kicker">FOUR FACULTIES</span><h2>What makes a mind?</h2></div>
+            <p>Imagine asking your device, “What did we decide last week?” Here’s how the modules could work together, from finding a note to scheduling a follow-up.</p>
+          </div>
+          {faculties.map(({ name, question, detail, implementation }) => (
+            <article key={name} id={name.toLowerCase()} className={styles.faculty}>
+              <div>
+                <span className="kicker">{name.toUpperCase()}</span>
+                <h3><Link href={`/faculties/${name.toLowerCase()}`}>{question} <span aria-hidden="true">→</span></Link></h3>
+              </div>
+              <p>{detail}</p>
+              <div className={styles.links}>
+                {implementation.map(title => {
+                  const entry = modules.find(item => item.title === title)!;
+                  const href = title === "Core" ? "/docs/core" : entry.source;
+                  return (
+                    <Link key={title} href={href} className={styles.module}>
+                      <ModuleIcon name={title} />
+                      <span>{entry.label} {href.startsWith("/") ? "→" : "↗"}<small>{entry.state}</small></span>
+                    </Link>
+                  );
+                })}
+              </div>
             </article>
           ))}
         </div>
       </section>
 
+      <section className="section shell" id="architecture">
+        <div className="section-heading split-heading">
+          <div><span className="kicker">ARCHITECTURE</span><h2>Built to evolve.</h2></div>
+          <p>A faculty describes what a person can do. A module gives developers an API. For example, the same conversation API can work with different runtimes when the model and platform support them.</p>
+        </div>
+        <div className="architecture-flow">
+          <article><span>FACULTY</span><strong>Cognition</strong><p>A person asks a question and sees a reply as it forms.</p></article>
+          <div className="flow-arrow" aria-hidden="true">→</div>
+          <article className="active-layer"><span>MODULE</span><strong>Local inference</strong><p>Load a model, start a conversation and stream the reply through one API.</p></article>
+          <div className="flow-arrow" aria-hidden="true">→</div>
+          <article><span>RUNTIME</span><strong>LiteRT-LM or llama.cpp</strong><p>Omnix checks the model format and selects a compatible runtime included in your build.</p></article>
+        </div>
+        <Link className={styles.more} href="/docs/core">Explore local inference →</Link>
+      </section>
+
+      <section className="section shell" id="build">
+        <div className="section-heading split-heading">
+          <div><span className="kicker">DEVELOPER GUIDES</span><h2>Build with Omnix.</h2></div>
+          <p>Start with one module. Your application owns the interface, the data and the decisions about access.</p>
+        </div>
+        <div className={styles.guides}>
+          {integrations.map(({ name, detail, href }) => (
+            <Link href={href} key={name}><h3>{name} <span aria-hidden="true">↗</span></h3><p>{detail}</p></Link>
+          ))}
+        </div>
+        <Link href="/docs#extensions" className={styles.more}>Set up your coding agent →</Link>
+      </section>
+
       <section className="section ecosystem-section">
         <div className="shell ecosystem-panel">
-          <div><span className="kicker">PART OF THE OMNI ECOSYSTEM</span><h2>Neutral infrastructure. A shared direction.</h2></div>
-          <p>OmniAsk uses Omnix for its local AI backend. Try the example application to explore capabilities before integrating them into your own product. You can use Omnix without OmniAsk, an account or a marketplace, or choose standalone Omnix Core for model execution.</p>
-          <div className="ecosystem-links"><a href="https://omniecosystem.xyz" target="_blank" rel="noopener noreferrer" title="Opens in a new tab">Visit the ecosystem</a><a href="https://omnies.omniecosystem.xyz" target="_blank" rel="noopener noreferrer" title="Opens in a new tab">Explore Omnies</a></div>
+          <div><span className="kicker">CONTRIBUTE</span><h2>Help build the Extended Mind.</h2></div>
+          <p>Bring a runtime to a new device, improve retrieval or add a language binding. Start with the module you use and a test that shows what should change.</p>
+          <div className="ecosystem-links">
+            <Link href="/docs#contribute">Explore the codebase →</Link>
+            <a href={`${repository}/blob/main/CONTRIBUTING.md`}>Contributor guide ↗</a>
+          </div>
         </div>
       </section>
     </>

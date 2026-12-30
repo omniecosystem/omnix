@@ -1,27 +1,30 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { ApiQuickstart } from "@/components/api-quickstart";
+import { modules, repository } from "@/modules";
 
 export const metadata: Metadata = {
-  title: "Documentation",
-  description: "Build an Extended Mind with independent Omnix modules.",
+  title: "Developer guide",
+  description: "Run a local model, stream a reply and save a conversation with Omnix Core and Storage.",
 };
 
-const install = `flutter pub add omnix_core
-# Optional local history
-flutter pub add omnix_storage`;
+const sections = [
+  ["getting-started", "First reply"],
+  ["status", "Platform support"],
+  ["storage", "Local storage"],
+  ["developer-path", "Native SDKs"],
+  ["architecture", "Architecture"],
+  ["modules", "Modules"],
+  ["extensions", "Coding agents"],
+  ["contribute", "Contribute"],
+  ["roadmap", "Other targets"],
+];
 
-const runtime = `Host app / service
-    → Omnix API (Rust, Dart, C or Kotlin)
-    → Selected Rust modules
-    → Native runtime / database / protocol`;
-
-const moduleRows = [
-  ["Core", "Model execution, streamed text, cancellation, embeddings", "SDK available"],
-  ["Storage", "SQLite records and Qdrant vectors", "SDK available"],
-  ["Agent", "Model/tool loop, skills and host callbacks", "Native preview"],
-  ["Workflow", "Durable steps, retry rules, results and recovery; host-owned triggers", "Native preview"],
-  ["Knowledge", "Profile-bound indexes, attributed retrieval", "Rust and Windows C SDKs"],
-  ["Nexus", "Public and paired A2A exchange; experimental Matter", "A2A SDK available"],
+const targets = [
+  ["Android", "ARM64, API 31+. Install the NDK and enable native library extraction.", "Installer available"],
+  ["iOS", "ARM64 device or simulator. Target iOS 13 or your Flutter minimum, whichever is higher. Check memory on a real device.", "Local file"],
+  ["macOS", "Apple silicon, macOS 14+. Give the app persistent read access to the model.", "Local file"],
+  ["Windows", "x64. Use Flutter or a Dart console app. GGUF requires the optional llama.cpp source build.", "Installer available"],
 ];
 
 export default function DocsPage() {
@@ -29,82 +32,103 @@ export default function DocsPage() {
     <div className="docs-layout shell">
       <aside className="docs-nav" aria-label="Documentation sections">
         <span>DOCUMENTATION</span>
-        <a href="#overview">Overview</a><a href="#getting-started">Getting started</a><a href="#developer-path">Source integration</a><a href="#architecture">Architecture</a><a href="#extensions">Developer extensions</a><a href="#modules">Modules</a><a href="#status">Release status</a><a href="#roadmap">Roadmap</a>
+        {sections.map(([id, label]) => <a key={id} href={`#${id}`}>{label}</a>)}
       </aside>
       <article className="docs-content">
         <header className="docs-hero" id="overview">
-          <p className="eyebrow"><span className="pulse" /> OMNIX SDKs</p>
+          <p className="eyebrow"><span className="pulse" /> DEVELOPER GUIDE</p>
           <h1>Build with Omnix.</h1>
-          <p>Omnix is an Extended Mind for a device. Its open-source Rust modules let applications interpret requests locally, use information a person chooses to share and act through tools that person authorizes.</p>
+          <p>Explore the SDKs or follow the first example to run a model locally.</p>
+          <div className="hero-actions">
+            <a className="button" href="#modules">Browse modules</a>
+            <Link className="button quiet" href="/docs/core">Local inference →</Link>
+          </div>
         </header>
 
         <section className="docs-section" id="getting-started">
-          <span className="kicker">01 / GETTING STARTED</span><h2>Install a Core SDK</h2>
-          <p>Both samples can fetch and verify the pinned LiteRT-LM CPU runtime during the build. For your first text turn, download the tested <a href="https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/blob/main/gemma-4-E2B-it.litertlm">Gemma 4 E2B CPU model</a> (2.59 GB).</p>
+          <span className="kicker">01 / CORE</span><h2>Stream your first reply</h2>
+          <p>In a Flutter project with Dart 3.12.2 or later, install <a href="https://pub.dev/packages/omnix_core">Omnix Core</a>. Check the <a href="#status">target requirements</a> before building.</p>
+          <pre><code>flutter pub add omnix_core</code></pre>
+          <p>The first build fetches verified CPU libraries for LiteRT-LM. Supply a compatible model separately, such as <a href="https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/blob/main/gemma-4-E2B-it.litertlm">Gemma 4 E2B</a> (2.59 GB). Once the file is on the device, chat works offline.</p>
+          <p>Use the Dart tab for Flutter. Copy the package import and <code>ask</code> function into your app. Pass an absolute model path and append each chunk to one reply.</p>
+          <ApiQuickstart />
+          <h3>Try it in a Windows terminal</h3>
+          <p>Save the complete Dart example as <code>bin/chat.dart</code> in a Dart project. Substitute your own model path.</p>
+          <pre><code>{String.raw`dart pub add omnix_core
+dart run bin/chat.dart "C:\models\gemma.litertlm"`}</code></pre>
+          <p>You should see a greeting. For follow-ups, load the model once and reuse the conversation. Call <code>cancelGeneration()</code> to stop an active reply. Close both handles when finished.</p>
+        </section>
+
+        <section className="docs-section" id="status">
+          <span className="kicker">02 / FLUTTER</span><h2>Choose a target</h2>
+          <p>All four targets support local CPU text chat, SQLite and optional Qdrant Edge. Each accepts a local model file. The optional model installer can also download and verify models on Android and Windows.</p>
+          <div className="module-table">
+            {targets.map(([name, requirements, model]) => (
+              <div key={name}><strong>{name}</strong><span>{requirements}</span><em>{model}</em></div>
+            ))}
+          </div>
+          <h3>Android packaging</h3>
+          <p>Set the minimum SDK to at least 31. Inside the existing <code>android</code> block in <code>android/app/build.gradle.kts</code>, add</p>
+          <pre><code>packaging.jniLibs.useLegacyPackaging = true</code></pre>
+        </section>
+
+        <section className="docs-section" id="storage">
+          <span className="kicker">03 / STORAGE</span><h2>Keep a conversation</h2>
+          <p>After a turn finishes, save the string from <code>await chat.exportHistory()</code> in a SQLite row keyed by thread ID. On restart, load the same model, start a fresh conversation and call <code>await chat.restoreHistory(snapshot)</code>.</p>
+          <pre><code>flutter pub add omnix_storage</code></pre>
+          <p>Use the <a href="https://pub.dev/packages/omnix_storage">Storage examples</a> for parameterized writes and vector search. SQLite is the default. Add Qdrant Edge only if you need similarity search. Your app supplies the vectors.</p>
+        </section>
+
+        <section className="docs-section" id="developer-path">
+          <span className="kicker">NATIVE SDKs</span><h2>Build directly in Rust or C</h2>
+          <p>For Rust, choose a runtime feature and supply its native libraries. Follow the <a href="https://crates.io/crates/omnix-core">Core crate guide</a> or add <a href="https://crates.io/crates/omnix-storage">Storage</a> independently.</p>
+          <pre><code>cargo add omnix-core --features litertlm</code></pre>
+          <h3>Versioned native examples</h3>
           <ul>
             <li><strong>Windows x64.</strong> Download the <a href="https://github.com/omniecosystem/omnix/releases/download/v0.1.0/omnix-core-0.1.0-windows-x64.zip">Core C SDK ZIP</a> and verify its <a href="https://github.com/omniecosystem/omnix/releases/download/v0.1.0/omnix-core-0.1.0-windows-x64.zip.sha256">SHA-256</a>. The ZIP includes a CMake sample that streams a text reply.</li>
             <li><strong>Android ARM64.</strong> Download the <a href="https://github.com/omniecosystem/omnix/releases/download/v0.1.0/omnix-kotlin-0.1.0-android-arm64.aar">Kotlin AAR</a> and verify its <a href="https://github.com/omniecosystem/omnix/releases/download/v0.1.0/omnix-kotlin-0.1.0-android-arm64.aar.sha256">SHA-256</a>. The <a href="https://github.com/omniecosystem/omnix/tree/main/examples/android-kotlin">Android example</a> shows how to load a model and stream a reply.</li>
           </ul>
           <p>Find toolchain requirements and build commands in the <a href="https://github.com/omniecosystem/omnix/blob/v0.1.0/tool/sdk/README.md">SDK installation guide</a>.</p>
-          <ApiQuickstart />
-          <p><a href="https://github.com/omniecosystem/omnix/tree/main/examples">Browse all examples in the repository</a>.</p>
-          <h3>Add the Flutter packages</h3>
-          <p>Add Core to your Flutter project and supply a compatible model. See the <a href="https://pub.dev/packages/omnix_core">Core guide</a> for platform requirements and a streaming example.</p>
-          <pre><code>{install}</code></pre>
-          <p>Core runtimes, Storage backends and Nexus protocols are explicitly selected. Rust modules can be consumed independently of their Flutter bindings.</p>
-          <pre><code>{runtime}</code></pre>
-        </section>
-
-        <section className="docs-section" id="developer-path">
-          <span className="kicker">SOURCE INTEGRATION</span><h2>Native control. Approachable APIs.</h2>
-          <p>Rust developers can add <code>omnix-core</code> or <code>omnix-storage</code> directly with Cargo.</p>
-          <p>Dart and Flutter apps import individual packages. Each package owns its native build hook. The app owns the interface, permissions and data paths.</p>
-          <p>Use Core for a first conversation. Add Storage to save messages between sessions.</p>
-          <div className="notice"><strong>The API promise</strong><p>Choose your capabilities, receive streaming events and control resource lifecycles through explicit APIs. Unsupported operations return clear errors. Pre-1.0 module APIs and storage formats can still evolve. Check the runtime and platform notes when planning your integration.</p></div>
         </section>
 
         <section className="docs-section" id="architecture">
-          <span className="kicker">02 / ARCHITECTURE</span><h2>Clear contracts, replaceable internals</h2>
-          <div className="docs-callout"><strong>Host application</strong><span>&#8594;</span><strong>Omnix API</strong><span>&#8594;</span><strong>Provider adapters</strong><span>&#8594;</span><strong>Model runtime</strong></div>
-          <p>Public Dart contracts are handwritten, so you can use them without working with generated bridge code. Rust-only applications have no Flutter dependency. Core runs models, Workflow manages durable tasks, and Nexus checks remote authority before dispatch.</p>
-        </section>
-
-        <section className="docs-section" id="extensions">
-          <span className="kicker">DEVELOPER GUIDE</span><h2>Give an agent tools</h2>
-          <p>Embed Omnix in your application, service or device. Supply capabilities through public tool definitions and host callbacks, select skill instructions and grant access explicitly. Rust owns the agent loop; your host owns OS integration, consent and the interface. You do not need to understand generated bridge code or internal orchestration.</p>
-          <p>The Agent source preview supports tools and skills. Your host decides which actions need approval. Skill instructions grant no permissions.</p>
-          <p>Build an end-user experience like OmniAsk, or embed Omnix in your own product. If your app accepts resources from Omnies or another catalog, validate their compatibility and request any required permissions in your host. Neither OmniAsk nor an Omnies account is required to embed Omnix.</p>
-          <div className="notice"><strong>Integration notes</strong><p>You can combine media input and tools when your chosen model and runtime support them. Rust handles validation, execution bounds and session state; your host supplies callbacks, storage configuration, permissions and OS services. Background execution is subject to the target operating system&apos;s limits.</p></div>
+          <span className="kicker">ARCHITECTURE</span><h2>Follow a request</h2>
+          <div className="docs-callout"><strong>Dart API</strong><span>→</span><strong>C ABI</strong><span>→</span><strong>Rust</strong><span>→</span><strong>Runtime</strong></div>
+          <p>Omnix reads the model header and routes the request to a compatible runtime included in your build. Rust applications call the implementation directly. Other languages can use the same C interface as Dart.</p>
         </section>
 
         <section className="docs-section" id="modules">
-          <span className="kicker">03 / MODULES</span><h2>Capability boundaries</h2>
-          <p>Select the capabilities your application needs. Each module can be used independently or combined in your application.</p>
+          <span className="kicker">MODULES</span><h2>Explore the source</h2>
           <div className="module-table">
-            {moduleRows.map(([name, responsibility, state]) => <div key={name}><strong>{name}</strong><span>{responsibility}</span><em>{state}</em></div>)}
+            {modules.map(({ title, label, description, state, source }) => (
+              <div key={title}><strong><a href={source}>{label} ↗</a></strong><span>{description}</span><em>{state}</em></div>
+            ))}
           </div>
+          <p><Link href="/nexus">Explore local and wide AI networks</Link> or try the <a href={`${repository}/tree/main/modules/nexus/rust/transport`}>two-peer walkthrough</a> with a scripted reply.</p>
+        </section>
+
+        <section className="docs-section" id="extensions">
+          <span className="kicker">CODING AGENTS</span><h2>Give your editor the SDK guides</h2>
+          <p>Core 0.4.1 and Storage 0.5.1 include integration skills. In a project that uses either package, run the command below and select the relevant skills.</p>
+          <pre><code>dart run skills@ get</code></pre>
+          <p>Or share the <a href={`${repository}/blob/main/modules/core/dart-api/skills/omnix-core-dart/SKILL.md`}>Core guide</a> or <a href={`${repository}/blob/main/modules/storage/dart-api/skills/omnix-storage-dart/SKILL.md`}>Storage guide</a> directly with your coding agent.</p>
+          <h3>Building an agent inside your app?</h3>
+          <p>The <a href={`${repository}/tree/main/modules/agent`}>Agent preview</a> runs a model and tools in a loop. Your app provides callbacks and asks for approval before sensitive actions.</p>
+        </section>
+
+        <section className="docs-section" id="contribute">
+          <span className="kicker">CONTRIBUTE</span><h2>Where to make a change</h2>
+          <ul>
+            <li><a href={`${repository}/tree/main/modules/core/dart-api/lib`}>Dart API</a> for the methods Flutter developers call.</li>
+            <li><a href={`${repository}/tree/main/modules/core/c-api`}>C interface</a> for native handles, ownership and bindings.</li>
+            <li><a href={`${repository}/tree/main/modules/core/rust/src/runtime`}>Rust runtime</a> for model selection and provider behavior.</li>
+          </ul>
+          <p>Read the <a href={`${repository}/blob/main/MODULE_STANDARD.md`}>module standard</a>, add a test for the behavior you changed and follow the <a href={`${repository}/blob/main/CONTRIBUTING.md`}>contribution guide</a>. Include your target and runtime in the pull request.</p>
         </section>
 
         <section className="docs-section" id="roadmap">
-          <span className="kicker">PLATFORM ROADMAP</span><h2>Beyond the current native integrations.</h2>
-          <p>Linux and browsers are future OmniAsk targets. Planned browser integrations include JavaScript or WebAssembly model runtimes, with LiteRT-LM and llama.cpp as candidate paths, plus browser-compatible storage and networking.</p>
-          <p>Apple Silicon macOS and ARM64 iOS have a LiteRT-LM CPU text profile for Flutter. Test memory use on a physical iPhone before shipping.</p>
-          <p>Nexus can run independently of Omnix Core. A2A handles the exchange of requests and results. The host configures endpoint exposure, identity and permissions. Paired agents can communicate across networks through Iroh. <a href="/nexus">Explore Nexus and AI networks</a>.</p>
-          <p>Run the <a href="https://github.com/omniecosystem/omnix/tree/main/modules/nexus/rust/transport">two-peer Iroh walkthrough</a> to see a streamed A2A reply across two peers. It uses two local peers and a scripted answer, so it needs no model download.</p>
-        </section>
-
-        <section className="docs-section" id="status">
-          <span className="kicker">04 / RELEASE STATUS</span><h2>Supported integrations</h2>
-          <p>The Windows C and Android Kotlin SDKs were tested with streamed Gemma 4 E2B text on CPU. Android qualification also verified a follow-up in the same conversation on an ARM64 device running Android 13. Other combinations depend on your model, runtime and device.</p>
-          <div className="module-table">
-            <div><strong>Android</strong><span>Use LiteRT-LM for local text conversations on supported ARM64 devices. OS permissions and background limits still apply.</span><em>Kotlin SDK</em></div>
-            <div><strong>Windows</strong><span>Try native examples for LiteRT-LM and llama.cpp text generation, persistence and retrieval. Model and accelerator compatibility varies.</span><em>Core C SDK</em></div>
-            <div><strong>CPU / GPU</strong><span>Select a backend where your runtime supports it. GPU availability and performance depend on your device. General NPU support is not yet available.</span><em>Device-dependent</em></div>
-            <div><strong>Other targets</strong><span>iOS, macOS, Linux, web and embedded integrations are not currently supported end to end. Follow the platform roadmap for future availability.</span><em>Future integrations</em></div>
-            <div><strong>Knowledge</strong><span><a href="https://github.com/omniecosystem/omnix/releases/tag/knowledge-v0.1.0">Install the Knowledge SDK</a> for local text indexing and retrieval with source attribution.</span><em>Rust and Windows x64 C</em></div>
-            <div><strong>Nexus</strong><span><a href="/nexus">Install the Rust A2A SDK</a> to host a public agent. Matter controller adapters remain in preview.</span><em>A2A SDK available</em></div>
-          </div>
-          <div className="notice"><strong>Plan your integration</strong><p>Find build prerequisites, runtime compatibility notes and tested configurations in the repository. <a href="https://github.com/omniecosystem/omnix/tree/main/doc" target="_blank" rel="noopener noreferrer" title="Opens in a new tab">Explore the technical documentation</a>.</p></div>
+          <span className="kicker">OTHER TARGETS</span><h2>Linux, web and embedded</h2>
+          <p>The published Dart packages do not yet provide a complete chat and storage setup on these targets. <a href={`${repository}/issues`}>Check open issues</a> or describe your target, architecture and runtime requirements.</p>
         </section>
       </article>
     </div>

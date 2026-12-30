@@ -7,6 +7,37 @@ import styles from "./api-quickstart.module.css";
 const repo = "https://github.com/omniecosystem/omnix";
 const examples = [
   {
+    label: "Dart",
+    file: "bin/chat.dart",
+    setup: "Use ask in Flutter. For a Windows console, pass the full model path to dart run bin/chat.dart.",
+    source: "https://pub.dev/packages/omnix_core",
+    code: `import 'dart:io';
+
+import 'package:omnix_core/omnix_core.dart';
+
+Future<void> main(List<String> args) async {
+  final path = File(args.single).absolute.path;
+  await for (final chunk in ask(path, 'Say hello.')) {
+    stdout.write(chunk);
+  }
+  stdout.writeln();
+}
+
+Stream<String> ask(String modelPath, String question) async* {
+  final model = await OmnixCore().loadModel(modelPath: modelPath);
+  try {
+    final chat = await model.startConversation();
+    try {
+      yield* chat.sendStream(question);
+    } finally {
+      await chat.close();
+    }
+  } finally {
+    await model.close();
+  }
+}`,
+  },
+  {
     label: "C / C++",
     file: "main.cpp",
     setup: "Windows x64 · Install the Core C SDK and link its MSVC import library.",
@@ -54,27 +85,6 @@ let mut conversation = model.start_conversation(ConversationOptions {
 })?;
 
 println!("{}", conversation.send("Say hello.")?);`,
-  },
-  {
-    label: "Dart",
-    file: "main.dart",
-    setup: "Run dart pub add omnix_core and supply a compatible local model file.",
-    source: `${repo}/tree/main/modules/core/dart-api`,
-    code: `import 'package:omnix_core/omnix_core.dart';
-
-Stream<String> ask(String modelPath, String question) async* {
-  final model = await OmnixCore().loadModel(modelPath: modelPath);
-  try {
-    final chat = await model.startConversation();
-    try {
-      yield* chat.sendStream(question);
-    } finally {
-      await chat.close();
-    }
-  } finally {
-    await model.close();
-  }
-}`,
   },
 ];
 

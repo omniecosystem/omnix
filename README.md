@@ -7,8 +7,9 @@ in everyday language, draw on information they choose and use tools they
 authorize. Start with a local conversation. Add capabilities as the work demands.
 
 Omnix is open source and built in Rust. Your application selects individual
-modules and owns the interface, permissions and external actions. OmniAsk
-uses Core for text generation and Storage for local history.
+modules and owns the interface, permissions and external actions. See the
+[Extended Mind design](doc/EXTENDED_MIND.md) for the relationship between
+human needs, modules and the technologies underneath them.
 
 [Developer docs](https://omnix.omniecosystem.xyz/docs) · [Examples](examples/) ·
 [Releases](https://github.com/omniecosystem/omnix/releases) ·
