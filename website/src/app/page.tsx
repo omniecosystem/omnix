@@ -17,7 +17,7 @@ export default function Home() {
         <div className="hero-copy-block">
           <p className="eyebrow"><span className="pulse" /> OMNIX · OPEN SOURCE</p>
           <h1>Extended<br /><span>Mind.</span></h1>
-          <p className="hero-copy">Build software that helps people think, remember and act. Omnix brings these capabilities together on a device, with connections to other agents when you choose.</p>
+          <p className="hero-copy">Give people a way to think, remember and act with AI on their own devices. Choose the capabilities your app needs.</p>
           <div className="hero-actions">
             <a className="button" href="#modules">Explore faculties ↓</a>
             <a className="button quiet" href="#build">Start building</a>
@@ -29,7 +29,7 @@ export default function Home() {
       <section className={styles.faculties} id="modules">
         <div className="shell section">
           <div className="section-heading split-heading">
-            <div><span className="kicker">FIVE FACULTIES</span><h2>What makes a mind?</h2></div>
+            <div><span className="kicker">FOUR FACULTIES</span><h2>What makes a mind?</h2></div>
             <p>Imagine asking your device, “What did we decide last week?” Here’s how the modules could work together, from finding a note to scheduling a follow-up.</p>
           </div>
           {faculties.map(({ name, question, detail, implementation }) => (
@@ -42,11 +42,11 @@ export default function Home() {
               <div className={styles.links}>
                 {implementation.map(title => {
                   const entry = modules.find(item => item.title === title)!;
-                  const href = title === "Core" ? "/docs/core" : title === "Nexus" ? "/nexus" : entry.source;
+                  const href = title === "Core" ? "/docs/core" : entry.source;
                   return (
                     <Link key={title} href={href} className={styles.module}>
                       <ModuleIcon name={title} />
-                      <span>{title} {href.startsWith("/") ? "→" : "↗"}<small>{entry.state}</small></span>
+                      <span>{entry.label} {href.startsWith("/") ? "→" : "↗"}<small>{entry.state}</small></span>
                     </Link>
                   );
                 })}
@@ -64,11 +64,11 @@ export default function Home() {
         <div className="architecture-flow">
           <article><span>FACULTY</span><strong>Cognition</strong><p>A person asks a question and sees a reply as it forms.</p></article>
           <div className="flow-arrow" aria-hidden="true">→</div>
-          <article className="active-layer"><span>MODULE</span><strong>Omnix Core</strong><p>The meta-runtime loads the model, manages the conversation and streams each chunk.</p></article>
+          <article className="active-layer"><span>MODULE</span><strong>Local inference</strong><p>Load a model, start a conversation and stream the reply through one API.</p></article>
           <div className="flow-arrow" aria-hidden="true">→</div>
-          <article><span>RUNTIME</span><strong>LiteRT-LM or llama.cpp</strong><p>Core checks the model format and selects a compatible runtime included in your build.</p></article>
+          <article><span>RUNTIME</span><strong>LiteRT-LM or llama.cpp</strong><p>Omnix checks the model format and selects a compatible runtime included in your build.</p></article>
         </div>
-        <Link className={styles.more} href="/docs/core">See how Core works →</Link>
+        <Link className={styles.more} href="/docs/core">Explore local inference →</Link>
       </section>
 
       <section className="section shell" id="build">

@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     template: "%s | Omnix",
   },
   description:
-    "Omnix is an open-source Extended Mind. Explore cognition, memory, knowledge, agency and connections between devices.",
+    "Omnix is an open-source Extended Mind. Explore cognition, memory, knowledge and agency.",
   metadataBase: new URL("https://omnix.omniecosystem.xyz"),
 };
 
@@ -36,7 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <Link href="/docs">Docs</Link>
               <Link href="/#architecture">Architecture</Link>
               <Link href="/#modules">Faculties</Link>
-              <Link href="/nexus">Nexus</Link>
+              <Link href="/nexus">Networks</Link>
               <Link href="/docs#contribute">Contribute</Link>
             </nav>
             <a className="header-cta" href="https://github.com/omniecosystem/omnix" target="_blank" rel="noopener noreferrer" title="Opens in a new tab">

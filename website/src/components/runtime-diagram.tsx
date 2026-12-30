@@ -3,14 +3,14 @@ import styles from "./runtime-diagram.module.css";
 const plate = "M-178 -6 L-12 -89 Q0 -95 12 -89 L178 -6 Q190 0 178 6 L12 89 Q0 95 -12 89 L-178 6 Q-190 0 -178 -6Z";
 const layers = [
   { id: "runtime", y: 344, label: "LiteRT-LM" },
-  { id: "core", y: 232, label: "Omnix Core" },
+  { id: "core", y: 232, label: "Omnix" },
   { id: "app", y: 120, label: "Your app" },
 ];
 
 export function RuntimeDiagram() {
   return (
     <figure className={styles.figure}>
-      <svg viewBox="0 0 540 480" role="img" aria-label="Your app calls Omnix Core, which runs a model locally using LiteRT-LM.">
+      <svg viewBox="0 0 540 480" role="img" aria-label="Your app calls Omnix, which runs a model locally using LiteRT-LM.">
         <defs>
           <linearGradient id="glass" x2="0.85" y2="1">
             <stop stopColor="#286070" stopOpacity=".75" />

@@ -14,12 +14,12 @@ to summarize it with a reference. Creating a follow-up task needs a tool and
 the appropriate approval. Asking a colleague's agent is a separate decision
 about what may leave the device. Installing a module grants no such approval.
 
-## Five faculties, six modules
+## Four faculties, six modules
 
-The crossed ellipses show a conceptual map. The center is cognition. Clockwise
-from upper left the surrounding regions are Memory, Knowledge, Nexus and
-Agency. The crossing lines suggest exchange. They imply no required data flow,
-dependency order or biological mechanism.
+The infinity symbol at the center represents the Extended Mind as a whole.
+Clockwise from the upper left, the four dotted regions represent Memory,
+Knowledge, Cognition and Agency. The diagram describes capabilities rather
+than dependency order or biological mechanisms.
 
 | Faculty | Purpose | Current implementation and limits |
 | --- | --- | --- |
@@ -27,7 +27,12 @@ dependency order or biological mechanism.
 | Memory | Carry experience across sessions | [Storage](../modules/storage/) persists records, snapshots and vectors. Retention, relevance, access and forgetting are host policies. |
 | Knowledge | Ground an answer in evidence | [Knowledge](../modules/knowledge/) indexes passages and retrieves sources using a matching embedding profile. Retrieval does not train the model. |
 | Agency | Execute approved actions and carry work forward | [Agent](../modules/agent/) orchestrates tools. [Workflow](../modules/workflow/) checkpoints steps and supports recovery, including jobs with no model. Both are previews. |
-| Nexus | Communicate beyond one device | [Nexus](../modules/nexus/) supports A2A exchanges. Matter control is experimental. The host decides who can connect. |
+
+Networking connects these faculties across devices when the user chooses.
+[Nexus](../modules/nexus/) provides A2A exchanges and experimental Matter
+control. Keep networking separate from the four faculties. On the website,
+use descriptive terms and reserve package identifiers for developer setup.
+
 
 ## Design rules
 
@@ -38,8 +43,8 @@ dependency order or biological mechanism.
   Edge solve complementary problems. Switching storage can require migration
   or rebuilding an index. Advertise only tested combinations.
 - Keep independent modules useful alone. Give a separate package a stable
-  responsibility, a consumer and testable behavior. A fifth logo region
-  does not impose a five-crate limit.
+  responsibility, a consumer and testable behavior. The number of faculties
+  does not constrain the number of crates.
 - Keep the Rust implementation accessible directly, expose low-level contracts
   through C and exercise them from Dart. Explain host responsibilities in
   each integration guide. Keep the main introduction language-neutral.

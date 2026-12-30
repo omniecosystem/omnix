@@ -38,10 +38,10 @@ export default function DocsPage() {
         <header className="docs-hero" id="overview">
           <p className="eyebrow"><span className="pulse" /> DEVELOPER GUIDE</p>
           <h1>Build with Omnix.</h1>
-          <p>Explore all six modules or follow the first example to run a model locally.</p>
+          <p>Explore the SDKs or follow the first example to run a model locally.</p>
           <div className="hero-actions">
             <a className="button" href="#modules">Browse modules</a>
-            <Link className="button quiet" href="/docs/core">Explore Core →</Link>
+            <Link className="button quiet" href="/docs/core">Local inference →</Link>
           </div>
         </header>
 
@@ -61,7 +61,7 @@ dart run bin/chat.dart "C:\models\gemma.litertlm"`}</code></pre>
 
         <section className="docs-section" id="status">
           <span className="kicker">02 / FLUTTER</span><h2>Choose a target</h2>
-          <p>All four targets support local CPU text chat, SQLite and optional Qdrant Edge. Each accepts a local model file. The optional Core installer can also download and verify models on Android and Windows.</p>
+          <p>All four targets support local CPU text chat, SQLite and optional Qdrant Edge. Each accepts a local model file. The optional model installer can also download and verify models on Android and Windows.</p>
           <div className="module-table">
             {targets.map(([name, requirements, model]) => (
               <div key={name}><strong>{name}</strong><span>{requirements}</span><em>{model}</em></div>
@@ -94,14 +94,14 @@ dart run bin/chat.dart "C:\models\gemma.litertlm"`}</code></pre>
         <section className="docs-section" id="architecture">
           <span className="kicker">ARCHITECTURE</span><h2>Follow a request</h2>
           <div className="docs-callout"><strong>Dart API</strong><span>→</span><strong>C ABI</strong><span>→</span><strong>Rust</strong><span>→</span><strong>Runtime</strong></div>
-          <p>Core reads the model header and routes the request to a compatible runtime included in your build. Rust applications call the implementation directly. Other languages can use the same C interface as Dart.</p>
+          <p>Omnix reads the model header and routes the request to a compatible runtime included in your build. Rust applications call the implementation directly. Other languages can use the same C interface as Dart.</p>
         </section>
 
         <section className="docs-section" id="modules">
           <span className="kicker">MODULES</span><h2>Explore the source</h2>
           <div className="module-table">
-            {modules.map(({ title, description, state, source }) => (
-              <div key={title}><strong><a href={source}>{title} ↗</a></strong><span>{description}</span><em>{state}</em></div>
+            {modules.map(({ title, label, description, state, source }) => (
+              <div key={title}><strong><a href={source}>{label} ↗</a></strong><span>{description}</span><em>{state}</em></div>
             ))}
           </div>
           <p><Link href="/nexus">Explore local and wide AI networks</Link> or try the <a href={`${repository}/tree/main/modules/nexus/rust/transport`}>two-peer walkthrough</a> with a scripted reply.</p>

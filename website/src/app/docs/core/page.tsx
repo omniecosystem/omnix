@@ -3,7 +3,7 @@ import { ApiQuickstart } from "@/components/api-quickstart";
 import { InstallCommand } from "@/components/install-command";
 import { RuntimeDiagram } from "@/components/runtime-diagram";
 
-export const metadata = { title: "Core · Local model execution" };
+export const metadata = { title: "Local inference" };
 
 export default function CorePage() {
   return (
@@ -11,8 +11,8 @@ export default function CorePage() {
       <section className="hero shell">
         <div className="hero-copy-block">
           <Link href="/#cognition" className="eyebrow">← COGNITION</Link>
-          <h1>Omnix <span>Core.</span></h1>
-          <p className="hero-copy">Omnix is the Extended Mind. Core is its meta-runtime. Your app loads a model, starts a conversation and streams the reply. Core routes the work to a compatible runtime.</p>
+          <h1>Local <span>inference.</span></h1>
+          <p className="hero-copy">Load a model, start a conversation and stream the reply. Omnix selects a compatible runtime from those bundled with your app.</p>
           <div className="hero-actions">
             <a className="button" href="#example">Try the API ↓</a>
             <Link className="button quiet" href="/docs#status">Platform support</Link>
