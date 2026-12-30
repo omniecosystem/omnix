@@ -33,3 +33,4 @@
   .faculty { grid-template-columns: 1fr; gap: 18px; }
   .links { grid-column: 1; display: flex; flex-wrap: wrap; }
 }
+.faculty h3 span, .faculty h3 a:hover { color: var(--cyan); }

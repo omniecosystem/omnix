@@ -36,7 +36,7 @@ export default function Home() {
             <article key={name} id={name.toLowerCase()} className={styles.faculty}>
               <div>
                 <span className="kicker">{name.toUpperCase()}</span>
-                <h3>{question}</h3>
+                <h3><Link href={`/faculties/${name.toLowerCase()}`}>{question} <span aria-hidden="true">→</span></Link></h3>
               </div>
               <p>{detail}</p>
               <div className={styles.links}>

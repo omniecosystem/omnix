@@ -1,4 +1,4 @@
-.map { width: min(100%, 565px); justify-self: center; }
+.map { position: relative; width: min(100%, 565px); justify-self: center; }
 .map svg { display: block; width: 100%; }
 .map text {
   fill: #d9f9fc;
@@ -22,3 +22,42 @@
   .trail { animation: none; stroke-dasharray: none; }
 }
 @media (max-width: 620px) { .map text { font-size: 23px; } }
+
+.explain {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: 26%;
+  height: 18%;
+  min-height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: help;
+}
+.explain:hover { background: #00ffff0a; }
+.definition {
+  margin: auto;
+  width: min(440px, 92vw);
+  padding: 32px;
+  color: var(--white);
+  background: var(--bg-deep);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  line-height: 1.65;
+}
+.definition::backdrop { background: #020a10b3; }
+.definition h2 { padding-right: 24px; line-height: 1.2; }
+.definition p { margin-top: 16px; color: #bfd0da; }
+.definition button {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  width: 44px;
+  height: 44px;
+  font-size: 25px;
+  color: var(--cyan);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}

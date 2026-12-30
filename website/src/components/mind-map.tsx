@@ -44,6 +44,19 @@ export function MindMap() {
           <path d={loopPath} pathLength="100" strokeDasharray="24 76" className={styles.trail} />
         </g>
       </svg>
+      <button
+        type="button"
+        className={styles.explain}
+        popoverTarget="extended-mind"
+        aria-label="What is an Extended Mind?"
+        title="What is an Extended Mind?"
+      />
+      <div id="extended-mind" popover="auto" className={styles.definition}>
+        <button type="button" popoverTarget="extended-mind" popoverTargetAction="hide" aria-label="Close definition">×</button>
+        <h2>What is an Extended Mind?</h2>
+        <p>An Extended Mind is software that helps you remember, reason and act through your device. You choose what it can draw on and which actions it may take.</p>
+        <p>For example, it could find a decision in your notes, explain it and ask before adding a reminder to your calendar.</p>
+      </div>
     </figure>
   );
 }
