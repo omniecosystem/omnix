@@ -1,41 +1,30 @@
-# Standalone Storage example
+# Flutter persistence demo
 
-A minimal cyan/dark Flutter host importing only `omnix_storage`. Its demo
-writes a version-1 conversation snapshot into its own temporary SQLite database,
-closes it, reopens it and verifies recovery. It then removes only its own
-temporary directory. No consumer database or account is used.
+The **Run local demo** button writes a conversation snapshot to a temporary
+SQLite file, closes it and verifies that the messages survive reopening.
+The separate vector test exercises Qdrant Edge with synthetic vectors.
+Each test cleans up its own temporary data.
 
-The example selects SQLite with the snapshot adapter and Qdrant. Consumers can select either engine alone. After the [contributor setup](../README.md#contributor-setup), run from this directory:
+## Run from source
 
-```powershell
-flutter pub get
-flutter run -d windows
-```
+This Windows and Android example uses the local package through a path
+dependency. Follow the [contributor setup](https://github.com/omniecosystem/omnix/tree/main/modules/storage#dart-contributor-setup)
+for native inputs. For a new app using the published package, follow the
+[package quickstart](https://pub.dev/packages/omnix_storage) instead.
 
-On Android, use an ARM64 device running Android 12 (API 31) or later.
+From this directory, run `flutter pub get`. For Windows x64, run
+`flutter run -d windows` and select **Run local demo**. The Android runner
+targets ARM64 on Android 12 or later and uses the application ID
+`xyz.omniecosystem.omnix_storage_example`. Use a dedicated test device.
 
-Click **Run local demo**. The build hook bundles both selected native libraries.
-
-Packaged Windows regression:
+## Verify persistence on Windows
 
 ```powershell
 flutter drive --driver=test_driver/integration_test.dart --target=integration_test/native_demo_test.dart -d windows
 flutter drive --driver=test_driver/integration_test.dart --target=integration_test/vector_native_test.dart -d windows
 ```
 
-The vector test runs the same example UI with a Qdrant callback. It inserts
-synthetic vectors, closes/reopens the shard, checks public filtering before
-top-k and source metadata, then deletes and reopens again to verify durability.
-It requires no embedding model, network account, or manual DLL path. It removes
-only its own temporary shard. The ordinary demo button still runs SQLite.
-
-The packaged tests exercise Windows persistence and recovery; they do not
-establish mobile or clean-machine compatibility. Use the pinned Rust toolchain
-and install the compilation targets required by the host platform before
-running native tests.
-
-`flutter test` checks progress, retries and disposal with an injected callback,
-not the native database. Browsers are unsupported; Android runtime qualification
-for this extracted package remains pending. Its independent Android application
-ID is `xyz.omniecosystem.omnix_storage_example`. Physical-device deployment needs
-explicit approval and must not replace a consumer app.
+The vector test checks that a visibility filter applies before ranking,
+metadata survives reopening and deleted points stay deleted. Run
+`flutter test` for widget tests with injected callbacks. Those tests
+exercise progress, retries and disposal without loading native libraries.
