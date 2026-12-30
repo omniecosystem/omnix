@@ -1,21 +1,65 @@
-# Omnix Storage
+# Omnix Storage for Dart and Flutter
 
-Store application data in SQLite from Dart or Flutter. Your app chooses the database path, owns the schema and decides when to migrate it. No model or inference runtime is required.
+Save structured data in SQLite and search vectors locally with Qdrant Edge.
+Use either engine on its own or bundle both. Your app controls where data
+lives and when to migrate it. Storage runs without a model or server.
 
-## Start with SQLite
+## Get started
 
-In a Dart 3.12.2+ project, add the published package with
-`dart pub add omnix_storage`. For Flutter, use `flutter pub add omnix_storage`.
+With Dart 3.12.2 or later, run `flutter pub add omnix_storage` in a Flutter
+app or `dart pub add omnix_storage` in a Dart project.
 
-The 0.5.0 candidate uses Dart FFI. On the first build the hook acquires
-the selected native libraries, verifies their SHA-256 digests and caches
-them. The application bundles the libraries and can run offline. Applications
-using a published package need no Rust installation. The release matrix
-targets Windows x64, Android ARM64 (API 31+), Apple Silicon macOS and ARM64
-iOS devices and simulators. No browser backend is included.
+SQLite is included by default. On the first build, the package downloads,
+verifies and caches the prebuilt libraries for your target. You can run the
+app offline without installing Rust or managing library paths.
 
-SQLite is the default. Select both engines in your application's pubspec
-when you need vector search too.
+| Target | Architecture | SQLite | Qdrant Edge |
+| --- | --- | --- | --- |
+| Android 12+ (API 31+) | ARM64 | Default | Optional |
+| iOS | ARM64 device or simulator | Default | Optional |
+| macOS | Apple silicon | Default | Optional |
+| Windows | x64 | Default | Optional |
+
+These are native targets. There is no browser backend.
+
+## Save and read a note
+
+Pass `saveNote` the absolute path of a database file in a writable app
+directory. It creates the table if needed, saves one note and returns the
+number of notes. Calling it twice on a new database returns 1, then 2.
+
+```dart
+import 'package:omnix_storage/omnix_storage.dart';
+
+Future<int> saveNote(String databasePath, String text) async {
+  final db = OmnixSqliteDatabase(path: databasePath);
+  try {
+    await db.batch([
+      const OmnixSqliteStatement(
+        'CREATE TABLE IF NOT EXISTS notes(body TEXT NOT NULL)',
+      ),
+      OmnixSqliteStatement(
+        'INSERT INTO notes (body) VALUES (?)',
+        parameters: [text],
+      ),
+    ]);
+    final result = await db.query('SELECT count(*) FROM notes');
+    return result.rows.single.single as int;
+  } finally {
+    await db.close();
+  }
+}
+```
+
+A batch commits together or rolls back on failure. Keep SQL in application
+code and bind user input as parameters. For frequent writes, reuse one
+connection and close it when the owner shuts down. SQLite files are
+unencrypted. Back up the database before changing its schema.
+
+## Add vector search
+
+To keep SQLite and add Qdrant Edge, put this in the app's `pubspec.yaml`
+and rebuild. For vector search alone, use `engines: [qdrant]`.
 
 ```yaml
 hooks:
@@ -24,95 +68,63 @@ hooks:
       engines: [sqlite, qdrant]
 ```
 
-To build offline, add `native_dir` pointing to the extracted release assets
-and `offline: true` alongside `engines`. A missing or damaged library fails
-the build. Source checkouts need the contributor setup below.
+Use a separate directory for each vector profile. This example stores one
+point and finds its nearest match using sample numbers. In an app, supply
+vectors from the same embedding model and preprocessing pipeline.
 
-## Save an answer
-
-Pass a writable database path inside your app's data directory. The example binds text as a parameter and returns the number of saved answers.
-
-~~~dart
+```dart
 import 'package:omnix_storage/omnix_storage.dart';
 
-Future<int> saveAnswer(String databasePath, String answer) async {
-  final db = OmnixSqliteDatabase(path: databasePath);
+Future<BigInt> findNote(String directory) async {
+  final store = OmnixVectorStore(
+    path: directory,
+    profile: OmnixVectorProfile(id: 'notes-demo-v1', dimension: 3),
+  );
   try {
-    await db.batch([
-      const OmnixSqliteStatement(
-        'CREATE TABLE IF NOT EXISTS answers(body TEXT NOT NULL)',
-      ),
-      OmnixSqliteStatement(
-        'INSERT INTO answers (body) VALUES (?)',
-        parameters: [answer],
-      ),
-    ]);
-    final result = await db.query('SELECT count(*) FROM answers');
-    return result.rows.single.single as int;
+    await store.upsert(id: BigInt.one, embedding: [0.8, 0.6, 0]);
+    final hits = await store.searchSimilar(
+      queryEmbedding: [1, 0, 0],
+      topK: 1,
+    );
+    return hits.single.id;
   } finally {
-    await db.close();
+    await store.close();
   }
 }
-~~~
+```
 
-For a busy app, reuse one connection and close it when the owner shuts down. Keep SQL under application control. Bind user and model text as parameters. Handle storage errors before showing a successful save.
-
-This example uses an unencrypted database. Browser storage is outside its scope.
-
-## Choosing an engine
-
-Use `engines: [sqlite]` for relational data such as conversations. Use `engines: [qdrant]` for Qdrant Edge vector persistence, or `engines: [sqlite, qdrant]` for both. The host supplies vectors. Storage needs no embedding model. Knowledge handles indexing, retrieval policy and source attribution when you need those capabilities.
-
-## Migrating from 0.4
-
-Existing application databases stay in their current locations. Back up
-your data before upgrading. Remove the old `bridge` build option. Apps
-that depended on the Android Gradle subproject or Java callbacks should
-keep their previous version until they have integrated the separate native
-Android SDK. This package supplies the Dart API only.
+Use a fresh directory for the example. It returns point ID 1. Reopening a
+store requires the same profile ID and dimension. Call `await store.flush()`
+to persist changes while keeping the store open. Closing also flushes.
 
 ## Optional SQLite adapters
 
-The SQLite library includes both adapters. Existing adapter selections
-remain valid. Omitting an adapter does not shrink the SQLite binary.
+Both adapters ship with SQLite. Existing `adapters` settings remain valid.
 
-~~~yaml
-hooks:
-  user_defines:
-    omnix_storage:
-      engines: [sqlite]
-      adapters: [graph, snapshots]
-~~~
+- **Graph**. Import `package:omnix_storage/graph.dart` and create
+  `OmnixGraph(db, namespace: 'notes')` on your existing connection to project
+  relationships and query neighborhoods. Your app still owns the connection.
+- **Conversation snapshots**. Import `package:omnix_storage/snapshots.dart`
+  and give `OmnixConversationSnapshotStore` its own database file. Use the
+  regular SQLite API for tables in your app's existing schema.
 
-- Import `package:omnix_storage/graph.dart` alongside the main library for graph
-  operations on the same serialized connection. Create an `OmnixGraph(db, namespace: 'notes')`
-  and use `project`, `neighborhood` and `deleteSource`. The caller owns the database.
-  Call `graph.index('profile-v1')` to track pending and stale vector receipts.
-  Acknowledge a point only after its external vector write succeeds.
-- Import `package:omnix_storage/snapshots.dart` to use the versioned conversation
-  snapshot format. Give it a dedicated file separate from your app database.
+## Upgrading from 0.4
 
-Workflow checkpoints belong to Omnix Workflow. Neither SQLite adapter requires a model.
+Keep your existing database paths and remove the old `bridge` hook option.
+If you use Android Java callbacks or the former Gradle subproject, integrate
+the [separate Android adapter](https://github.com/omniecosystem/omnix/tree/main/modules/storage/android)
+before upgrading. Dart-only apps need no Android adapter.
 
+## Further reading
 
-## Contributor setup
+- [Flutter persistence demo](https://github.com/omniecosystem/omnix/tree/main/modules/storage/dart-api/example)
+- [Storage APIs, backup and migration](https://github.com/omniecosystem/omnix/tree/main/modules/storage)
+- [Integration skill for coding agents](https://github.com/omniecosystem/omnix/blob/main/modules/storage/dart-api/skills/omnix-storage-dart/SKILL.md).
+  For versions that include the skill, run `dart run skills@ get` in the
+  consuming project or give your agent the linked guide directly.
 
-From the Omnix repository root, build the native inputs once with Rust
-1.98.1 and the host compiler. Use a fresh directory outside the repository.
-For Windows x64, run these commands in PowerShell.
+For offline builds, set `native_dir` to the directory containing the matching
+release assets and set `offline: true` alongside `engines`. Missing or
+damaged libraries fail the build.
 
-```powershell
-$inputs = Join-Path $env:TEMP ([guid]::NewGuid().ToString())
-python tool/sdk/dart/storage_ffi.py windows-x64 $inputs --engine sqlite
-python tool/sdk/dart/storage_ffi.py windows-x64 $inputs --engine qdrant
-python tool/sdk/dart/storage_ffi.py local $inputs
-Set-Location modules/storage/dart-api
-dart pub get
-$env:OMNIX_STORAGE_TEST_VECTOR = "1"
-dart test
-```
-
-Repeat the native build after Rust or ABI changes. The local setup writes
-only to `.dart_tool/omnix`. Generate bindings after changing the public
-headers with `dart tool/ffigen.dart` and libclang. Never publish directly
-from this checkout. Release staging supplies the reviewed asset manifest.
+Building from a repository checkout? Follow the [contributor setup](https://github.com/omniecosystem/omnix/tree/main/modules/storage#dart-contributor-setup) for local native inputs.

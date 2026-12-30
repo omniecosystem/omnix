@@ -9,7 +9,7 @@ the schema and migrations. Choose the layer that fits your project.
 | C | [Preview contract](c-api/README.md) and [example](c-api/examples/sqlite.c) | [Relational](c-api/src/sqlite.rs) and [snapshots](c-api/src/snapshots.rs) |
 | Dart | [Package](dart-api/README.md) | [Async database](dart-api/lib/src/sqlite_database.dart) and [transport](dart-api/lib/src/sqlite_transport.dart) |
 
-The 0.5.0 Dart candidate uses the C API for SQLite and Qdrant Edge.
+The Dart package uses the C API for SQLite and Qdrant Edge.
 The [build hook](dart-api/hook/build.dart) bundles the selected engines.
 [Workers](dart-api/lib/src/storage_worker.dart) serialize calls and keep
 native handles off the UI isolate. Regenerate the bindings from the
@@ -109,7 +109,7 @@ listing and deletion. It accepts version-1 JSON envelopes containing
 `id` and RFC3339 `updatedAt` timestamp.
 
 ```dart
-import 'package:omnix_storage/omnix_storage.dart';
+import 'package:omnix_storage/snapshots.dart';
 
 Future<String?> saveAndRead(
   String privateAbsoluteDatabasePath,
@@ -150,13 +150,6 @@ Use Core for embedding execution and Knowledge for document-level indexing and
 attributed retrieval. Flush accepted vector changes before relying on their
 durability; closing the Dart vector store also flushes the shard.
 
-## Migrating to Storage 0.3.0
-
-Dart SQLite clients can keep their existing database paths, SQL and engine
-settings. Android hosts calling `NativeSqlite.request` directly must
-[register the Java helper](dart-api/README.md#android-java-and-kotlin-callbacks).
-Applications using only the Dart API can omit it.
-
 ## Migrating to Storage 0.2.0
 
 Select the Rust feature snapshots for ConversationStore and graph for graph operations. Both include sqlite. Applications using rusqlite keep both adapters. The SQL wire format and on-disk schemas are unchanged.
@@ -165,6 +158,28 @@ For workflow checkpoints, enable sqlite on [Omnix Workflow](../workflow/) and re
 
 ## Build and test
 
-See the [Dart contributor setup](dart-api/README.md#contributor-setup)
+See the [Dart contributor setup](#dart-contributor-setup)
 and the [C ABI guide](c-api/README.md). Test release packages using the
 [distribution guide](../../doc/SDK_DISTRIBUTION.md).
+
+## Dart contributor setup
+
+From the Omnix repository root, build the native inputs once with Rust
+1.98.1 and the host compiler. Use a fresh directory outside the repository.
+For Windows x64, run these commands in PowerShell.
+
+```powershell
+$inputs = Join-Path $env:TEMP ([guid]::NewGuid().ToString())
+python tool/sdk/dart/storage_ffi.py windows-x64 $inputs --engine sqlite
+python tool/sdk/dart/storage_ffi.py windows-x64 $inputs --engine qdrant
+python tool/sdk/dart/storage_ffi.py local $inputs
+Set-Location modules/storage/dart-api
+dart pub get
+$env:OMNIX_STORAGE_TEST_VECTOR = "1"
+dart test
+```
+
+Repeat the native build after Rust or ABI changes. The local setup writes
+only to `.dart_tool/omnix`. Generate bindings after changing the public
+headers with `dart tool/ffigen.dart` and libclang. Never publish directly
+from this checkout. Release staging supplies the reviewed asset manifest.
