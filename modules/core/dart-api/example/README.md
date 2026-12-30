@@ -1,31 +1,17 @@
-# Standalone Core example
+# Flutter conversation demo
 
-## GGUF / llama.cpp
+Stream a reply, stop a turn and check whether the conversation still
+remembers a detail from an earlier turn. See [native_demo.dart](lib/native_demo.dart).
 
-This isolated example selects `runtimes: [litertlm, llamacpp]` in Native Assets.
-The native source build needs CMake and C++ compiler tools. Rust C-API bindings
-are checked in; only maintainers regenerating them need libclang.
-No model download is built into this example.
+For a new app, start with the [package quickstart](../README.md). This
+repository example tests extra runtime configurations and includes Windows
+and Android runners. Its build requirements differ from the default package.
 
-```powershell
-flutter pub get
-$env:OMNIX_CORE_TEST_MODEL = Join-Path $env:LOCALAPPDATA 'Omnix/test-models/smollm2-360m-instruct-q8_0.gguf'
-Remove-Item Env:OMNIX_CORE_TEST_LIBRARY -ErrorAction SilentlyContinue
-flutter run -d windows
-```
+## Run the Windows demo
 
-Use your trusted local GGUF path if the documented test artifact is not present.
-Click **Run local demo** to stream a reply, stop a turn and check follow-up recall.
-The packaged integration-test command below exercises the same path. To test
-LiteRT-LM instead, supply only the model variable as below; routing
-checks the model header, not the filename. Changing a runtime setting may trigger
-a full native rebuild. Models are external artifacts, not embedded in the app.
-
-A minimal cyan/dark Flutter host importing only `omnix_core`. It loads an
-explicitly trusted local model, sends two text turns and closes
-the conversation. Windows runtimes are built/bundled automatically; models are not.
-
-From this directory, with Flutter, Rust 1.93.1 and Windows compiler tools:
+The Windows runner includes both LiteRT-LM and llama.cpp. Install Flutter,
+Rust 1.93.1, CMake and the Visual Studio C++ desktop tools. From this directory,
+point the demo at a trusted LiteRT-LM or GGUF model already on disk.
 
 ```powershell
 flutter pub get
@@ -34,19 +20,21 @@ $env:OMNIX_CORE_TEST_MODEL = "C:\models\gemma-4-E2B-it.litertlm"
 flutter run -d windows
 ```
 
-Click **Run local demo**. LiteRT-LM uses its checksum-verified build-time bundle.
-An optional trusted DLL override is available for advanced testing;
-loading an arbitrary DLL is unsafe. Core currently supports Windows CPU/text
-only, not Android or multimodal inference. The demo streams text, stops a turn
-and verifies follow-up memory. See the [module README](https://github.com/omniecosystem/omnix/tree/main/modules/core).
+Select **Run local demo**. To try llama.cpp, set `OMNIX_CORE_TEST_MODEL` to
+a compatible GGUF file and run again. Core selects the runtime from the
+model header.
 
-Packaged Windows regression (with the same trusted artifact variables):
+To check the packaged app, keep the variable set and run
 
 ```powershell
 flutter drive --driver=test_driver/integration_test.dart --target=integration_test/native_demo_test.dart -d windows
 ```
 
-`flutter test` checks progress, retries and disposal with an injected callback;
-it does not load a model. The isolated Android application ID is
-`xyz.omniecosystem.omnix_core_example`. Do not install over a consumer app or
-use its data as a test harness.
+Run `flutter test` for widget tests without a model.
+
+## Android test configuration
+
+The Android runner uses `xyz.omniecosystem.omnix_core_example`. Its
+[build configuration](pubspec.yaml) enables the embedding engine and
+expects a local LiteRT-LM archive. The PowerShell variables above apply
+to the Windows demo. Use the package quickstart for standard Android chat.
