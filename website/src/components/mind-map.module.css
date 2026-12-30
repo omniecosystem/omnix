@@ -1,0 +1,30 @@
+.map { width: min(100%, 565px); justify-self: center; }
+.map svg { display: block; width: 100%; }
+.map text {
+  fill: #d9f9fc;
+  font: 500 20px var(--font-geist-mono), monospace;
+}
+.region { fill: #00ffff06; transition: fill .2s; }
+.map a:hover .region, .map a:focus-visible .region { fill: #00ffff26; }
+.map a:hover text, .map a:focus-visible text { fill: var(--cyan); }
+.map a:focus-visible { outline: none; }
+.map a:focus-visible .region { stroke: white; stroke-width: 5; }
+.rings { stroke: #47e7ef; stroke-width: 1.6; }
+.loop { fill: none; stroke: var(--cyan); stroke-width: 4; }
+.light, .loop { filter: drop-shadow(0 0 7px #00ffffaa); }
+.travel { opacity: 0; stroke: white; stroke-width: 2; stroke-dasharray: 5 100; }
+@media (prefers-reduced-motion: no-preference) {
+  .rings ellipse { stroke-dasharray: 1; animation: draw 1.35s ease-out both; }
+  .loop { animation: appear .5s ease-out both; }
+  .travel { animation: signal 1.2s 1s ease-out both; }
+  .map a:hover .light { animation: ignite .45s ease-out; }
+}
+@keyframes ignite { 50% { stroke-width: 10; } }
+@keyframes draw { from { stroke-dashoffset: 1; } }
+@keyframes appear { from { opacity: 0; } }
+@keyframes signal {
+  from { stroke-dashoffset: 5; opacity: 0; }
+  30%, 75% { opacity: 1; }
+  to { stroke-dashoffset: -100; opacity: 0; }
+}
+@media (max-width: 620px) { .map text { font-size: 23px; } }

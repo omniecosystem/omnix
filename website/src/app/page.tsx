@@ -1,83 +1,96 @@
-import { ModuleIcon } from "@/components/module-icon";
 import Link from "next/link";
-import { InstallCommand } from "@/components/install-command";
-import { ApiQuickstart } from "@/components/api-quickstart";
-import { RuntimeDiagram } from "@/components/runtime-diagram";
-import { modules, repository } from "@/modules";
+import { MindMap } from "@/components/mind-map";
+import { ModuleIcon } from "@/components/module-icon";
+import { faculties, modules, repository } from "@/modules";
+import styles from "./page.module.css";
+
+const integrations = [
+  { name: "Rust", detail: "Call the implementation directly and select runtime features with Cargo.", href: "/docs#developer-path" },
+  { name: "C / C++", detail: "Embed the native library or build bindings for another language.", href: `${repository}/tree/main/modules/core/c-api` },
+  { name: "Dart / Flutter", detail: "Use prebuilt libraries for Android, iOS, macOS and Windows.", href: "/docs#getting-started" },
+];
 
 export default function Home() {
   return (
     <>
       <section className="hero shell">
         <div className="hero-copy-block">
-          <p className="eyebrow"><span className="pulse" /> OPEN SOURCE · APACHE 2.0</p>
-          <h1>Local AI.<br /><span>One API.</span></h1>
-          <p className="hero-copy">Stream replies from a model running on the device. Use the same Flutter code on Android, iOS, macOS and Windows.</p>
+          <p className="eyebrow"><span className="pulse" /> OMNIX · OPEN SOURCE</p>
+          <h1>Extended<br /><span>Mind.</span></h1>
+          <p className="hero-copy">Build software that helps people think, remember and act. Omnix brings these capabilities together on a device, with connections to other agents when you choose.</p>
           <div className="hero-actions">
-            <Link className="button" href="/docs#getting-started">Start building <span aria-hidden="true">&#8594;</span></Link>
-            <Link className="button quiet" href="#modules">Explore modules</Link>
+            <a className="button" href="#modules">Explore faculties ↓</a>
+            <a className="button quiet" href="#build">Start building</a>
           </div>
-          <InstallCommand />
         </div>
-
-        <RuntimeDiagram />
+        <MindMap />
       </section>
 
-      <section className="signal-strip" aria-label="Developer resources">
-        <div className="shell signals">
-          <a href="https://pub.dev/packages/omnix_core">Flutter SDK ↗</a>
-          <a href="https://crates.io/crates/omnix-core">Rust crate ↗</a>
-          <a href={`${repository}/tree/main/modules/core/c-api`}>C API ↗</a>
-          <Link href="/docs#extensions">Agent skills →</Link>
-        </div>
-      </section>
-
-      <section className="section shell quickstart-section">
-        <div className="quickstart-copy">
-          <h2>Run your first local model.</h2>
-          <p>Start with a local model file and stream a reply. The default Flutter build fetches the native runtime for you.</p>
-          <Link className="button" href="/docs#getting-started">Read the quick start <span aria-hidden="true">&#8594;</span></Link>
-          <p><a href="https://github.com/omniecosystem/omnix/tree/main/examples">Browse runnable examples on GitHub ↗</a></p>
-        </div>
-        <ApiQuickstart />
-      </section>
-
-      <section className="section shell" id="architecture">
-        <div className="section-heading split-heading">
-          <div><span className="kicker">ARCHITECTURE</span><h2>From app to runtime.</h2></div>
-          <p>Your app decides what to send. Core checks the model file and routes the request to a compatible runtime in your build.</p>
-        </div>
-        <div className="architecture-flow">
-          <article><span>HOST</span><strong>Your app or service</strong><p>Interface, consent, permissions and OS integration.</p></article>
-          <div className="flow-arrow" aria-hidden="true">&#8594;</div>
-          <article className="active-layer"><span>MODULES</span><strong>Omnix</strong><p>Core runs the model. Storage saves records. Nexus connects agents. Your app chooses which modules to install.</p></article>
-          <div className="flow-arrow" aria-hidden="true">&#8594;</div>
-          <article><span>BACKENDS</span><strong>Native libraries</strong><p>LiteRT-LM for text generation, SQLite for records or Qdrant Edge for vectors.</p></article>
-        </div>
-      </section>
-
-      <section className="section shell" id="modules">
-        <div className="section-heading">
-          <div><span className="kicker">MODULES</span><h2>Choose what you need.</h2></div>
-          <Link className="text-link" href="/docs#modules">Module guide <span aria-hidden="true">&#8594;</span></Link>
-        </div>
-        <div className="module-grid">
-          {modules.map((module) => (
-            <a className="module-card" href={module.source} key={module.title}>
-              <div className="module-top"><ModuleIcon name={module.title} /><span className={`status status-${module.state === "Preview" ? "preview" : "sdk"}`}>{module.state}</span></div>
-              <div><h3>{module.title} <span aria-hidden="true">↗</span></h3><p>{module.description}</p></div>
-            </a>
+      <section className={styles.faculties} id="modules">
+        <div className="shell section">
+          <div className="section-heading split-heading">
+            <div><span className="kicker">FIVE FACULTIES</span><h2>What makes a mind?</h2></div>
+            <p>Imagine asking your device, “What did we decide last week?” Here’s how the modules could work together, from finding a note to scheduling a follow-up.</p>
+          </div>
+          {faculties.map(({ name, question, detail, implementation }) => (
+            <article key={name} id={name.toLowerCase()} className={styles.faculty}>
+              <div>
+                <span className="kicker">{name.toUpperCase()}</span>
+                <h3>{question}</h3>
+              </div>
+              <p>{detail}</p>
+              <div className={styles.links}>
+                {implementation.map(title => {
+                  const entry = modules.find(item => item.title === title)!;
+                  const href = title === "Core" ? "/docs/core" : title === "Nexus" ? "/nexus" : entry.source;
+                  return (
+                    <Link key={title} href={href} className={styles.module}>
+                      <ModuleIcon name={title} />
+                      <span>{title} {href.startsWith("/") ? "→" : "↗"}<small>{entry.state}</small></span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </article>
           ))}
         </div>
       </section>
 
+      <section className="section shell" id="architecture">
+        <div className="section-heading split-heading">
+          <div><span className="kicker">ARCHITECTURE</span><h2>Built to evolve.</h2></div>
+          <p>A faculty describes what a person can do. A module gives developers an API. For example, the same conversation API can work with different runtimes when the model and platform support them.</p>
+        </div>
+        <div className="architecture-flow">
+          <article><span>FACULTY</span><strong>Cognition</strong><p>A person asks a question and sees a reply as it forms.</p></article>
+          <div className="flow-arrow" aria-hidden="true">→</div>
+          <article className="active-layer"><span>MODULE</span><strong>Omnix Core</strong><p>The meta-runtime loads the model, manages the conversation and streams each chunk.</p></article>
+          <div className="flow-arrow" aria-hidden="true">→</div>
+          <article><span>RUNTIME</span><strong>LiteRT-LM or llama.cpp</strong><p>Core checks the model format and selects a compatible runtime included in your build.</p></article>
+        </div>
+        <Link className={styles.more} href="/docs/core">See how Core works →</Link>
+      </section>
+
+      <section className="section shell" id="build">
+        <div className="section-heading split-heading">
+          <div><span className="kicker">DEVELOPER GUIDES</span><h2>Build with Omnix.</h2></div>
+          <p>Start with one module. Your application owns the interface, the data and the decisions about access.</p>
+        </div>
+        <div className={styles.guides}>
+          {integrations.map(({ name, detail, href }) => (
+            <Link href={href} key={name}><h3>{name} <span aria-hidden="true">↗</span></h3><p>{detail}</p></Link>
+          ))}
+        </div>
+        <Link href="/docs#extensions" className={styles.more}>Set up your coding agent →</Link>
+      </section>
+
       <section className="section ecosystem-section">
         <div className="shell ecosystem-panel">
-          <div><span className="kicker">CONTRIBUTE</span><h2>Find your place in the code.</h2></div>
-          <p>Follow a streamed reply from the Dart API through the C interface to Rust. Each module keeps its implementation, bindings and tests together.</p>
+          <div><span className="kicker">CONTRIBUTE</span><h2>Help build the Extended Mind.</h2></div>
+          <p>Bring a runtime to a new device, improve retrieval or add a language binding. Start with the module you use and a test that shows what should change.</p>
           <div className="ecosystem-links">
-            <a href={`${repository}/blob/main/CONTRIBUTING.md`}>Contributor guide ↗</a>
             <Link href="/docs#contribute">Explore the codebase →</Link>
+            <a href={`${repository}/blob/main/CONTRIBUTING.md`}>Contributor guide ↗</a>
           </div>
         </div>
       </section>

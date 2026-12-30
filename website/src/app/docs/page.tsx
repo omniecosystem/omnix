@@ -38,7 +38,11 @@ export default function DocsPage() {
         <header className="docs-hero" id="overview">
           <p className="eyebrow"><span className="pulse" /> DEVELOPER GUIDE</p>
           <h1>Build with Omnix.</h1>
-          <p>Start with a question and a local model. Add persistence when you want the conversation to survive a restart.</p>
+          <p>Explore all six modules or follow the first example to run a model locally.</p>
+          <div className="hero-actions">
+            <a className="button" href="#modules">Browse modules</a>
+            <Link className="button quiet" href="/docs/core">Explore Core →</Link>
+          </div>
         </header>
 
         <section className="docs-section" id="getting-started">
