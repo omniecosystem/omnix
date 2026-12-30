@@ -23,3 +23,8 @@
 .docs-section h3 { margin: 30px 0 12px; }
 @media (max-width: 900px) { .quickstart-section { grid-template-columns: minmax(0, 1fr); } }
 .docs-section [role="tabpanel"] + p, .docs-section > div + p { margin-top: 20px; }
+.docs-content, .docs-nav { min-width: 0; }
+.docs-content { overflow-wrap: anywhere; }
+.docs-nav a { flex-shrink: 0; }
+.module-table a, .module-card h3 a:hover { color: var(--cyan); }
+.module-card h3 a span { color: var(--cyan); font-size: .65em; }

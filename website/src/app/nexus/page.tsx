@@ -19,13 +19,13 @@ export default function Nexus() {
         <h2>Local AI Networks</h2>
         <p>A Local AI Network (LAIN) connects assistants over the network you already have at home or at work. Each assistant can run its own model and respond to peers it is configured to accept.</p>
         <div className="docs-callout"><strong>Android phone</strong><span>⇄</span><strong>Windows PC on the same LAN</strong></div>
-        <p>In OmniAsk, connect Android and Windows to the same network and approve the link in Nexus → Connected Assistants. Keep the receiving app open with a model ready.</p>
+        <p>For example, pair a phone and PC on the same network. Ask the user to approve the connection before forwarding a request to the PC.</p>
       </section>
       <section className="docs-section" id="wain">
         <h2>Wide AI Networks</h2>
-        <p>A Wide AI Network (WAIN) connects assistants across separate networks. In OmniAsk, the phone sends a question and the paired PC runs its model and streams the answer back.</p>
+        <p>A Wide AI Network (WAIN) connects assistants across separate networks. A phone on mobile data can send a question to a paired PC at home. The PC runs its local model and streams the answer back.</p>
         <div className="docs-callout"><strong>Android on mobile data</strong><span>⇄</span><strong>Windows on Wi-Fi</strong></div>
-        <p>Pair on the same network first, then enable away access on Windows. Keep OmniAsk running on the PC with its model ready. Both devices need internet access. Nexus can use an Iroh relay when a direct path is unavailable.</p>
+        <p>Keep the receiving agent online and restrict access to approved peers. Both devices need internet access. Nexus can use an Iroh relay when a direct path is unavailable.</p>
       </section>
       <section className="docs-section">
         <h2>Build with Nexus</h2>
