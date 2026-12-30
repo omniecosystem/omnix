@@ -10,17 +10,15 @@
 .map a:focus-visible { outline: none; }
 .map a:focus-visible .region { stroke: white; stroke-width: 5; }
 .marker { fill: none; color: var(--cyan); stroke-width: 1.5; }
-.loop { filter: drop-shadow(0 0 6px #00ffff88); }
-@media (prefers-reduced-motion: no-preference) {
-  /* Keep all four hit areas aligned with the rings while the labels stay still. */
-  .breathe {
-    transform-box: view-box;
-    transform-origin: center;
-    animation: breathe 9s ease-in-out infinite;
-  }
+.loop {
+  fill: none;
+  stroke: var(--cyan);
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 6px #00ffff88);
 }
-@keyframes breathe {
-  0%, 100% { transform: scale(.98, 1.015); }
-  50% { transform: scale(1.025, .975); }
+.trail { animation: travel 5s linear infinite; }
+@keyframes travel { to { stroke-dashoffset: -100; } }
+@media (prefers-reduced-motion: reduce) {
+  .trail { animation: none; stroke-dasharray: none; }
 }
 @media (max-width: 620px) { .map text { font-size: 23px; } }

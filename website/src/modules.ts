@@ -19,14 +19,14 @@ type ModuleName = (typeof definitions)[number]["title"];
 
 export const faculties = [
   {
+    name: "Agency", question: "How does it act?",
+    detail: "Turn the decision into a follow-up task. With approval, an agent can call a calendar tool and resume interrupted work.",
+    implementation: ["Agent", "Workflow"],
+  },
+  {
     name: "Cognition", question: "How does it think?",
     detail: "Given the meeting notes, a local model can summarize the decision. Your app can display the answer as it forms.",
     implementation: ["Core"],
-  },
-  {
-    name: "Memory", question: "What does it remember?",
-    detail: "Reopen the conversation tomorrow. Save notes and replies locally. Your app decides what to keep, recall or forget.",
-    implementation: ["Storage"],
   },
   {
     name: "Knowledge", question: "How does it know?",
@@ -34,9 +34,9 @@ export const faculties = [
     implementation: ["Knowledge"],
   },
   {
-    name: "Agency", question: "How does it act?",
-    detail: "Turn the decision into a follow-up task. With approval, an agent can call a calendar tool and resume interrupted work.",
-    implementation: ["Agent", "Workflow"],
+    name: "Memory", question: "What does it remember?",
+    detail: "Reopen the conversation tomorrow. Save notes and replies locally. Your app decides what to keep, recall or forget.",
+    implementation: ["Storage"],
   },
 ] as const satisfies readonly {
   name: string;

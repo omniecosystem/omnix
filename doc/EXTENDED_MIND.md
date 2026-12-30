@@ -17,16 +17,16 @@ about what may leave the device. Installing a module grants no such approval.
 ## Four faculties, six modules
 
 The infinity symbol at the center represents the Extended Mind as a whole.
-Clockwise from the upper left, the four regions represent Agency,
-Cognition, Memory and Knowledge. The diagram describes capabilities rather
+Read the regions left to right, top to bottom. Agency and Cognition sit
+above Knowledge and Memory. The diagram describes capabilities rather
 than dependency order or biological mechanisms.
 
 | Faculty | Purpose | Current implementation and limits |
 | --- | --- | --- |
-| Cognition | Interpret and respond | [Core](../modules/core/) selects a compatible bundled runtime for a model. The model supplies reasoning ability. |
-| Memory | Carry experience across sessions | [Storage](../modules/storage/) persists records, snapshots and vectors. Retention, relevance, access and forgetting are host policies. |
-| Knowledge | Ground an answer in evidence | [Knowledge](../modules/knowledge/) indexes passages and retrieves sources using a matching embedding profile. Retrieval does not train the model. |
 | Agency | Execute approved actions and carry work forward | [Agent](../modules/agent/) orchestrates tools. [Workflow](../modules/workflow/) checkpoints steps and supports recovery, including jobs with no model. Both are previews. |
+| Cognition | Interpret and respond | [Core](../modules/core/) selects a compatible bundled runtime for a model. The model supplies reasoning ability. |
+| Knowledge | Ground an answer in evidence | [Knowledge](../modules/knowledge/) indexes passages and retrieves sources using a matching embedding profile. Retrieval does not train the model. |
+| Memory | Carry experience across sessions | [Storage](../modules/storage/) persists records, snapshots and vectors. Retention, relevance, access and forgetting are host policies. |
 
 Networking connects these faculties across devices when the user chooses.
 [Nexus](../modules/nexus/) provides A2A exchanges and experimental Matter
